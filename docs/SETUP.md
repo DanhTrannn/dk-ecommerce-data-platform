@@ -160,24 +160,27 @@ uv run --locked --env-file .env --package data-generator -- \
 
 ## 6. Dashboard Superset
 
-Sau khi Superset sẵn sàng và `lakehouse_oltp_init` chạy xong, chạy đồng bộ BI. Lệnh chạy thử truy vấn các dataset qua Trino rồi tạo hoặc cập nhật bốn dashboard do admin Superset sở hữu. Truy vấn kiểm tra có thể trả rỗng khi mart chưa có dữ liệu.
+Sau khi Superset sẵn sàng và `lakehouse_oltp_init` chạy xong, chạy đồng bộ BI. Lệnh chạy thử truy vấn các dataset qua Trino rồi tạo hoặc cập nhật 7 dashboard (54 biểu đồ, 27 dataset) cùng phân quyền RBAC/RLS từ mã Python. Truy vấn kiểm tra có thể trả rỗng khi mart chưa có dữ liệu.
 
 ```bash
 make superset-sync
 ```
 
-Mở `http://127.0.0.1:8088` và đăng nhập bằng `SUPERSET_ADMIN_USER`/`SUPERSET_ADMIN_PASSWORD`. Mục `SUPERSET_RESULT.dashboards` in URL của từng dashboard. Có thể mở từ danh sách **Dashboards**.
+Mở `http://127.0.0.1:8088` và đăng nhập bằng `SUPERSET_ADMIN_USER`/`SUPERSET_ADMIN_PASSWORD` (hoặc tài khoản nghiệp vụ đã ánh xạ). Mục `SUPERSET_RESULT.dashboards` in URL của từng dashboard. Có thể mở từ danh sách **Dashboards**.
 
 | Dashboard | Biểu đồ | Phạm vi |
 |---|---:|---|
-| Doanh thu bán lẻ | 12 | Đơn đặt, doanh thu, lợi nhuận gộp, hoàn tiền trong báo cáo doanh thu, hiệu quả danh mục |
-| Vận hành bán lẻ | 9 | Tồn và số ngày đủ bán, giao đúng hạn, tồn đọng giao vận, hủy đơn, đổi trả và tiền hoàn |
-| Bán hàng tại cửa hàng (POS) | 2 | Đơn theo giờ và cửa hàng, doanh thu theo nhân viên |
-| Khách hàng và marketing | 4 | Tỷ lệ mua lặp lại, cohort, coupon và đánh giá |
+| Doanh thu bán lẻ (`bi_admin`, `bi_sales_manager`) | 14 | Đơn đặt, doanh thu, lợi nhuận gộp, hoàn tiền, phân tích đa chiều theo điểm bán/danh mục/tháng và chi tiết sản phẩm |
+| Tổng quan điều hành (`bi_admin`) | 8 | Tổng hợp chuỗi: đơn đặt, doanh thu thuần, lãi gộp, doanh thu theo điểm bán/tháng, SLA giao vận và tồn snapshot |
+| Vận hành đơn hàng (`bi_admin`, `bi_operations_manager`) | 7 | Giao đúng hạn theo thành phố, vận đơn giao/trễ/thất bại theo tuần, backlog theo ngày, hủy đơn, đổi trả và tiền hoàn |
+| Tồn kho và bổ sung hàng (`bi_admin`, `bi_inventory_manager`) | 6 | Giá trị tồn snapshot, treemap vị trí × danh mục, xu hướng tỷ lệ hết hàng và bảng SKU theo ngày đủ bán |
+| Cửa hàng của tôi (`bi_admin`, `bi_store_manager`) | 10 | Heatmap POS giờ × nhân viên, bar tồn theo danh mục/trạng thái và SKU cần bổ sung; tự động lọc RLS theo `store_key` |
+| Bán hàng tại cửa hàng (POS) (`bi_admin`, `bi_sales_manager`) | 3 | Doanh thu POS theo cửa hàng/tháng, heatmap giờ × cửa hàng và top nhân viên POS |
+| Khách hàng và marketing (`bi_admin`, `bi_marketing_manager`) | 6 | Tỷ lệ mua lặp lại, cohort quay lại, giảm giá coupon theo đợt sale/tháng (tách đơn ghi nhận/hủy) và chi tiết đánh giá |
 
 Các dataset đọc bảng Gold hiện tại qua Trino. Chạy lại `make superset-sync` khi định nghĩa thay đổi. Batch OLTP cập nhật số liệu của dashboard đã tạo. Nếu dashboard trống, kiểm tra nguồn có đơn, DAG init đã thành công và bộ lọc **Khoảng ngày** đang bao phủ lịch sử. `100k` dùng 12 tháng lịch sử đến tháng 6/2026, nên có thể chọn **No filter** để xem toàn kỳ. [Các truy vấn kiểm tra](OPERATIONS.md#3-kiểm-tra-bằng-trino)
 
-Superset dùng một web worker và bốn thread. Truy vấn chạy bằng `analytics_reader` qua HTTPS, xác thực bằng CA trong volume `trino-ca`. Phiên web dùng cookie `superset_session` riêng với Airflow. Giữ `SUPERSET_SECRET_KEY` ổn định cùng bản sao lưu metadata. Phân quyền theo cửa hàng và cấu hình triển khai public nằm ngoài phạm vi hiện tại. [Cấu hình Superset](../infrastructure/superset/) · [Sao lưu](OPERATIONS.md#6-sao-lưu)
+Superset dùng một web worker và bốn thread. Truy vấn chạy bằng `analytics_reader` qua HTTPS, xác thực bằng CA trong volume `trino-ca`. Phiên web dùng cookie `superset_session` riêng với Airflow. Giữ `SUPERSET_SECRET_KEY` ổn định cùng bản sao lưu metadata. Phân quyền theo vai trò (`DASHBOARD_RBAC`) và RLS theo cửa hàng (`store_key`) được đồng bộ qua `access_sync.py`. [Cấu hình Superset](../infrastructure/superset/) · [Sao lưu](OPERATIONS.md#6-sao-lưu)
 
 ## 7. Endpoint và dừng dịch vụ
 

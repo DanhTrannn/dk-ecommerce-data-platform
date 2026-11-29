@@ -12,11 +12,10 @@ Trạng thái: đề xuất triển khai. Bản đối chiếu là nhánh `dev` 
 | `inventory_manager` | **Tồn kho & bổ sung hàng** | Kho trung tâm và cửa hàng. Giá trị tồn, hết hàng, số ngày đủ bán, SKU cần bổ sung |
 | `operations_manager` | **Vận hành đơn hàng** | Toàn chuỗi. SLA giao, tồn đọng theo tuổi đơn, giao thất bại, hủy, đổi trả và hoàn tiền |
 | `marketing_manager` | **Khách hàng & marketing** | Số liệu tổng hợp toàn chuỗi. Mua lại, cohort, chi phí coupon, đánh giá theo tình trạng giao |
-| `city_planner` | **Kế hoạch theo thành phố** | Thành phố được gán. Nhu cầu bán lẻ, đơn online theo nơi giao, POS theo địa bàn cửa hàng và SLA giao |
 | `system_admin` | **Vận hành dữ liệu** | Chỉ số kỹ thuật như trạng thái DAG, độ mới của Gold và lần đồng bộ BI gần nhất |
 | `customer` | Lịch sử mua trong ứng dụng | Đơn của chính mình qua API. Chặn truy cập Superset nội bộ |
 
-Các cột `role`, `status`, `store_id` và `city_id` đã có ở nguồn. Mỗi tài khoản Superset được quản lý dùng một ánh xạ tường minh tới `public_id` của tài khoản API đã được duyệt dùng BI. Danh tính và mật khẩu đăng nhập Superset được quản lý riêng. Tài khoản quản trị Superset dùng để cấu hình BI. Người xem **Tổng quan điều hành** dùng role nghiệp vụ. [Mô hình tài khoản API](../services/platform-app/src/platform_app/api/models/customer.py) · [Khởi tạo Superset](../infrastructure/superset/initialize.py)
+Đồng bộ quyền đọc `role`, `status` và `store_id` từ nguồn. Mỗi tài khoản Superset được quản lý dùng một ánh xạ tường minh tới `public_id` của tài khoản API đã được duyệt dùng BI. Danh tính và mật khẩu đăng nhập Superset được quản lý riêng. Tài khoản quản trị Superset dùng để cấu hình BI. Người xem **Tổng quan điều hành** dùng role nghiệp vụ. [Mô hình tài khoản API](../services/platform-app/src/platform_app/api/models/customer.py) · [Khởi tạo Superset](../infrastructure/superset/initialize.py)
 
 ## 2. Đợt 1 — Dashboard Cửa hàng của tôi
 
@@ -51,7 +50,6 @@ Các cột `role`, `status`, `store_id` và `city_id` đã có ở nguồn. Mỗ
 
 - [ ] Dựng dashboard điều hành từ KPI đã có. Giữ cách phân biệt ngày đặt, ngày ghi nhận doanh thu, ngày hoàn và ngày snapshot. So sánh hai kỳ có cùng độ dài. Tỷ lệ và biên lợi nhuận lấy từ tổng tử số và mẫu số.
 - [ ] Tách Tồn kho khỏi Vận hành. Giữ các dashboard Sales, POS và Marketing đang có, bổ sung KPI theo ma trận vai trò. Dùng số liệu khách hàng dạng tổng hợp và phân tích chi phí coupon theo đợt sale.
-- [ ] Tạo dataset thành phố riêng, giữ `city_key` trước bước tổng hợp. Áp quyền theo `city_id` đã xác thực. Hiển thị rõ cách xác định thành phố của đơn online, đơn POS và vận đơn.
 - [ ] Cấp role Superset đúng ma trận. Đăng nhập kiểm tra từng vai trò và đối chiếu số liệu trên cùng phạm vi, ngày và grain với truy vấn Gold. Kiểm tra thêm các dashboard được chia sẻ dataset hoặc có URL từ bản cũ.
 
 ## 4. Đợt 3 — Vận hành và bàn giao
@@ -71,6 +69,6 @@ Các cột `role`, `status`, `store_id` và `city_id` đã có ở nguồn. Mỗ
 | Chuyển quản lý từ A sang B khi phiên còn mở, rồi đồng bộ quyền | Truy vấn mới trả dữ liệu B và quyền với dữ liệu A đã bị thu hồi |
 | Vô hiệu hóa tài khoản hoặc xóa ánh xạ, rồi đồng bộ | Phiên đang mở mất quyền truy vấn dữ liệu BI được quản lý |
 | Chạy đồng bộ hai lần hoặc publish lại với dataset mới | Role và rule giữ đúng cấu hình, không sinh bản trùng. Dataset mới áp RLS từ truy vấn đầu tiên |
-| `city_planner` ở hai thành phố hoặc người dùng khác phòng ban | Mỗi người thấy đúng thành phố và đúng dashboard nghiệp vụ được cấp |
+| Hai người dùng thuộc các phòng ban khác nhau | Mỗi người mở được các dashboard đúng vai trò của mình |
 
 **Điều kiện mở đợt 2:** hoàn tất nghiệm thu POS, tồn kho, truy cập chéo và thu hồi quyền chi nhánh. **Điều kiện bàn giao:** đối chiếu đầy đủ ma trận vai trò, lặp lại bài kiểm tra trên một lần nâng cấp dataset và bàn giao runbook thu hồi quyền.

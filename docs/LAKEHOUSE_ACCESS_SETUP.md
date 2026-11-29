@@ -166,7 +166,7 @@ Sau khi batch full đã chạy xong, chạy:
 make superset-sync
 ```
 
-Đăng nhập bằng `SUPERSET_ADMIN_USER` và `SUPERSET_ADMIN_PASSWORD`. Mở bốn dashboard từ danh sách **Dashboards** hoặc theo URL trong `SUPERSET_RESULT.dashboards`. Dashboard luôn đọc bảng Gold hiện tại. [Superset](http://localhost:8088) · [Danh sách dashboard và cách lọc ngày](SETUP.md#6-dashboard-superset)
+Đăng nhập bằng `SUPERSET_ADMIN_USER` và `SUPERSET_ADMIN_PASSWORD`. Mở 7 dashboard từ danh sách **Dashboards** hoặc theo URL trong `SUPERSET_RESULT.dashboards`. Dashboard luôn đọc bảng Gold hiện tại. [Superset](http://localhost:8088) · [Danh sách dashboard và cách lọc ngày](SETUP.md#6-dashboard-superset)
 
 ## Khởi động lại và xử lý lỗi
 

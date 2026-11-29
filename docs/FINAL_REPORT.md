@@ -70,7 +70,7 @@ Phần lớn công trình dừng ở lý thuyết, dùng tập dữ liệu tĩnh
 
 3. **Sản phẩm phân tích và báo cáo (BI)**:
    * Mô hình Star Schema gồm 7 dimension, 6 fact và 14 mart, cùng 2 seed (`delivery_sla`, `calendar_events`).
-   * Bốn dashboard Apache Superset, gồm 27 biểu đồ và 16 định nghĩa dataset trên 14 mart Gold.
+   * Bảy dashboard Apache Superset, gồm 54 biểu đồ và 27 định nghĩa dataset trên 14 mart Gold, kèm phân quyền RBAC theo vai trò và RLS theo cửa hàng.
 
 4. **Sản phẩm tài liệu kỹ thuật**:
    * Báo cáo đồ án, tài liệu kiến trúc, hợp đồng dữ liệu, cài đặt, vận hành và thiết kế trong thư mục `docs/`.
@@ -134,7 +134,7 @@ Tầng ứng dụng dùng **SQLAlchemy 2.0 ORM** [5]; lược đồ `database/sc
 
 Mật khẩu được băm bằng **Argon2id**, thuật toán thắng Password Hashing Competition, chống tấn công vét cạn bằng GPU. Thông tin đăng nhập nằm trong bảng riêng `customer_credentials`, không bao giờ được nạp vào Lakehouse.
 
-Xác thực dùng JSON Web Token (JWT) trong **cookie HttpOnly**, chống đánh cắp token qua XSS; mọi yêu cầu thay đổi trạng thái cần CSRF token [6]. Quyền truy cập theo mô hình RBAC kết hợp phạm vi cửa hàng: tài khoản có một trong các vai trò `customer`, `admin`, `system_admin`, `store_manager`, `sales_manager`, `marketing_manager`, `inventory_manager`, `operations_manager`, `city_planner`, và route kiểm tra vai trò cùng cửa hàng được phân công.
+Xác thực dùng JSON Web Token (JWT) trong **cookie HttpOnly**, chống đánh cắp token qua XSS; mọi yêu cầu thay đổi trạng thái cần CSRF token [6]. Quyền truy cập theo mô hình RBAC kết hợp phạm vi cửa hàng: tài khoản có một trong các vai trò `customer`, `admin`, `system_admin`, `store_manager`, `sales_manager`, `marketing_manager`, `inventory_manager` và `operations_manager`. Route kiểm tra vai trò cùng cửa hàng được phân công.
 
 ## **2.3. Kiến trúc và công nghệ lưu trữ Data Lakehouse**
 
@@ -542,12 +542,15 @@ Màn hình **Mô phỏng API** của Streamlit chạy kịch bản mua hàng onl
 
 | Dashboard | Biểu đồ | Chỉ số và góc nhìn |
 |---|---:|---|
-| **Doanh thu bán lẻ** | 12 | Đơn đặt, giá trị đặt hàng, doanh thu thuần, lợi nhuận, kênh, điểm bán, sản phẩm và danh mục |
-| **Vận hành bán lẻ** | 9 | Tồn kho, số ngày đủ bán, hết hàng, giao đúng hạn, tồn đọng giao vận, hủy đơn và đổi trả |
-| **Bán hàng tại cửa hàng (POS)** | 2 | Số đơn theo giờ và cửa hàng, doanh thu theo nhân viên POS |
-| **Khách hàng và marketing** | 4 | Khách mua lại, cohort, coupon và đánh giá |
+| **Doanh thu bán lẻ** | 14 | Đơn đặt, giá trị đặt hàng, doanh thu thuần, lợi nhuận, phân tích đa chiều theo điểm bán/danh mục/tháng và chi tiết sản phẩm |
+| **Tổng quan điều hành** | 8 | Tổng hợp toàn chuỗi: đơn đặt, doanh thu thuần, lãi gộp, doanh thu theo điểm bán/tháng, SLA giao vận và tồn hiện tại |
+| **Vận hành đơn hàng** | 7 | Giao đúng hạn, vận đơn giao/trễ/thất bại theo tuần, tồn đọng giao vận theo ngày, hủy đơn, đổi trả và tiền hoàn |
+| **Tồn kho và bổ sung hàng** | 6 | Tồn kho snapshot, treemap vị trí × danh mục, xu hướng tỷ lệ hết hàng và bảng SKU theo ngày đủ bán |
+| **Cửa hàng của tôi** | 10 | Heatmap POS giờ × nhân viên, bar tồn theo danh mục/trạng thái và SKU cần bổ sung (RLS theo chi nhánh) |
+| **Bán hàng tại cửa hàng (POS)** | 3 | Doanh thu POS theo cửa hàng/tháng, heatmap giờ × cửa hàng và doanh thu theo nhân viên POS |
+| **Khách hàng và marketing** | 6 | Khách mua lại, cohort, giảm giá coupon theo đợt sale/tháng (tách đơn ghi nhận/hủy) và chi tiết đánh giá |
 
-Bốn dashboard dùng 16 định nghĩa dataset trên 14 mart Gold. Mặc định bộ lọc thời gian mở toàn bộ kỳ và trường ngày của biểu đồ tuân theo grain của mart. Các biểu đồ tồn kho tức thời dùng ngày snapshot trong mart. [Hướng dẫn kiểm tra dashboard](SETUP.md#6-dashboard-superset).
+Bảy dashboard dùng 27 định nghĩa dataset trên 14 mart Gold, hỗ trợ bộ lọc thời gian và bộ lọc đa chiều theo từng phạm vi nghiệp vụ. Các biểu đồ tồn kho tức thời dùng ngày snapshot trong mart. [Hướng dẫn kiểm tra dashboard](SETUP.md#6-dashboard-superset).
 
 ---
 
@@ -729,7 +732,7 @@ Tính nguyên tử áp dụng cho từng commit bảng Iceberg. Khi một DAG h�
 
 ### **4.6.2. Trực quan hóa dữ liệu với Apache Superset**
 
-Bốn dashboard ở mục 3.6.3 được khai báo trong `infrastructure/superset/`. `superset-db-init` chuẩn bị database metadata và `superset-init` chạy migration, tạo người dùng quản trị. Sau khi các mart Gold có dữ liệu, `make superset-sync` tạo hoặc cập nhật dataset, biểu đồ, bộ lọc và bố cục của repo. Các truy vấn đọc Gold trực tiếp qua Trino HTTPS bằng CA của stack. Khi dữ liệu Gold thay đổi, tải lại biểu đồ và làm mới kết quả nếu còn cache.
+Bảy dashboard ở mục 3.6.3 được khai báo trong `infrastructure/superset/`. `superset-db-init` chuẩn bị database metadata và `superset-init` chạy migration, tạo người dùng quản trị. Sau khi các mart Gold có dữ liệu, `make superset-sync` tạo hoặc cập nhật dataset, biểu đồ, bộ lọc, bố cục và phân quyền RBAC/RLS của repo. Các truy vấn đọc Gold trực tiếp qua Trino HTTPS bằng CA của stack. Khi dữ liệu Gold thay đổi, tải lại biểu đồ và làm mới kết quả nếu còn cache.
 
 ### **4.6.3. Kiểm soát phân quyền truy cập dữ liệu phân tích**
 
@@ -852,13 +855,13 @@ Việc sinh dữ liệu dựa trên nền tảng EDA thực nghiệm mang lại 
   * cột đã duyệt: nạp lại đủ 28.610 dòng khách hàng; kiểu `integer` → `bigint` được nới; cột bị bỏ làm incremental dừng rõ, sửa theo thông báo thì chạy tiếp.
 * **Quản trị quyền tự vận hành**: principal Polaris riêng cho từng workload, credential lưu trữ tạm theo bảng, Trino tách đọc/ghi, Console quản trị có audit.
 * **Lần demo đầu cuối ngày 22/11/2026**: preset `100k` có 116.990 đơn (101.730 online, 15.260 POS) từ ngày 02/07/2025 đến 30/06/2026. DAG init thành công, năm kiểm tra SQL xuyên bảng Gold đạt và dashboard doanh thu phiên bản tám biểu đồ đã hiển thị dữ liệu.
-* **Bản BI hiện tại**: repo định nghĩa bốn dashboard, 27 biểu đồ và 16 dataset trên 14 mart. Kết quả demo ngày 22/11 áp dụng cho dashboard doanh thu của phiên bản tại thời điểm đó.
+* **Bản BI hiện tại**: repo định nghĩa 7 dashboard, 54 biểu đồ và 27 dataset trên 14 mart, kèm phân quyền RBAC theo vai trò và RLS theo cửa hàng (`store_key`). Kết quả demo ngày 22/11 áp dụng cho dashboard doanh thu của phiên bản tại thời điểm đó.
 * **Kiểm thử tự động**: `make test` chạy bộ test pipeline trong Airflow scheduler và các bộ test platform-app, generator, Superset trên máy chủ. CI kiểm tra cấu hình Compose, biên dịch mã Airflow và chạy Ruff.
 
 ### **4.8.2. Các giới hạn hiện tại của hệ thống**
 
 * Luồng access log vào Lakehouse (`bronze.web_events`, `silver.web_events`, `mart_web_funnel_daily`) mới có thiết kế, được để lại làm hướng phát triển. API phát v1.0.0 ra stdout và generator xuất tệp v1.1.0.
-* Bốn dashboard dùng chung tài khoản Trino chỉ đọc. Phân quyền theo dòng dữ liệu của từng cửa hàng chưa được triển khai.
+* Bảy dashboard dùng chung tài khoản kết nối Trino `analytics_reader` ở tầng engine; phân quyền xem dashboard (`DASHBOARD_RBAC`) và lọc dòng theo cửa hàng (`store_key`) được thực thi ở tầng ứng dụng Superset (`access_sync.py`), chưa có dashboard vận hành cho `system_admin` và so sánh hai kỳ cùng độ dài trên Tổng quan điều hành.
 * Đồng bộ nguồn dựa trên đối chiếu khóa định kỳ: `_deleted_at` là lúc phát hiện chứ không phải lúc xoá thật; lần sửa dòng mà nạp gia tăng bỏ sót (giao dịch commit sau khi cửa sổ đã đóng) chưa được bắt.
 * Duyệt một cột mới làm nạp lại cả bảng; một cột chưa duyệt ở một bảng làm hoãn đồng bộ xoá của mọi bảng cho tới khi được duyệt.
 * Dữ liệu sinh dùng quy luật đo trên dữ liệu nước ngoài và các giả định có ghi rõ; chưa khẳng định đại diện cho thị trường Việt Nam.
