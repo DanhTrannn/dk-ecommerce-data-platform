@@ -24,9 +24,9 @@ def chart_payload(spec, dataset_id):
             for f in filters
         ],
         row_limit=row_limit,
-        color_scheme="supersetColors",
+        color_scheme="retailMuted",
         y_axis_format=spec.get("value_format", ".3s" if money_axis else ",.0f"),
-        show_legend=True,
+        show_legend=len(metrics) > 1 or bool(spec.get("groupby")),
     )
     query = dict(
         time_range="No filter",
@@ -54,7 +54,7 @@ def chart_payload(spec, dataset_id):
         else:
             columns = spec["columns"]
             order = [[column, True] for column in spec["sort_by"]]
-            params.update(query_mode="raw", all_columns=columns, order_by_cols=[json.dumps(item) for item in order], page_length=10)
+            params.update(query_mode="raw", all_columns=columns, order_by_cols=[json.dumps(item) for item in order], page_length=spec.get("page_length", 25))
             query.update(columns=columns, orderby=order, is_timeseries=False)
     elif spec["viz"] == "pivot_table_v2":
         groupby_rows = spec["groupby_rows"]
@@ -97,7 +97,7 @@ def chart_payload(spec, dataset_id):
     elif spec["viz"] == "heatmap_v2":
         x, y, metric = spec["x_axis"], spec["y_axis"], spec["metric"]
         params.update(
-            x_axis=x, groupby=y, metric=metric, linear_color_scheme="blue_white_yellow",
+            x_axis=x, groupby=y, metric=metric, linear_color_scheme="retailBlues",
             sort_x_axis="alpha_asc", sort_y_axis="alpha_asc", x_axis_time_format="%Y-%m",
             show_values=False,
         )
@@ -110,7 +110,12 @@ def chart_payload(spec, dataset_id):
         )
         query.update(columns=[axis], metrics=[metric], orderby=[[axis, True]], is_timeseries=False)
     elif "metric" in spec:
-        params.update(metric=spec["metric"], subheader=spec.get("subheader", ""), header_font_size=0.4)
+        params.update(
+            metric=spec["metric"],
+            subheader=spec.get("subheader", ""),
+            header_font_size=spec.get("header_font_size", 0.44),
+            subheader_font_size=spec.get("subheader_font_size", 0.16),
+        )
         query.update(metrics=[spec["metric"]], columns=[], is_timeseries=False)
     else:
         params.update(metrics=spec["metrics"], groupby=[], show_value=False)
@@ -170,10 +175,54 @@ def chart_payload(spec, dataset_id):
     return params, context
 
 
+def _place_rows(position, parent_id, parents, rows, charts, offset):
+    for row_index, row in enumerate(rows):
+        if not row:
+            continue
+        items = charts[offset:offset + len(row)]
+        offset += len(row)
+        if all(chart.viz_type == "big_number_total" for chart in items):
+            default_height = 16
+        elif all(chart.viz_type == "table" for chart in items):
+            default_height = 76
+        else:
+            default_height = 38
+        row_id = f"ROW-{parent_id}-{row_index}"
+        position[parent_id]["children"].append(row_id)
+        position[row_id] = dict(
+            id=row_id,
+            type="ROW",
+            children=[],
+            parents=parents,
+            meta={"background": "BACKGROUND_TRANSPARENT"},
+        )
+        explicit_widths = [spec.get("width") if isinstance(spec, dict) else None for spec in row]
+        fallback_width = 12 // len(items)
+        for spec, chart in zip(row, items, strict=True):
+            chart_id = f"CHART-{chart.id}"
+            width = spec.get("width") if all(explicit_widths) and isinstance(spec, dict) else fallback_width
+            height = spec.get("height", default_height) if isinstance(spec, dict) else default_height
+            position[row_id]["children"].append(chart_id)
+            position[chart_id] = dict(
+                id=chart_id,
+                type="CHART",
+                children=[],
+                parents=[*parents, row_id],
+                meta=dict(
+                    chartId=chart.id,
+                    sliceName=chart.slice_name,
+                    uuid=str(chart.uuid),
+                    width=width,
+                    height=height,
+                ),
+            )
+    return offset
+
+
 def layout(
     charts, *, title="Doanh thu bán lẻ",
     description="Đơn đặt theo ngày đặt. Doanh thu theo ngày ghi nhận. Đơn vị tiền tệ là VND.",
-    rows=None,
+    rows=None, tabs=None,
 ):
     position = {
         "DASHBOARD_VERSION_KEY": "v2",
@@ -200,37 +249,30 @@ def layout(
             "height": 8,
         },
     )
-    rows = rows if rows is not None else (charts[:4], charts[4:5], charts[5:7], charts[7:])
-    offset = 0
-    for row_index, row in enumerate(rows):
-        if not row:
-            continue
-        items = charts[offset:offset + len(row)]
-        offset += len(row)
-        height = 16 if all(chart.viz_type == "big_number_total" for chart in items) else 40
-        row_id = f"ROW-{row_index}"
-        position["GRID_ID"]["children"].append(row_id)
-        position[row_id] = dict(
-            id=row_id,
-            type="ROW",
+    if tabs:
+        tabs_id = "TABS-MAIN"
+        position["GRID_ID"]["children"].append(tabs_id)
+        position[tabs_id] = dict(
+            id=tabs_id,
+            type="TABS",
             children=[],
             parents=["ROOT_ID", "GRID_ID"],
-            meta={"background": "BACKGROUND_TRANSPARENT"},
+            meta={},
         )
-        for chart in items:
-            chart_id = f"CHART-{chart.id}"
-            position[row_id]["children"].append(chart_id)
-            position[chart_id] = dict(
-                id=chart_id,
-                type="CHART",
+        offset = 0
+        for tab_index, (tab_title, tab_rows) in enumerate(tabs):
+            tab_id = f"TAB-{tab_index}"
+            position[tabs_id]["children"].append(tab_id)
+            position[tab_id] = dict(
+                id=tab_id,
+                type="TAB",
                 children=[],
-                parents=["ROOT_ID", "GRID_ID", row_id],
-                meta=dict(
-                    chartId=chart.id,
-                    sliceName=chart.slice_name,
-                    uuid=str(chart.uuid),
-                    width=12 // len(items),
-                    height=height,
-                ),
+                parents=["ROOT_ID", "GRID_ID", tabs_id],
+                meta={"text": tab_title, "defaultText": tab_title, "placeholder": tab_title},
             )
+            offset = _place_rows(position, tab_id, ["ROOT_ID", "GRID_ID", tabs_id, tab_id], tab_rows, charts, offset)
+        return position
+
+    rows = rows if rows is not None else (charts[:4], charts[4:5], charts[5:7], charts[7:])
+    _place_rows(position, "GRID_ID", ["ROOT_ID", "GRID_ID"], rows, charts, 0)
     return position
