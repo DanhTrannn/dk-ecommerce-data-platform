@@ -132,7 +132,7 @@ CREATE TABLE customers (
 	updated_at TIMESTAMP WITH TIME ZONE DEFAULT statement_timestamp() NOT NULL,
 	CONSTRAINT pk_customers PRIMARY KEY (customer_id),
 	CONSTRAINT ck_customers_status CHECK (status in ('active','inactive')),
-	CONSTRAINT ck_customers_role CHECK (role in ('customer','admin','store_manager','sales_manager','marketing_manager','inventory_manager','operations_manager','system_admin','city_planner')),
+	CONSTRAINT ck_customers_role CHECK (role in ('customer','admin','store_manager','sales_manager','marketing_manager','inventory_manager','operations_manager','system_admin')),
 	CONSTRAINT ck_customers_data_origin CHECK (data_origin in ('manual','synthetic'))
 );
 
