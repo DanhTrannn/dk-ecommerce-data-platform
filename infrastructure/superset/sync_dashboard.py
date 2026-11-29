@@ -145,272 +145,154 @@ def dashboard_filters(datasets, charts, definitions, spec=None):
 
 
 DASHBOARD_CSS = """
-/* D&K Analytics | Modern Retail BI | Superset 6.1 | Slate Light theme */
-.dashboard,
-[data-test="dashboard-filters-panel"] {
-  --dk-bg: #f8fafc;
-  --dk-card: #ffffff;
-  --dk-fg: #0f172a;
-  --dk-muted: #64748b;
-  --dk-border: #e2e8f0;
-  --dk-input: #cbd5e1;
-  --dk-secondary: #f1f5f9;
-  --dk-primary: #1e3a8a;
-  --dk-primary-fg: #ffffff;
-  --dk-ring: #93c5fd;
-  --dk-success: #15803d;
-  --dk-warning: #b45309;
-  --dk-danger: #b91c1c;
-  --dk-info: #2563eb;
-  --dk-radius: 12px;
-  --dk-control-radius: 7px;
-  --dk-shadow: 0 1px 2px rgb(24 24 27 / 5%);
-  --dk-shadow-hover: 0 3px 10px rgb(24 24 27 / 7%);
-  --dk-font: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-family: var(--dk-font);
-  color: var(--dk-fg);
-  background-color: var(--dk-bg);
+.dashboard-content {
+    --dk-bg: #eceff2;
+    --dk-card: #ffffff;
+    --dk-border: #d6dce5;
+    --dk-text: #101828;
+    --dk-muted: #667085;
+    --dk-primary: #007fa8;
+    --dk-success: #16852d;
+    --dk-danger: #dc2626;
+    --dk-radius: 10px;
+
+    background-color: var(--dk-bg);
+    color: var(--dk-text);
+    font-family: Inter, system-ui, sans-serif;
 }
 
-.dashboard:not(.dashboard--editing) .dashboard-content,
-.dashboard:not(.dashboard--editing) .grid-container {
-  background-color: var(--dk-bg);
-}
-.dashboard .dashboard-header {
-  background-color: var(--dk-card);
-  border-bottom: 1px solid var(--dk-border);
-}
-.dashboard .dashboard-header :is(h1, .dynamic-title, .editable-title) {
-  color: var(--dk-fg);
-  font-weight: 650;
-  letter-spacing: -0.035em;
-}
-.dashboard .dashboard-header h1 { font-size: 23px; line-height: 1.3; }
+/* Chart container */
 
-.dashboard:not(.dashboard--editing) .dashboard-component-chart-holder {
-  background-color: var(--dk-card) !important;
-  border-radius: var(--dk-radius) !important;
-  box-shadow: inset 0 0 0 1px var(--dk-border), var(--dk-shadow);
-  transition: box-shadow 150ms ease;
-}
-.dashboard:not(.dashboard--editing) .dashboard-component-chart-holder:hover {
-  box-shadow: inset 0 0 0 1px var(--dk-input), var(--dk-shadow-hover);
-}
-.dashboard .chart-header :is(.header-title, .slice-header, .editable-title) {
-  color: var(--dk-fg);
-  font-weight: 600;
-  font-size: 13px;
-  letter-spacing: -0.012em;
-  line-height: 1.45;
-}
-.dashboard .chart-header .header-title a { color: inherit; }
-.dashboard .chart-header .header-title a:hover { text-decoration: underline; }
-.dashboard .chart-header .ant-btn { border-radius: 6px; }
-.dashboard .chart-header .ant-btn-text:not(:disabled):hover {
-  background-color: var(--dk-secondary);
+.dashboard-content .dashboard-component-chart-holder {
+    background: var(--dk-card);
+    border: 1px solid var(--dk-border);
+    border-radius: var(--dk-radius);
+    box-shadow: none;
 }
 
-.dashboard :is(.superset-legacy-chart-big-number, .superset-chart-big-number) .header-line {
-  font-family: var(--dk-font);
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.045em;
-  line-height: 1.16;
-}
-.dashboard :is(.superset-legacy-chart-big-number, .superset-chart-big-number) .subheader-line {
-  font-weight: 450;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-}
-.dashboard .chart-container :is(.header-line, .subheader-line) {
-  font-variant-numeric: tabular-nums;
+/* Chart titles */
+
+.dashboard-content .chart-header {
+    color: var(--dk-text);
+    font-size: 14px;
+    font-weight: 600;
+    padding: 12px 16px;
 }
 
-.dashboard:not(.dashboard--editing) .dashboard-component-tabs {
-  box-shadow: none;
-}
-.dashboard .dashboard-component-tabs > .ant-tabs > .ant-tabs-nav {
-  background-color: var(--dk-card);
-  border-radius: var(--dk-control-radius);
-}
-.dashboard .dashboard-component-tabs .ant-tabs-tab {
-  font-weight: 500;
-  color: var(--dk-muted);
-  transition: color 150ms ease;
-}
-.dashboard .dashboard-component-tabs .ant-tabs-tab:hover,
-.dashboard .dashboard-component-tabs .ant-tabs-tab-active .ant-tabs-tab-btn {
-  color: var(--dk-fg);
-}
-.dashboard .dashboard-component-tabs .ant-tabs-tab-active .ant-tabs-tab-btn {
-  font-weight: 600;
-  text-shadow: none;
-}
-.dashboard .dashboard-component-tabs .ant-tabs-ink-bar {
-  background-color: var(--dk-primary);
-  border-radius: 2px 2px 0 0;
+/* KPI cards */
+
+.dashboard-content [data-test-viz-type="big_number_total"],
+.dashboard-content [data-test-viz-type="big_number"] {
+    background: var(--dk-card);
+    color: var(--dk-text);
+    border-radius: var(--dk-radius);
+    font-variant-numeric: tabular-nums;
 }
 
-[data-test="dashboard-filters-panel"] {
-  background-color: var(--dk-card);
-  color: var(--dk-fg);
-}
-[data-test="dashboard-filters-panel"] :is(label, .ant-form-item-label > label) {
-  font-size: 12px;
-  font-weight: 550;
-}
-[data-test="dashboard-filters-panel"] :is(h3, h4) {
-  font-weight: 650;
-  letter-spacing: -0.02em;
-}
-[data-test="dashboard-filters-panel"] .ant-select:not(.ant-select-disabled) .ant-select-selector,
-[data-test="dashboard-filters-panel"] :is(.ant-input, .ant-picker):not(:disabled):not(.ant-picker-disabled) {
-  border-color: var(--dk-input);
-  border-radius: var(--dk-control-radius);
-  background-color: var(--dk-card);
-  box-shadow: none;
-}
-[data-test="dashboard-filters-panel"] .ant-select:not(.ant-select-disabled):hover .ant-select-selector,
-[data-test="dashboard-filters-panel"] :is(.ant-input, .ant-picker):not(:disabled):not(.ant-picker-disabled):hover {
-  border-color: var(--dk-ring);
-}
-[data-test="dashboard-filters-panel"] .ant-select-focused:not(.ant-select-disabled) .ant-select-selector,
-[data-test="dashboard-filters-panel"] :is(.ant-input:focus, .ant-picker-focused) {
-  border-color: var(--dk-ring);
-  box-shadow: 0 0 0 2px rgb(161 161 170 / 25%);
-}
-[data-test="dashboard-filters-panel"] .ant-select-selection-placeholder,
-[data-test="dashboard-filters-panel"] .ant-input::placeholder {
-  color: var(--dk-muted);
-}
-[data-test="dashboard-filters-panel"] .ant-select-selection-item {
-  font-weight: 500;
-}
-[data-test="dashboard-filters-panel"] .ant-select-multiple .ant-select-selection-item {
-  border-radius: 5px;
-  background-color: var(--dk-secondary);
-  border-color: var(--dk-border);
+.dashboard-content [data-test-viz-type="big_number_total"] .header-line,
+.dashboard-content [data-test-viz-type="big_number"] .header-line {
+    font-weight: 700;
+    letter-spacing: -0.025em;
 }
 
-:is(.dashboard .dashboard-header, [data-test="dashboard-filters-panel"]) .ant-btn {
-  border-radius: var(--dk-control-radius);
-  font-weight: 550;
-  box-shadow: none;
-}
-:is(.dashboard .dashboard-header, [data-test="dashboard-filters-panel"]) .ant-btn-primary:not(.ant-btn-dangerous):not(:disabled):not(.ant-btn-disabled):not(.ant-btn-loading) {
-  background-color: var(--dk-primary);
-  color: var(--dk-primary-fg);
-  border-color: var(--dk-primary);
-}
-:is(.dashboard .dashboard-header, [data-test="dashboard-filters-panel"]) .ant-btn-primary:not(.ant-btn-dangerous):not(:disabled):not(.ant-btn-disabled):not(.ant-btn-loading):hover {
-  background-color: #1e40af;
-  border-color: #1e40af;
-}
-:is(.dashboard .dashboard-header, [data-test="dashboard-filters-panel"]) .ant-btn-default:not(.ant-btn-dangerous):not(:disabled):not(.ant-btn-disabled):not(.ant-btn-loading):hover {
-  background-color: var(--dk-secondary);
-  border-color: var(--dk-input);
-  color: var(--dk-fg);
-}
-:is(.dashboard, [data-test="dashboard-filters-panel"]) :is(button, a, [role="button"], input, [tabindex]):focus-visible {
-  outline: 2px solid var(--dk-ring);
-  outline-offset: 2px;
+/* Tables */
+
+.dashboard-content [data-test-viz-type="table"] table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
 }
 
-.dashboard .dashboard-component-chart-holder table {
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  border-collapse: separate;
-  border-spacing: 0;
-}
-.dashboard .dashboard-component-chart-holder table thead th {
-  background-color: var(--dk-secondary);
-  color: #52525b;
-  font-weight: 600;
-  border-bottom: 1px solid var(--dk-border);
-}
-.dashboard .dashboard-component-chart-holder table tbody td {
-  border-bottom: 1px solid var(--dk-border);
-  line-height: 1.45;
-}
-.dashboard .dashboard-component-chart-holder table tbody tr:hover {
-  outline: 1px solid var(--dk-input);
-  outline-offset: -1px;
-}
-.dashboard .dashboard-component-chart-holder .ant-pagination .ant-pagination-item {
-  border-radius: 6px;
-}
-.dashboard .dashboard-component-chart-holder .ant-pagination .ant-pagination-item-active {
-  border-color: var(--dk-primary);
-}
-.dashboard .dashboard-component-chart-holder .ant-pagination .ant-pagination-item-active a {
-  color: var(--dk-primary);
-  font-weight: 600;
+.dashboard-content [data-test-viz-type="table"] thead th {
+    background: #f8fafc;
+    color: var(--dk-muted);
+    font-weight: 600;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--dk-border);
 }
 
-.dashboard .dashboard-component-markdown {
-  overflow: visible !important;
-  height: auto !important;
-}
-.dashboard .dashboard-component-markdown :is(h1, h2, h3),
-.dashboard .dashboard-component-header :is(h1, h2, h3) {
-  font-family: var(--dk-font);
-  font-weight: 650;
-  letter-spacing: -0.025em;
-  line-height: 1.3;
-  color: var(--dk-fg);
-}
-.dashboard .dashboard-component-markdown h1 { font-size: 22px; }
-.dashboard .dashboard-component-markdown h2 { font-size: 17px; }
-.dashboard .dashboard-component-markdown h3 { font-size: 14px; }
-.dashboard .dashboard-component-markdown p {
-  font-size: 13px;
-  line-height: 1.6;
-}
-.dashboard .dashboard-component-markdown a {
-  color: var(--dk-info);
-  text-underline-offset: 3px;
-}
-.dashboard .dashboard-component-markdown hr { border: 0; border-top: 1px solid var(--dk-border); }
-.dashboard .dashboard-component-markdown :is(code, pre) {
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
-  border-radius: 5px;
-}
-.dashboard .dashboard-component-markdown pre {
-  background-color: var(--dk-secondary);
-  padding: 12px;
-  overflow: auto;
+.dashboard-content [data-test-viz-type="table"] tbody td {
+    padding: 10px 14px;
+    border-bottom: 1px solid #e5e7eb;
 }
 
-.dashboard .dashboard-component-chart-holder .ant-empty-description {
-  color: var(--dk-muted);
-  font-size: 12px;
-}
-.dashboard .dashboard-component-chart-holder .ant-skeleton-content :is(.ant-skeleton-title, .ant-skeleton-paragraph > li) {
-  border-radius: 5px;
-}
-.dashboard .dashboard-component-chart-holder .ant-alert {
-  border-radius: var(--dk-control-radius);
+.dashboard-content [data-test-viz-type="table"] tbody tr:hover {
+    background: #f3f6f9;
 }
 
-.dashboard { scrollbar-color: #d4d4d8 transparent; }
-.dashboard ::-webkit-scrollbar-thumb { background-color: #d4d4d8; border-radius: 8px; }
-.dashboard ::-webkit-scrollbar-track { background-color: transparent; }
+.dashboard-content .ant-pagination:has(.ant-pagination-prev.ant-pagination-disabled):has(.ant-pagination-next.ant-pagination-disabled) {
+    display: none;
+}
+
+/* Dashboard markdown */
+
+.dashboard-content .dashboard-component-markdown {
+    overflow: visible !important;
+    height: auto !important;
+}
+
+.dashboard-content .dashboard-markdown h1 {
+    color: var(--dk-text);
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+}
+
+.dashboard-content .dashboard-markdown h2 {
+    color: var(--dk-text);
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.dashboard-content .dashboard-markdown p {
+    color: var(--dk-muted);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+/* Tabs */
+
+.dashboard-content .ant-tabs-tab {
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.dashboard-content .ant-tabs-tab-active .ant-tabs-tab-btn {
+    color: var(--dk-primary);
+}
+
+.dashboard-content .ant-tabs-ink-bar {
+    background: var(--dk-primary);
+}
+
+/* Focus accessibility */
+
+.dashboard-content button:focus-visible {
+    outline: 2px solid var(--dk-primary);
+    outline-offset: 2px;
+}
+
 @media (max-width: 768px) {
   main div:has(> [data-test="dashboard-filters-panel"]):has(> [data-test="dashboard-header-wrapper"]) {
     grid-template-columns: 32px minmax(0, 1fr) !important;
-  }
-  [data-test="dashboard-filters-panel"]:has([data-test="filter-bar"].open) {
-    position: relative;
-    z-index: 100;
   }
   [data-test="dashboard-filters-panel"] [data-test="filter-bar"].open {
     position: fixed;
     width: min(320px, 88vw);
     inset: 0 auto 0 0;
     z-index: 1000;
-    background-color: var(--dk-card, #ffffff);
-    box-shadow: 0 12px 32px rgb(15 23 42 / 18%);
+    background-color: #ffffff;
+    box-shadow: 0 12px 32px rgb(16 24 40 / 18%);
     overflow-y: auto;
+  }
+  [data-test="dashboard-filters-panel"] [data-test="filter-bar"].open [data-test="filterbar-action-buttons"] {
+    position: sticky;
+    bottom: 0;
+    background-color: #ffffff;
+    padding: 8px 0;
+    border-top: 1px solid #d6dce5;
   }
   [data-test="dashboard-header-wrapper"] .header-with-actions,
   [data-test="dashboard-header-wrapper"] .title-panel > div {
@@ -424,9 +306,11 @@ DASHBOARD_CSS = """
     max-width: 100% !important;
     overflow-x: hidden !important;
   }
-  .dashboard .dashboard-header h1 { font-size: 19px; }
-  .dashboard .chart-header :is(.header-title, .slice-header, .editable-title) { font-size: 12px; }
-  .dashboard { --dk-radius: 9px; }
+  .dashboard-content .chart-header :is(.header-title, .slice-header, .editable-title) {
+    font-size: 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .dashboard:not(.dashboard--editing) .grid-row {
     display: flex !important;
     flex-direction: column !important;
@@ -439,33 +323,49 @@ DASHBOARD_CSS = """
     max-width: 100% !important;
     flex: 0 0 100% !important;
   }
-  .dashboard .dashboard-component-chart-holder {
+  .dashboard-content .dashboard-component-chart-holder {
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
   }
-  .dashboard .dashboard-component-chart-holder :is(.ant-table-wrapper, .superset-legacy-chart-table, .table-responsive) {
+  .dashboard-content .dashboard-component-chart-holder :is(.ant-table-wrapper, .superset-legacy-chart-table, .table-responsive) {
     overflow-x: auto !important;
     max-width: 100% !important;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .dashboard .dashboard-component-chart-holder,
-  .dashboard .dashboard-component-tabs .ant-tabs-tab { transition: none; }
-}
 """
-
 
 def sync_css_template(session, owner):
     from superset.models.core import CssTemplate
 
-    name = "D&K Slate Light"
+    name = "D&K Preset Teal"
     template = session.query(CssTemplate).filter_by(template_name=name).one_or_none()
     if template is None:
         template = CssTemplate(template_name=name, created_by=owner)
         session.add(template)
     template.css = DASHBOARD_CSS
     template.changed_by = owner
+
+
+COLUMN_LABELS = {
+    "store_label": "Chi nhánh",
+    "inventory_date": "Ngày snapshot",
+    "sku": "SKU",
+    "product_name": "Sản phẩm",
+    "category_name": "Danh mục",
+    "location": "Vị trí",
+    "on_hand_qty": "Tồn kho",
+    "days_of_cover": "Số ngày đủ bán",
+    "stock_status": "Trạng thái tồn",
+    "delivery_timeliness": "Tình trạng giao",
+    "mart": "Gold mart",
+    "watermark_at": "Watermark",
+    "last_built_day": "Ngày dựng gần nhất",
+    "table_name": "Bảng Bronze",
+    "live_rows": "Dòng hiệu lực",
+    "deleted_rows": "Dòng xóa mềm",
+    "last_ingested_at": "Ingest gần nhất",
+}
 
 
 def sync_dashboard(session, database, owner, key, spec):
@@ -511,7 +411,12 @@ def sync_dashboard(session, database, owner, key, spec):
         )
         table.columns = [
             TableColumn(
-                column_name=column, type=kind, is_dttm=column == definition.date, groupby=True, filterable=True
+                column_name=column,
+                verbose_name=COLUMN_LABELS.get(column, column),
+                type=kind,
+                is_dttm=column == definition.date,
+                groupby=True,
+                filterable=True,
             )
             for column, kind in definition.columns.items()
         ]
@@ -564,7 +469,7 @@ def sync_dashboard(session, database, owner, key, spec):
     dashboard.json_metadata = json.dumps({
         "native_filter_configuration": dashboard_filters(datasets, charts, definitions, spec=spec),
         "asset_fingerprint": version,
-        "color_scheme": "retailMuted",
+        "color_scheme": "dk_coupler",
         "label_colors": {
             "Giao đúng hạn": "#15803d",
             "on_time_shipments": "#15803d",

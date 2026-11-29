@@ -24,7 +24,7 @@ def chart_payload(spec, dataset_id):
             for f in filters
         ],
         row_limit=row_limit,
-        color_scheme="retailMuted",
+        color_scheme="dk_coupler",
         y_axis_format=spec.get("value_format", ".3s" if money_axis else ",.0f"),
         show_legend=len(metrics) > 1 or bool(spec.get("groupby")),
     )
@@ -53,8 +53,16 @@ def chart_payload(spec, dataset_id):
             query.update(columns=groupby, metrics=metrics, orderby=[[sort_metric, sort_asc]], is_timeseries=False)
         else:
             columns = spec["columns"]
-            order = [[column, True] for column in spec["sort_by"]]
-            params.update(query_mode="raw", all_columns=columns, order_by_cols=[json.dumps(item) for item in order], page_length=spec.get("page_length", 25))
+            order = [[column, True] for column in spec.get("sort_by", [])]
+            params.update(
+                query_mode="raw",
+                all_columns=columns,
+                order_by_cols=[json.dumps(item) for item in order],
+                page_length=spec.get("page_length", 25),
+                include_search=spec.get("include_search", True),
+                show_cell_bars=False,
+                table_timestamp_format="smart_date",
+            )
             query.update(columns=columns, orderby=order, is_timeseries=False)
     elif spec["viz"] == "pivot_table_v2":
         groupby_rows = spec["groupby_rows"]
@@ -99,7 +107,10 @@ def chart_payload(spec, dataset_id):
         params.update(
             x_axis=x, groupby=y, metric=metric, linear_color_scheme="retailBlues",
             sort_x_axis="alpha_asc", sort_y_axis="alpha_asc", x_axis_time_format="%Y-%m",
-            show_values=False,
+            show_values=spec.get("show_values", True),
+            bottom_margin="auto",
+            left_margin="auto",
+            show_legend=True,
         )
         query.update(columns=[x, y], metrics=[metric], orderby=[[x, True], [y, True]], is_timeseries=False)
     elif spec["viz"] == "waterfall":
@@ -137,13 +148,16 @@ def chart_payload(spec, dataset_id):
         elif spec.get("groupby"):
             column = spec["groupby"][0]
             metric = spec["metrics"][0]
+            orientation = spec.get("orientation", "horizontal")
             params.update(
                 x_axis=column,
-                orientation="horizontal",
+                orientation=orientation,
                 time_grain_sqla=None,
                 sort_series_type="sum",
                 sort_series_ascending=False,
             )
+            if orientation == "vertical":
+                params["xAxisLabelRotation"] = spec.get("x_axis_label_rotation", 35)
             if len(spec["metrics"]) == 1:
                 params.update(x_axis_sort=metric, x_axis_sort_asc=False)
             query.update(columns=[column], is_timeseries=False, orderby=[[metric, False]])
