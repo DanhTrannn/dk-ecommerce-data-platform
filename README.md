@@ -62,7 +62,7 @@
 | Console | Streamlit: eight API scenarios (purchase, delivery, failed delivery, cancellation, review, return, coupon, POS) and Polaris access administration |
 | OLTP pipeline | Airflow: PostgreSQL → staging → Bronze (PyIceberg) → Silver → Gold (dbt on Trino); see [airflow/README.md](airflow/README.md) |
 | Access governance | Polaris principals and roles per workload, per-table storage credentials vended by Polaris (one MinIO account, Polaris's), Trino SQL access rules |
-| BI | Seven Superset dashboards (54 charts, role-based access and store-level RLS) reading all 14 OLTP Gold marts. |
+| BI | Eight Superset dashboards (68 charts, 29 datasets, D&K Slate Light, tab layout, native filters, role-based access and store-level RLS) reading all 14 OLTP Gold marts and Lakehouse/Bronze ops views. |
 
 FastAPI writes structured access logs to stdout, and the generator can write synthetic access logs to Parquet. Streaming and file ingestion of these logs into the lakehouse is future work of the thesis; its approved design is kept in [the access-log design](docs/ACCESS_LOG_DESIGN.md).
 
@@ -144,7 +144,7 @@ The first start provisions access in Streamlit, then the full stack runs with `m
    docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_incremental_daily
    ```
 
-6. After the first load succeeds, create or update the seven dashboards.
+6. After the first load succeeds, create or update the eight dashboards.
 
    ```bash
    make superset-sync
@@ -234,10 +234,10 @@ Components: [platform-app](services/platform-app/README.md), [API](services/plat
 - [x] OLTP pipeline: staging → Bronze → Silver → Gold, idempotent at every layer
 - [x] Soft-delete sync and approved source column changes
 - [x] Polaris access administration and per-workload credential vending
-- [x] Seven Superset dashboards over the 14 OLTP Gold marts with role-based access and store-level RLS
+- [x] Eight Superset dashboards (68 charts, 29 datasets) over the 14 OLTP Gold marts and Lakehouse/Bronze ops views, with role-based access and store-level RLS
 - [x] Eight console scenarios through the public API (delivery, cancellation, review, return, coupon, POS)
+- [x] Platform Ops dashboard (`bi_admin`, `bi_system_admin`) and equal-length 28-day period-over-period KPI comparison on Executive
 - [ ] Future work: streaming access-log ingestion and session funnel ([design](docs/ACCESS_LOG_DESIGN.md))
-- [ ] Operations dashboard for `system_admin` and equal-length period-over-period KPI comparison
 - [ ] HA, backup/restore and hardening for public deployment
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>

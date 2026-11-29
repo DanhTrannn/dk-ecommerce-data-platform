@@ -13,7 +13,7 @@ Cấu trúc dữ liệu và KPI ở [DATA.md](DATA.md), cài đặt ở [SETUP.m
 | Console | Streamlit: 8 kịch bản qua API (mua, giao, giao thất bại, huỷ, đánh giá, đổi trả, coupon, POS), quản trị quyền Polaris |
 | Pipeline OLTP | Airflow: staging → Bronze → Silver → Gold, 19 bảng nguồn, 27 model Gold; đồng bộ dòng bị xoá bằng xoá mềm và thay đổi cột đã duyệt |
 | Access log | API ghi JSON ra stdout. Generator sinh log lịch sử dạng Parquet. Nạp vào lakehouse là hướng phát triển |
-| BI | 7 dashboard Superset, 54 biểu đồ, phân quyền theo vai trò và RLS theo cửa hàng, đọc 14 mart OLTP Gold qua Trino |
+| BI | 8 dashboard Superset (68 biểu đồ, 29 dataset), giao diện D&K Slate Light, bố cục theo tab và bộ lọc tích hợp, phân quyền theo vai trò và RLS theo cửa hàng, đọc 14 mart OLTP Gold và lớp Lakehouse/Bronze qua Trino |
 
 Không dùng Spark, Debezium hay CDC.
 
@@ -52,7 +52,7 @@ API / datagen ──► PostgreSQL ──► staging ──► [reconcile] ─�
 
 ### Dashboard BI
 
-Superset đọc bảng Gold hiện hành qua `lakehouse` và tài khoản `analytics_reader`. `make superset-sync` quản lý cấu hình của 7 dashboard, 54 biểu đồ, 27 dataset cùng phân quyền RBAC/RLS từ mã Python. Sau khi tạo dashboard, các lần nạp OLTP cập nhật dữ liệu mà biểu đồ đọc trực tiếp. [Thiết lập và danh sách dashboard](SETUP.md#6-dashboard-superset)
+Superset đọc 14 mart OLTP Gold (cho các dashboard nghiệp vụ) và lớp Lakehouse/Bronze (cho Platform Ops) qua `lakehouse` và tài khoản `analytics_reader`. `make superset-sync` quản lý cấu hình của 8 dashboard đã xuất bản, 68 biểu đồ, 29 dataset gắn với các biểu đồ đang xuất bản (giao diện D&K Slate Light, bố cục theo tab và bộ lọc tích hợp) cùng phân quyền RBAC/RLS từ mã Python. Sau khi tạo dashboard, các lần nạp OLTP cập nhật dữ liệu mà biểu đồ đọc trực tiếp. [Thiết lập và danh sách dashboard](SETUP.md#6-dashboard-superset)
 
 ### Access log
 
@@ -73,5 +73,4 @@ Thiết lập lần đầu dùng `make up SERVICES=platform-app` để bật Con
 ## 6. Hướng phát triển
 
 - Luồng access log: nạp streaming và nạp file vào lakehouse, mart phễu theo phiên. [Thiết kế](ACCESS_LOG_DESIGN.md)
-- Dashboard vận hành cho `system_admin` và so sánh hai kỳ cùng độ dài trên Tổng quan điều hành.
 - Kịch bản nhập kho trên Console; HA, backup/restore và hardening khi triển khai public.
