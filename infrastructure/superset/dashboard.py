@@ -1,6 +1,11 @@
 """Chart query contexts and native dashboard layout; no Superset runtime imports."""
 
 import json
+from uuid import NAMESPACE_URL, uuid5
+
+
+def asset_uuid(fingerprint, key):
+    return uuid5(NAMESPACE_URL, f"tlcn/retail-sales/{fingerprint}/{key}")
 
 
 def chart_payload(spec, dataset_id):
@@ -31,10 +36,64 @@ def chart_payload(spec, dataset_id):
         row_limit=row_limit,
     )
     if spec["viz"] == "table":
-        columns = spec["columns"]
-        order = [[column, True] for column in spec["sort_by"]]
-        params.update(query_mode="raw", all_columns=columns, order_by_cols=[json.dumps(item) for item in order], page_length=10)
-        query.update(columns=columns, orderby=order, is_timeseries=False)
+        if spec.get("query_mode") == "aggregate":
+            groupby = spec["groupby"]
+            sort_metric = spec.get("sort_metric", metrics[0])
+            sort_asc = spec.get("sort_asc", False)
+            params.update(
+                query_mode="aggregate",
+                groupby=groupby,
+                metrics=metrics,
+                timeseries_limit_metric=sort_metric,
+                order_desc=not sort_asc,
+                page_length=spec.get("page_length", 25),
+                show_cell_bars=False,
+                table_timestamp_format="smart_date",
+            )
+            query.update(columns=groupby, metrics=metrics, orderby=[[sort_metric, sort_asc]], is_timeseries=False)
+        else:
+            columns = spec["columns"]
+            order = [[column, True] for column in spec["sort_by"]]
+            params.update(query_mode="raw", all_columns=columns, order_by_cols=[json.dumps(item) for item in order], page_length=10)
+            query.update(columns=columns, orderby=order, is_timeseries=False)
+    elif spec["viz"] == "pivot_table_v2":
+        groupby_rows = spec["groupby_rows"]
+        groupby_columns = spec["groupby_columns"]
+        all_columns = [*groupby_rows, *groupby_columns]
+        params.update(
+            groupbyRows=groupby_rows,
+            groupbyColumns=groupby_columns,
+            metrics=metrics,
+            metricsLayout="COLUMNS",
+            aggregateFunction="Sum",
+            # With metrics in columns, the rightmost total would sum different KPIs.
+            rowTotals=len(metrics) == 1,
+            colTotals=True,
+            rowSubTotals=True,
+            colOrder="key_a_to_z",
+            rowOrder="value_z_to_a",
+            valueFormat=spec.get("value_format", ",.0f"),
+            transposePivot=False,
+            combineMetric=False,
+        )
+        query.update(
+            columns=all_columns,
+            metrics=metrics,
+            orderby=[[col, True] for col in groupby_columns] + [[metrics[0], False]],
+            is_timeseries=False,
+        )
+    elif spec["viz"] == "treemap_v2":
+        groupby = spec["groupby"]
+        metric = spec["metric"]
+        params.update(
+            groupby=groupby,
+            metric=metric,
+            show_labels=True,
+            show_upper_labels=True,
+            number_format=spec.get("value_format", ",.0f"),
+            label_type="key_value",
+        )
+        query.update(columns=groupby, metrics=[metric], orderby=[[metric, False]], is_timeseries=False)
     elif spec["viz"] == "heatmap_v2":
         x, y, metric = spec["x_axis"], spec["y_axis"], spec["metric"]
         params.update(
@@ -51,14 +110,26 @@ def chart_payload(spec, dataset_id):
         )
         query.update(columns=[axis], metrics=[metric], orderby=[[axis, True]], is_timeseries=False)
     elif "metric" in spec:
-        params.update(metric=spec["metric"], subheader="", header_font_size=0.4)
+        params.update(metric=spec["metric"], subheader=spec.get("subheader", ""), header_font_size=0.4)
         query.update(metrics=[spec["metric"]], columns=[], is_timeseries=False)
     else:
         params.update(metrics=spec["metrics"], groupby=[], show_value=False)
         if spec.get("stack"):
             params["stack"] = "Stack"
         query.update(metrics=spec["metrics"])
-        if spec.get("groupby"):
+        if spec.get("x_axis"):
+            x_axis = spec["x_axis"]
+            groupby = spec.get("groupby", [])
+            params.update(
+                x_axis=x_axis,
+                groupby=groupby,
+                orientation=spec.get("orientation", "vertical"),
+                time_grain_sqla=None,
+                sort_series_type="sum",
+                sort_series_ascending=False,
+            )
+            query.update(columns=[x_axis, *groupby], is_timeseries=False, orderby=[[x_axis, True]])
+        elif spec.get("groupby"):
             column = spec["groupby"][0]
             metric = spec["metrics"][0]
             params.update(

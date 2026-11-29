@@ -25,7 +25,12 @@ SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = os.environ.get("SUPERSET_COOKIE_SECURE", "false").lower() == "true"
 ENABLE_PROXY_FIX = os.environ.get("SUPERSET_PROXY_FIX", "false").lower() == "true"
 TALISMAN_ENABLED = False  # Local HTTP only; shared/public deployment is outside this PoC.
-FEATURE_FLAGS = {"ENABLE_TEMPLATE_PROCESSING": False, "GLOBAL_ASYNC_QUERIES": False, "THUMBNAILS_SQLA_LISTENERS": False}
+FEATURE_FLAGS = {
+    "ENABLE_TEMPLATE_PROCESSING": False,
+    "GLOBAL_ASYNC_QUERIES": False,
+    "THUMBNAILS_SQLA_LISTENERS": False,
+    "DASHBOARD_RBAC": True,
+}
 CACHE_CONFIG = {"CACHE_TYPE": "NullCache"}
 DATA_CACHE_CONFIG = {"CACHE_TYPE": "NullCache"}
 APP_NAME = "Retail Lakehouse BI"

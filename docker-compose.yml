@@ -468,6 +468,14 @@ services:
     <<: *superset-common
     scale: 0
     command: ["python", "/app/project/sync_dashboard.py"]
+    environment:
+      <<: *superset-environment
+      POSTGRES_ECOMMERCE_HOST: postgres
+      POSTGRES_ECOMMERCE_DB: ${POSTGRES_ECOMMERCE_DB:-ecommerce}
+      POSTGRES_ECOMMERCE_READER_USER: ${POSTGRES_ECOMMERCE_READER_USER:-ecommerce_reader}
+      POSTGRES_ECOMMERCE_READER_PASSWORD: ${POSTGRES_ECOMMERCE_READER_PASSWORD:-}
+      SUPERSET_ACCESS_MAPPING_FILE: ${SUPERSET_ACCESS_MAPPING_FILE:-}
+      SUPERSET_ACCESS_MAPPING_JSON: ${SUPERSET_ACCESS_MAPPING_JSON:-}
     depends_on:
       postgres:
         condition: service_healthy
