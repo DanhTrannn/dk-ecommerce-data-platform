@@ -358,10 +358,7 @@ COLUMN_LABELS = {
     "days_of_cover": "Số ngày đủ bán",
     "stock_status": "Trạng thái tồn",
     "delivery_timeliness": "Tình trạng giao",
-    "mart": "Gold mart",
-    "watermark_at": "Watermark",
-    "last_built_day": "Ngày dựng gần nhất",
-    "table_name": "Bảng Bronze",
+    "table_name": "Tên bảng",
     "live_rows": "Dòng hiệu lực",
     "deleted_rows": "Dòng xóa mềm",
     "last_ingested_at": "Ingest gần nhất",
@@ -516,6 +513,7 @@ def _is_repo_dataset(table):
 
 
 HISTORICAL_CHART_KEYS = frozenset({
+    "ops_mart_state",
     "city_orders_total",
     "city_order_value_total",
     "city_net_revenue_total",

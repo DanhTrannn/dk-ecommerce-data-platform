@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from dashboard import chart_payload, layout
 from sales import COLUMNS, DATE_COLUMNS, METRICS, ONLINE_STORE, chart_specs, dataset_sql
 
-SNAPSHOT_DATASETS = frozenset({"inventory", "store_inventory", "lakehouse_layers", "mart_freshness", "bronze_health"})
+SNAPSHOT_DATASETS = frozenset({"inventory", "store_inventory", "lakehouse_layers", "gold_marts", "bronze_health"})
 STORE_LABEL_SQL = (
     "CASE WHEN store_key IS NOT NULL "
     "THEN concat('[', CAST(store_key AS varchar), '] ', coalesce(store_name, 'Cửa hàng')) "
@@ -386,15 +386,19 @@ DATASETS.update(
         ),
         table_schema="VARCHAR", table_count="BIGINT",
     ),
-    mart_freshness=dataset(
-        "_mart_state", "snapshot_date", sums(mart_count="Số mart"),
+    gold_marts=dataset(
+        "information_schema_tables", "snapshot_date", sums(mart_count="Số mart"),
         source=(
-            "(SELECT current_date AS snapshot_date, mart, "
-            "CAST(max(watermark) AS varchar) AS watermark_at, "
-            "CAST(max(last_day) AS varchar) AS last_built_day, 1 AS mart_count "
-            "FROM lakehouse.gold._mart_state GROUP BY 2) mart_freshness"
+            "(SELECT current_date AS snapshot_date, table_name, 1 AS mart_count "
+            "FROM lakehouse.information_schema.tables "
+            "WHERE table_schema = 'gold' AND table_type = 'BASE TABLE' AND table_name IN ("
+            "'mart_cancellations_daily', 'mart_coupon_daily', 'mart_customer_cohort_monthly', "
+            "'mart_customer_value', 'mart_delivery_daily', 'mart_fulfilment_backlog_daily', "
+            "'mart_inventory_current', 'mart_inventory_health_daily', 'mart_orders_daily', "
+            "'mart_pos_hourly', 'mart_product_sales_daily', 'mart_returns_daily', "
+            "'mart_reviews_daily', 'mart_sales_daily')) gold_marts"
         ),
-        mart="VARCHAR", watermark_at="VARCHAR", last_built_day="VARCHAR", mart_count="INTEGER",
+        table_name="VARCHAR", mart_count="INTEGER",
     ),
     bronze_health=dataset(
         "bronze_health", "snapshot_date", sums(live_rows="Dòng còn hiệu lực", deleted_rows="Dòng xóa mềm"),
@@ -855,8 +859,7 @@ DASHBOARDS = {
     ),
     "platform_ops": DashboardSpec(
         "Vận hành nền tảng dữ liệu",
-        "Theo dõi số bảng theo tầng Medallion, độ mới & xóa mềm Bronze, và watermark incremental Gold (_mart_state; "
-        "lưu ý _mart_state ghi mốc watermark incremental gần nhất, không phản ánh lần full-refresh).",
+        "Theo dõi số bảng theo tầng Medallion, độ mới và xóa mềm Bronze, cùng danh sách mart Gold hiện có.",
         (),
         tabs=(
             (
@@ -867,7 +870,7 @@ DASHBOARDS = {
                               "big_number_total", metric="live_rows", value_format="SMART_NUMBER"),
                         chart("ops_bronze_deleted_rows", "Dòng đã xóa mềm (lakehouse_oltp_sync)", "bronze_health",
                               "big_number_total", metric="deleted_rows", value_format="SMART_NUMBER"),
-                        chart("ops_gold_marts_count", "Số Gold mart theo dõi (_mart_state)", "mart_freshness",
+                        chart("ops_gold_marts_count", "Số mart Gold hiện có", "gold_marts",
                               "big_number_total", metric="mart_count"),
                     ),
                     (
@@ -880,12 +883,11 @@ DASHBOARDS = {
                 ),
             ),
             (
-                "Watermark Gold",
+                "Danh sách mart Gold",
                 (
                     (
-                        chart("ops_mart_state", "Trạng thái watermark incremental Gold (_mart_state)", "mart_freshness",
-                              "table", columns=["mart", "watermark_at", "last_built_day"],
-                              sort_by=["mart"], row_limit=50),
+                        chart("ops_gold_marts", "Danh sách mart Gold hiện có", "gold_marts",
+                              "table", columns=["table_name"], sort_by=["table_name"], row_limit=50),
                     ),
                 ),
             ),
