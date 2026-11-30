@@ -55,10 +55,12 @@ SELECT sum(net_revenue_vnd), sum(gross_profit_vnd) FROM lakehouse.gold.mart_sale
 | Dòng đã xoá ở nguồn vẫn sống ở Gold sau purge | Purge chạy khi lần sync trước chưa xong | Chạy `lakehouse_oltp_init` |
 | `reconcile.<bảng>` lỗi `ReconciliationFailed` | Bản trích xuất lệch nguồn tại mốc chạy (số dòng, tổng tiền, sổ kho); Bronze chưa đổi | Xem log, **Clear** `staging.<bảng>` kèm downstream |
 | `silver.<bảng>` lỗi test `matches_bronze` | Silver và Bronze lệch khoá | Chạy `lakehouse_oltp_init` để dựng lại Silver |
+| `gold.fact_order` hoặc `gold.fact_return` lỗi MERGE nhắc `_previous_dates` | Bảng Gold giữ schema từ phiên bản cũ | Chạy `lakehouse_oltp_init` theo [hướng dẫn nạp lại](../airflow/README.md#run). Init dựng lại model với `--full-refresh` |
 | `gold.<model>` lỗi | Lỗi SQL dbt hoặc Trino | Chạy tay theo [airflow/README.md](../airflow/README.md#run), **Clear** task kèm downstream |
 | `maintenance.<task>` báo `Invalid credentials` hoặc `cannot become user` | `TRINO_MAINTAINER_PASSWORD` thiếu trong `.env`, hoặc `trino-auth-init` chạy bằng image cũ | Thêm biến vào `.env`, build lại `platform-app`, chạy lại `trino-auth-init` rồi restart Trino |
 | Airflow báo `The CSRF session token is missing` khi đăng nhập | Cookie phiên thiếu, hết hạn hoặc còn từ trước khi tách cookie hai ứng dụng | Mở lại trang đăng nhập Airflow từ đúng địa chỉ host. Nếu lỗi còn, xóa cookie của host hoặc thử cửa sổ riêng tư. Superset dùng cookie `superset_session` |
-| Superset chạy nhưng danh sách dashboard trống | Metadata đã khởi tạo, các tài sản BI chưa được đồng bộ | Sau khi DAG init thành công, chạy `make superset-sync` và mở URL từ `SUPERSET_RESULT.dashboards` |
+| Superset chạy nhưng danh sách dashboard trống | Metadata đã khởi tạo, các tài sản BI chưa được đồng bộ | Kiểm tra [điều kiện đồng bộ BI](SETUP.md#6-dashboard-superset), chạy `make superset-sync` và mở URL từ `SUPERSET_RESULT.dashboards` |
+| Superset sync báo thiếu `lakehouse.gold._mart_state` | Image đồng bộ còn dùng dataset từ bản cũ | Cập nhật code và chạy lại `make superset-sync` để build image mới. Platform Ops hiện lấy danh sách mart từ metadata Trino |
 | Dashboard báo `No data` | Nguồn chưa có đơn, mart rỗng hoặc bộ lọc nằm ngoài lịch sử | Đối chiếu phạm vi ngày và tổng đơn bằng SQL ở mục 3. Chọn **No filter** để xem toàn kỳ |
 | Superset báo `TLS/SSL is required for authentication` khi đọc Trino | Kết nối BI cũ thiếu HTTPS trong `connect_args` | Chạy `make superset-sync` để cập nhật kết nối, rồi tải lại dashboard. Kiểm tra `trino-ca` được mount vào Superset |
 | Generator báo thiếu `GENERATOR_DATABASE_URL` | `.env` cũ chưa có cấu hình kết nối cho generator | Bổ sung dòng tương ứng từ [`.env.example`](../.env.example) và dùng các giá trị PostgreSQL hiện có |
@@ -69,6 +71,16 @@ SELECT sum(net_revenue_vnd), sum(gross_profit_vnd) FROM lakehouse.gold.mart_sale
 | API thiếu bảng | `platform-admin-init` không áp được schema | Xem log init; bootstrap không migrate schema dở dang |
 
 Staging được ghi lại. Bronze bảng danh mục được ghi đè, bảng giao dịch upsert theo khóa. Silver giao dịch và fact merge từ watermark của chúng; dimension và mart dựng lại mỗi lần chạy. Dùng **Clear** cho task đã lỗi và downstream cần chạy lại. Nếu một cửa sổ incremental bị bỏ sót, hoặc một cập nhật commit muộn ngoài cửa sổ, chạy lại init. [Đồng bộ nguồn](SYNC_DESIGN.md)
+
+### Đồng bộ quyền Superset
+
+Lệnh dưới đây chạy đồng bộ quyền mà không chạy truy vấn kiểm tra mart hoặc dựng lại dashboard. Trước khi chạy, kiểm tra ánh xạ đã duyệt theo [hướng dẫn thiết lập](SETUP.md#6-dashboard-superset). Với ánh xạ từ tệp, dùng cùng biến và bind mount như ví dụ trong hướng dẫn, rồi thêm `python /app/project/access_sync.py` sau tên service. Ánh xạ rỗng thu hồi quyền BI đang được quản lý.
+
+```bash
+docker compose run --build --rm --no-deps -T superset-sync python /app/project/access_sync.py
+```
+
+Sau khi chuyển chi nhánh hoặc thu hồi quyền, xem `SUPERSET_ACCESS_RESULT`, rồi kiểm tra lại bằng tài khoản bị ảnh hưởng. Nếu nguồn PostgreSQL không truy cập được và cần thu hồi ngay, dùng tài khoản Superset Admin gỡ vai trò BI của người dùng trong giao diện quản trị. Sửa ánh xạ hoặc trạng thái tài khoản nguồn trước lần sync tiếp theo.
 
 ## 5. Bảo trì Iceberg
 
@@ -100,7 +112,7 @@ Nhóm `maintenance` chạy cuối các DAG init, full daily, incremental và syn
 ```bash
 uv lock --check
 uvx ruff check .
-make test                                                    # mọi bộ test; test pipeline chạy trong container Airflow
+make test                                                    # khi đã có đủ các bộ test local
 docker compose --env-file .env.example config --quiet
 uv run --locked --package platform-app -- \
   python -m platform_app.api.db.schema --output database/schema.sql --check

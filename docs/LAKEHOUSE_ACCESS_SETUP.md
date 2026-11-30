@@ -142,12 +142,13 @@ Trong **Airflow → DAGs → `lakehouse_oltp_init` → lần chạy mới nhất
 SELECT count(*) FROM lakehouse.gold.fact_order;
 ```
 
-Sau đó bật DAG chạy incremental lúc **03:00 giờ Việt Nam** mỗi ngày:
+Sau đó bật hai DAG hằng ngày lúc **03:00 giờ Việt Nam** để nạp danh mục và giao dịch:
 
 ```bash
-docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_sync
 docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_full_daily
 docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_incremental_daily
+# Bật sau khi incremental chạy bù xong nếu có nhiều kỳ đang chờ.
+docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_sync
 ```
 
 `lakehouse_oltp_sync` chạy sau mỗi lần incremental để đồng bộ thay đổi cột và dòng bị xoá ở nguồn.
@@ -160,13 +161,13 @@ FastAPI ghi access log ra stdout. [Access log](SETUP.md#5-access-log)
 
 ### Bước 15 Đồng bộ dashboard
 
-Sau khi batch full đã chạy xong, chạy:
+Sau khi `lakehouse_oltp_init` chạy xong, cấu hình ánh xạ tài khoản BI theo [điều kiện đồng bộ Superset](SETUP.md#6-dashboard-superset). Sau đó chạy:
 
 ```bash
 make superset-sync
 ```
 
-Đăng nhập bằng `SUPERSET_ADMIN_USER` và `SUPERSET_ADMIN_PASSWORD`. Mở 7 dashboard từ danh sách **Dashboards** hoặc theo URL trong `SUPERSET_RESULT.dashboards`. Dashboard luôn đọc bảng Gold hiện tại. [Superset](http://localhost:8088) · [Danh sách dashboard và cách lọc ngày](SETUP.md#6-dashboard-superset)
+Đăng nhập bằng `SUPERSET_ADMIN_USER` và `SUPERSET_ADMIN_PASSWORD`. Mở 8 dashboard từ danh sách **Dashboards** hoặc theo URL trong `SUPERSET_RESULT.dashboards`. Dashboard luôn đọc bảng Gold hiện tại. [Superset](http://localhost:8088) · [Danh sách dashboard và cách lọc ngày](SETUP.md#6-dashboard-superset)
 
 ## Khởi động lại và xử lý lỗi
 
@@ -178,7 +179,7 @@ make superset-sync
 | Workload báo S3 `403` | Xem log `docker compose logs minio-init` và kiểm tra secret trong `.env` có khớp account Polaris dùng. Chạy lại `docker compose up minio-init`, rồi khởi động lại Polaris. |
 | Iceberg REST báo thiếu quyền đọc hoặc ghi bảng | Về Bước 6 đến Bước 9. Kiểm tra principal được cấp và lần theo liên kết đến catalog role. |
 | Batch không đăng nhập được PostgreSQL | Về Bước 10 và kiểm tra biến reader cùng kết quả `make source-reader`. |
-| Superset sync báo thiếu bảng Gold | Về Bước 14, kiểm tra `lakehouse_oltp_init` đã chạy xong rồi chạy lại Bước 15. |
+| Superset sync báo thiếu bảng Gold | Kiểm tra DAG init ở Bước 13 và xác nhận các mart Gold đã có trước khi đồng bộ lại. |
 
 Xem log startup và trạng thái container bằng các lệnh dưới. [Hướng dẫn xử lý sự cố](OPERATIONS.md#4-xử-lý-sự-cố)
 

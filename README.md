@@ -62,7 +62,7 @@
 | Console | Streamlit: eight API scenarios (purchase, delivery, failed delivery, cancellation, review, return, coupon, POS) and Polaris access administration |
 | OLTP pipeline | Airflow: PostgreSQL → staging → Bronze (PyIceberg) → Silver → Gold (dbt on Trino); see [airflow/README.md](airflow/README.md) |
 | Access governance | Polaris principals and roles per workload, per-table storage credentials vended by Polaris (one MinIO account, Polaris's), Trino SQL access rules |
-| BI | Eight Superset dashboards (68 charts, 29 datasets, D&K Slate Light, tab layout, native filters, role-based access and store-level RLS) reading all 14 OLTP Gold marts and Lakehouse/Bronze ops views. |
+| BI | Eight Superset dashboards (66 charts, 29 datasets, D&K Preset Teal, tab layout, native filters, role-based access and store-level RLS) reading all 14 OLTP Gold marts and Lakehouse/Bronze ops views. |
 
 FastAPI writes structured access logs to stdout, and the generator can write synthetic access logs to Parquet. Streaming and file ingestion of these logs into the lakehouse is future work of the thesis; its approved design is kept in [the access-log design](docs/ACCESS_LOG_DESIGN.md).
 
@@ -139,12 +139,13 @@ The first start provisions access in Streamlit, then the full stack runs with `m
    docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_init
    docker compose exec -T airflow-scheduler airflow dags trigger lakehouse_oltp_init
    # After it succeeds:
-   docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_sync
    docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_full_daily
    docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_incremental_daily
+   # Enable after incremental catchup if several intervals are pending.
+   docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_sync
    ```
 
-6. After the first load succeeds, create or update the eight dashboards.
+6. After the first load succeeds, configure the approved BI user mapping before syncing the eight dashboards. [BI prerequisites](docs/SETUP.md#6-dashboard-superset)
 
    ```bash
    make superset-sync
@@ -177,7 +178,7 @@ Development commands:
 ```bash
 uv lock --check
 uvx ruff check .
-make test                       # every test suite; pipeline tests run in the Airflow container
+make test                       # when the local test suites are present
 make ps
 make logs
 make down                       # remove containers, keep volumes
@@ -217,6 +218,7 @@ CI validates the Compose configuration, compiles the DAGs and runs Ruff. `make t
 | [docs/SETUP.md](docs/SETUP.md) | Environment, bootstrap, startup |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Monitoring, troubleshooting, recovery, backups |
 | [docs/LAKEHOUSE_ACCESS_SETUP.md](docs/LAKEHOUSE_ACCESS_SETUP.md) | Step-by-step access setup in Streamlit |
+| [docs/SUPERSET_ROLE_ACCESS_PLAN.md](docs/SUPERSET_ROLE_ACCESS_PLAN.md) | Superset account mapping, dashboard permissions, store-level RLS, and acceptance checks |
 | [docs/SYNC_DESIGN.md](docs/SYNC_DESIGN.md) | Source schema and deletion synchronization |
 | [docs/ACCESS_LOG_DESIGN.md](docs/ACCESS_LOG_DESIGN.md) | Proposed log ingestion and session funnel |
 | [CHANGELOG.md](CHANGELOG.md) | Notable changes by milestone |
@@ -234,7 +236,7 @@ Components: [platform-app](services/platform-app/README.md), [API](services/plat
 - [x] OLTP pipeline: staging → Bronze → Silver → Gold, idempotent at every layer
 - [x] Soft-delete sync and approved source column changes
 - [x] Polaris access administration and per-workload credential vending
-- [x] Eight Superset dashboards (68 charts, 29 datasets) over the 14 OLTP Gold marts and Lakehouse/Bronze ops views, with role-based access and store-level RLS
+- [x] Eight Superset dashboards (66 charts, 29 datasets) over the 14 OLTP Gold marts and Lakehouse/Bronze ops views, with role-based access and store-level RLS
 - [x] Eight console scenarios through the public API (delivery, cancellation, review, return, coupon, POS)
 - [x] Platform Ops dashboard (`bi_admin`, `bi_system_admin`) and equal-length 28-day period-over-period KPI comparison on Executive
 - [ ] Future work: streaming access-log ingestion and session funnel ([design](docs/ACCESS_LOG_DESIGN.md))

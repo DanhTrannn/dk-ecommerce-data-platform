@@ -12,12 +12,12 @@ PostgreSQL ──► staging ──► [reconcile] ──► bronze ──► si
 
 ```text
 airflow/
-├── dags/            # lakehouse_oltp_init, _full_daily, _incremental, _sync, _purge
+├── dags/            # lakehouse_oltp_init, _full_daily, _incremental_daily, _sync, _purge
 ├── tasks/           # oltp.py: PythonOperator callables; dbt.py: dbt commands and the Gold task group
 ├── lakehouse/
 │   ├── oltp/        # source tables, extract, staging, Bronze, column drift, sync, reconcile, table creation
 │   └── utils/       # Iceberg catalog, PostgreSQL SQL, Trino maintenance
-├── tests/           # unittest suite (make test)
+├── tests/           # optional local unittest suite
 └── pyproject.toml   # pipeline dependencies, installed into the Airflow image
 ```
 
@@ -106,9 +106,10 @@ Deleted rows stay as history in Bronze, Silver and the Gold dimensions and facts
 docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_init
 docker compose exec -T airflow-scheduler airflow dags trigger lakehouse_oltp_init
 # After it succeeds, enable the daily loads and the sync:
-docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_sync
 docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_full_daily
 docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_incremental_daily
+# Enable after incremental catchup if several intervals are pending.
+docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_sync
 ```
 
 A manual trigger of the incremental DAG fails at staging, since it has no data interval. Incremental is not backfilled: run the init DAG again to reload past data. To repeat a dbt task by hand, copy `DBT_AS_OF` from the first line of its log:
@@ -125,7 +126,7 @@ docker compose exec -T -e DBT_AS_OF=2026-11-21T03:00:00+07:00 \
 `airflow/` is mounted into the Airflow containers and is on `PYTHONPATH`, so code changes apply without a rebuild. After changing `pyproject.toml`, run `make up` to rebuild the image.
 
 ```bash
-make test        # unittest suite in the scheduler container
+make test        # when the local test suites are present
 uvx ruff check .
 ```
 

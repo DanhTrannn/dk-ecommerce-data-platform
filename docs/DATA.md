@@ -40,21 +40,21 @@ Checkout ghi đơn/item/payment/history, trừ tồn và xử lý coupon trong t
 
 Batch nạp 19 bảng được cấu hình tường minh trong `SOURCE_TABLES`, không tự đưa bảng mới vào. Mỗi bảng có danh sách cột được nạp (`columns`) và danh sách cột cố ý bỏ (`excluded`, gồm dữ liệu cá nhân như `receiver_phone`). Cột mới ở nguồn chưa thuộc danh sách nào không được nạp và làm DAG sync báo lỗi cho tới khi được duyệt ([airflow/README.md](../airflow/README.md#column-changes)). `customer_credentials` không được cấp SELECT cho batch reader. Reader còn được SELECT `inventory` và `store_inventory`, nhưng chỉ để đối soát sổ kho khi chạy full; carts, cart_items, wishlist_items, coupon_redemptions, shipment_attempts và inbound_receipts không được nạp vì không bảng Gold nào dùng.
 
-| Bảng | Khóa | Cursor |
+| Bảng | Khóa | Chế độ nạp hằng ngày |
 |---|---|---|
 | `customers` | `customer_id` | `updated_at` |
-| `categories` | `category_id` | `updated_at` |
-| `products` | `product_id` | `updated_at` |
-| `product_variants` | `variant_id` | `updated_at` |
-| `cities` | `city_id` | `updated_at` |
-| `stores` | `store_id` | `updated_at` |
-| `delivery_staff` | `staff_id` | `updated_at` |
+| `categories` | `category_id` | Full daily |
+| `products` | `product_id` | Full daily |
+| `product_variants` | `variant_id` | Full daily |
+| `cities` | `city_id` | Full daily |
+| `stores` | `store_id` | Full daily |
+| `delivery_staff` | `staff_id` | Full daily |
 | `orders` | `order_id` | `updated_at` |
 | `order_items` | `order_item_id` | `created_at` |
 | `payments` | `payment_id` | `updated_at` |
 | `refunds` | `refund_id` | `updated_at` |
 | `order_status_history` | `order_status_history_id` | `created_at` |
-| `coupons` | `coupon_id` | `updated_at` |
+| `coupons` | `coupon_id` | Full daily |
 | `shipments` | `shipment_id` | `updated_at` |
 | `return_requests` | `return_id` | `updated_at` |
 | `return_items` | `return_item_id` | `updated_at` |

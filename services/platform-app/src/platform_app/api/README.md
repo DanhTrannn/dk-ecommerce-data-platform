@@ -1,6 +1,6 @@
 # Ecommerce API and Access Administration
 
-FastAPI runs beside the Streamlit Platform Console in the shared `platform-app` container. It serves source transactions, scenario lookups and Polaris administration under `/api/v1/access`. Business analytics run through four Superset dashboards over OLTP Gold. [BI setup](../../../../../docs/SETUP.md#6-dashboard-superset)
+FastAPI runs beside the Streamlit Platform Console in the shared `platform-app` container. It serves source transactions, scenario lookups and Polaris administration under `/api/v1/access`. Superset serves business analytics over OLTP Gold and operational views through Trino. [BI setup](../../../../../docs/SETUP.md#6-dashboard-superset)
 
 [Models](models) map 28 OLTP tables; the [physical schema](../../../../../database/schema.sql) is PostgreSQL. [Router registration](routes/router.py) and [handlers](modules) define supported endpoints. There is no separate access-admin web service: access routes share the API process, cookie session and port 8000. The credential exporter is a separate internal service on port 8011.
 

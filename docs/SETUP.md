@@ -140,9 +140,10 @@ make up              # bật toàn bộ stack
 docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_init
 docker compose exec -T airflow-scheduler airflow dags trigger lakehouse_oltp_init
 # Khi lần init xong
-docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_sync
 docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_full_daily
 docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_incremental_daily
+# Bật sau khi incremental chạy bù xong nếu có nhiều kỳ đang chờ.
+docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_sync
 ```
 
 `airflow-init` tạo connection `oltp_postgres` từ `POSTGRES_ECOMMERCE_DB` và `POSTGRES_ECOMMERCE_READER_*` ở lần khởi động đầu; sau đó sửa trong Airflow UI (**Admin → Connections**). DAG, tầng dữ liệu và cách chạy lại: [airflow/README.md](../airflow/README.md).
@@ -160,12 +161,31 @@ uv run --locked --env-file .env --package data-generator -- \
 
 ## 6. Dashboard Superset
 
-Sau khi Superset sẵn sàng và `lakehouse_oltp_init` chạy xong, chạy đồng bộ BI. Lệnh chạy thử truy vấn các dataset qua Trino rồi tạo hoặc cập nhật 8 dashboard đã xuất bản (68 biểu đồ, 29 dataset gắn với các biểu đồ đang xuất bản; giao diện D&K Slate Light, bố cục theo tab và bộ lọc tích hợp) cùng phân quyền RBAC/RLS từ mã Python. Truy vấn kiểm tra có thể trả rỗng khi mart chưa có dữ liệu.
+Bản hiện tại định nghĩa 8 dashboard, 66 biểu đồ và 29 dataset gắn với dashboard. Giao diện **D&K Preset Teal** dùng theme Superset 6.1 và bảng màu biểu đồ `dk_coupler`. [Cấu hình theme](../infrastructure/superset/superset_config.py) · [Định nghĩa dashboard](../infrastructure/superset/retail.py)
 
-Khi môi trường đã cấp role BI, nạp đúng ánh xạ tài khoản đã duyệt trước khi chạy `make superset-sync`. Dùng `SUPERSET_ACCESS_MAPPING_JSON` với cấu trúc `{"users":[{"superset_username":"<ten-dang-nhap-superset>","api_public_id":"<public-id-api>"}]}` hoặc `SUPERSET_ACCESS_MAPPING_FILE` với đường dẫn mà container `superset-sync` đọc được. Ánh xạ rỗng sẽ thu hồi các role `bi_*` đang được quản lý.
+Trước khi đồng bộ:
+
+1. Chạy xong `lakehouse_oltp_init` để có Silver và Gold. Dashboard Vận hành nền tảng dữ liệu đọc danh sách mart hiện có từ metadata của Trino.
+2. Với tài khoản BI nghiệp vụ, tạo người dùng Superset và nạp ánh xạ tài khoản API đã duyệt qua `SUPERSET_ACCESS_MAPPING_JSON`. Ví dụ cấu trúc JSON:
+
+   ```json
+   {"users":[{"superset_username":"<ten-dang-nhap-superset>","api_public_id":"<public-id-api>"}]}
+   ```
+
+   Ánh xạ rỗng thu hồi các role BI đang được quản lý. Quyền được commit trước bước kiểm tra dataset qua Trino, kể cả khi phần tài sản BI gặp lỗi. [Cơ chế RBAC/RLS](SUPERSET_ROLE_ACCESS_PLAN.md) · [Đồng bộ riêng quyền](OPERATIONS.md#đồng-bộ-quyền-superset)
 
 ```bash
+# Khi nâng cấp từ phiên bản cũ, build lại để web server nạp theme và bảng màu mới.
+make up SERVICES=superset
 make superset-sync
+```
+
+Nếu dùng tệp ánh xạ, `SUPERSET_ACCESS_MAPPING_FILE` phải trỏ đến đường dẫn đọc được **trong container**. Ví dụ với tệp được duyệt lưu ở `data/access-admin/superset-access.json` và để trống `SUPERSET_ACCESS_MAPPING_JSON`:
+
+```bash
+SUPERSET_ACCESS_MAPPING_FILE=/tmp/superset-access.json \
+  docker compose run --build --rm --no-deps -T \
+  -v "$PWD/data/access-admin/superset-access.json:/tmp/superset-access.json:ro" superset-sync
 ```
 
 Mở `http://127.0.0.1:8088` và đăng nhập bằng `SUPERSET_ADMIN_USER`/`SUPERSET_ADMIN_PASSWORD` (hoặc tài khoản đã ánh xạ, kể cả `bi_system_admin`). Mục `SUPERSET_RESULT.dashboards` in URL của từng dashboard. Có thể mở từ danh sách **Dashboards**.
@@ -175,13 +195,15 @@ Mở `http://127.0.0.1:8088` và đăng nhập bằng `SUPERSET_ADMIN_USER`/`SUP
 | Doanh thu bán lẻ (`bi_admin`, `bi_sales_manager`) | 17 | Đơn đặt, doanh thu, lợi nhuận gộp, hoàn tiền, phân tích đa chiều theo điểm bán/danh mục/tháng và chi tiết sản phẩm |
 | Tổng quan điều hành (`bi_admin`) | 11 | Tổng hợp chuỗi: đơn đặt, doanh thu thuần, lãi gộp, KPI so sánh hai kỳ 28 ngày cùng độ dài (neo theo ngày mới nhất của mart tương ứng, lọc kênh/điểm bán, không áp bộ lọc ngày cho nhóm so sánh), doanh thu theo điểm bán/tháng, SLA giao vận và tồn snapshot |
 | Vận hành đơn hàng (`bi_admin`, `bi_operations_manager`) | 7 | Giao đúng hạn theo thành phố, vận đơn giao đúng hạn, giao trễ và giao thất bại theo tuần, backlog theo ngày, hủy đơn, đổi trả và tiền hoàn |
-| Tồn kho và bổ sung hàng (`bi_admin`, `bi_inventory_manager`) | 7 | Giá trị tồn snapshot, treemap vị trí × danh mục, xu hướng tỷ lệ hết hàng và bảng SKU theo ngày đủ bán |
-| Cửa hàng của tôi (`bi_admin`, `bi_store_manager`) | 10 | Heatmap POS giờ × nhân viên, bar tồn theo danh mục/trạng thái và SKU cần bổ sung; tự động lọc RLS theo `store_key` |
+| Tồn kho và bổ sung hàng (`bi_admin`, `bi_inventory_manager`) | 6 | Giá trị tồn snapshot, treemap vị trí × danh mục, xu hướng tỷ lệ hết hàng và bảng SKU theo ngày đủ bán |
+| Cửa hàng của tôi (`bi_admin`, `bi_store_manager`) | 9 | Heatmap POS giờ × nhân viên, bar tồn theo danh mục/trạng thái và SKU cần bổ sung; tự động lọc RLS theo `store_key` |
 | Bán hàng tại cửa hàng (POS) (`bi_admin`, `bi_sales_manager`) | 3 | Doanh thu POS theo cửa hàng/tháng, heatmap giờ × cửa hàng, top nhân viên POS và bộ lọc **Cửa hàng → Nhân viên** |
 | Khách hàng và marketing (`bi_admin`, `bi_marketing_manager`) | 6 | Tỷ lệ mua lặp lại, cohort quay lại, giảm giá coupon theo đợt sale/tháng (tách đơn ghi nhận/hủy) và chi tiết đánh giá |
-| Platform Ops (`bi_admin`, `bi_system_admin`) | 7 | Theo dõi lớp Lakehouse, độ mới Bronze và mốc incremental lịch sử của Gold. Mốc này không phản ánh thời điểm full-refresh |
+| Vận hành nền tảng dữ liệu (`bi_admin`, `bi_system_admin`) | 7 | Theo dõi lớp Lakehouse, độ mới Bronze, số lượng và danh sách mart Gold hiện có |
 
-Các dataset nghiệp vụ đọc 14 mart OLTP Gold qua Trino. Platform Ops đọc thống kê các tầng Lakehouse, độ mới Bronze và bảng lịch sử `gold._mart_state`. Trên môi trường dựng sạch chưa có bảng lịch sử này, bước kiểm tra dataset của đồng bộ BI sẽ báo lỗi. Chạy lại `make superset-sync` khi định nghĩa thay đổi. Batch OLTP cập nhật số liệu của dashboard đã tạo. Nếu dashboard trống, kiểm tra nguồn có đơn, DAG init đã thành công và bộ lọc **Khoảng ngày** đang bao phủ lịch sử. `100k` dùng 12 tháng lịch sử đến tháng 6/2026, nên có thể chọn **No filter** để xem toàn kỳ. [Các truy vấn kiểm tra](OPERATIONS.md#3-kiểm-tra-bằng-trino)
+Sau lần init thành công, mở **Vận hành nền tảng dữ liệu** và đối chiếu KPI **Số mart Gold hiện có** với 14 dòng ở tab **Danh sách mart Gold**. Dataset lấy tên các bảng thuộc danh sách 14 mart dbt từ `lakehouse.information_schema.tables`. Chỉ số này đo số mart hiện diện. Để kiểm tra lần dựng mart gần nhất, xem task Gold tương ứng trong Airflow.
+
+Các dataset nghiệp vụ đọc 14 mart OLTP Gold qua Trino. Chạy lại `make superset-sync` khi định nghĩa thay đổi. Batch OLTP cập nhật số liệu của dashboard đã tạo. Nếu dashboard trống, kiểm tra nguồn có đơn, DAG init đã thành công và bộ lọc **Khoảng ngày** đang bao phủ lịch sử. `100k` dùng 12 tháng lịch sử đến tháng 6/2026, nên có thể chọn **No filter** để xem toàn kỳ. [Các truy vấn kiểm tra](OPERATIONS.md#3-kiểm-tra-bằng-trino)
 
 Superset dùng một web worker và bốn thread. Truy vấn chạy bằng `analytics_reader` qua HTTPS, xác thực bằng CA trong volume `trino-ca`. Phiên web dùng cookie `superset_session` riêng với Airflow. Giữ `SUPERSET_SECRET_KEY` ổn định cùng bản sao lưu metadata. Phân quyền theo vai trò (`DASHBOARD_RBAC`, bao gồm `bi_system_admin`) và RLS theo cửa hàng (`store_key`) được đồng bộ qua `access_sync.py`. [Cấu hình Superset](../infrastructure/superset/) · [Sao lưu](OPERATIONS.md#6-sao-lưu)
 

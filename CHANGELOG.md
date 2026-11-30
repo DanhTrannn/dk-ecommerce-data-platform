@@ -4,6 +4,22 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### 2026-11-30: Platform Ops on clean deployments
+
+- Platform Ops counts and lists the project’s Gold marts through Trino metadata. Dashboard sync works without the historical `gold._mart_state` table.
+
+### 2026-11-29: Dashboard roles and presentation
+
+- Expanded BI to eight dashboards with 66 charts and 29 attached datasets. Added Executive, Inventory, My Store and Platform Ops, multidimensional native filters, and dashboard permissions derived from mapped API accounts.
+- Added store-level RLS using `store_key`. Access synchronization runs before the Trino dataset checks.
+- Adopted the D&K Preset Teal theme and Coupler chart palette. Updated chart layouts and table presentation across the dashboards.
+
+### 2026-11-27: Daily reference loads and Gold rebuilds
+
+- Split the daily load into `lakehouse_oltp_full_daily` for reference data and `lakehouse_oltp_incremental_daily` for transactions. Incremental Gold waits for the matching reference run.
+- Dimensions and marts are rebuilt. Facts keep merging changed keys. The pipeline stopped writing `gold._mart_state`.
+- Iceberg maintenance now uses Trino table procedures to optimize files, expire snapshots and remove orphan files.
+
 ### 2026-11-24: Compose startup, retail BI and Iceberg maintenance
 
 - Compose now starts the full stack with `make up`. `make up SERVICES=platform-app` starts the Console and API with their dependencies for first-time access setup. Superset metadata initializes during startup.

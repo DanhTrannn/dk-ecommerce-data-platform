@@ -65,12 +65,12 @@ Phần lớn công trình dừng ở lý thuyết, dùng tập dữ liệu tĩnh
 
 2. **Sản phẩm hạ tầng và nền tảng dữ liệu**:
    * Data Lakehouse bốn namespace (`staging`, `bronze`, `silver`, `gold`) trên MinIO S3 và Apache Iceberg, quản lý bởi Polaris.
-   * Bốn DAG Airflow: `lakehouse_oltp_init`, `lakehouse_oltp_incremental`, `lakehouse_oltp_sync`, `lakehouse_oltp_purge`; mỗi bảng và mỗi model dbt là một task riêng.
+   * Năm DAG Airflow gồm `lakehouse_oltp_init`, `lakehouse_oltp_full_daily`, `lakehouse_oltp_incremental_daily`, `lakehouse_oltp_sync` và `lakehouse_oltp_purge`; mỗi bảng và mỗi model dbt là một task riêng.
    * Quản trị quyền tự vận hành với ba workload Polaris: `batch-airflow`, `trino-reader` và `trino-writer`. Polaris cấp credential lưu trữ tạm theo bảng.
 
 3. **Sản phẩm phân tích và báo cáo (BI)**:
    * Mô hình Star Schema gồm 7 dimension, 6 fact và 14 mart, cùng 2 seed (`delivery_sla`, `calendar_events`).
-   * Tám dashboard Apache Superset đã publish, gồm 68 biểu đồ và 29 dataset gắn với các biểu đồ đang xuất bản trên 14 mart OLTP Gold và lớp Lakehouse/Bronze, dùng giao diện D&K Slate Light, bố cục theo tab và bộ lọc tích hợp, kèm phân quyền RBAC theo vai trò và RLS theo cửa hàng.
+   * Tám dashboard Apache Superset đã publish, gồm 66 biểu đồ và 29 dataset gắn với các biểu đồ đang xuất bản trên 14 mart OLTP Gold và lớp Lakehouse/Bronze, dùng giao diện D&K Preset Teal, bố cục theo tab và bộ lọc tích hợp, kèm phân quyền RBAC theo vai trò và RLS theo cửa hàng.
 
 4. **Sản phẩm tài liệu kỹ thuật**:
    * Báo cáo đồ án, tài liệu kiến trúc, hợp đồng dữ liệu, cài đặt, vận hành và thiết kế trong thư mục `docs/`.
@@ -190,7 +190,7 @@ API phát log có cấu trúc ra stdout. Xử lý nhật ký truy cập bằng s
 ### **2.4.3. Điều phối luồng dữ liệu tự động với Apache Airflow**
 
 **Apache Airflow 3** [16] điều phối pipeline dưới dạng DAG viết bằng Python. Đề tài dùng các khái niệm:
-* **Data interval** (`data_interval_start`, `data_interval_end`): mỗi lần chạy theo lịch xử lý đúng một khoảng thời gian, nên chạy lại hay backfill một ngày cho cùng kết quả.
+* **Data interval** (`data_interval_start`, `data_interval_end`): DAG dùng cặp mốc này để xác định cửa sổ trích xuất của một kỳ nạp gia tăng.
 * **TaskGroup**: mỗi tầng là một nhóm, mỗi bảng hoặc model dbt là một task; lỗi chỉ ra đúng bảng, và **Clear** chạy lại đúng task đó.
 * **Asset**: task cuối của DAG incremental phát Asset `lakehouse_oltp_loaded`, kích hoạt DAG đồng bộ.
 * **Pool và retry**: các task dùng chung pool `lakehouse_oltp` 4 slot, tự thử lại hai lần.
@@ -255,7 +255,7 @@ Ban giám đốc và các bộ phận thiếu một nơi phân tích tập trung
   * Vận đơn, các lần giao, thu hộ COD và quy trình đổi trả – hoàn tiền nhiều bước.
   * Ghi nhật ký truy cập API tự động, ngoại trừ route health check.
 * **Nhóm chức năng nền tảng dữ liệu và phân tích**:
-  * Nạp toàn bộ và nạp gia tăng hằng ngày 19 bảng nguồn vào Lakehouse, đối soát với nguồn ở lần nạp toàn bộ.
+  * Nạp và đối soát 19 bảng nguồn ở lần init. Hằng ngày ghi đè 7 bảng danh mục và nạp gia tăng 12 bảng giao dịch.
   * Phát hiện dòng bị xoá ở nguồn và giữ dấu vết (xoá mềm) qua mọi tầng; cho phép xoá cứng chủ động.
   * Phát hiện thay đổi cột ở nguồn: tự áp dụng thay đổi an toàn, dừng với thay đổi phá vỡ, không nạp cột chưa được duyệt.
   * Dựng 7 dimension, 6 fact và 14 mart phục vụ KPI.
@@ -346,7 +346,7 @@ Lakehouse dùng một bucket MinIO (`MINIO_LAKEHOUSE_BUCKET`, mặc định `lak
 * `staging`: bản trích xuất của lần chạy gần nhất cho mỗi bảng nguồn.
 * `bronze`: dòng nguồn hiện tại theo khóa chính, kiểu dữ liệu nguồn, kèm cờ xoá mềm.
 * `silver`: cùng dòng với Bronze, kiểu chuẩn hóa.
-* `gold`: 7 dimension, 6 fact, 14 mart, 2 seed và bảng trạng thái `_mart_state` giữ mốc tiến độ của mart.
+* `gold`: 7 dimension, 6 fact, 14 mart và 2 seed. Bảng `_mart_state`, nếu còn trong môi trường đã chạy các bản trước, lưu mốc incremental lịch sử.
 
 Tầng phục vụ là Trino đọc trực tiếp bảng Gold hiện tại qua Polaris; Superset kết nối Trino. MinIO chỉ có một tài khoản lưu trữ, của Polaris, do service `minio-init` tạo; các workload nhận credential tạm theo bảng.
 
@@ -357,11 +357,12 @@ Tầng phục vụ là Trino đọc trực tiếp bảng Gold hiện tại qua P
 | Luồng dữ liệu | Cơ chế thực thi | Tần suất | Đầu vào | Đầu ra |
 |---|---|---|---|---|
 | **1. Nạp toàn bộ (init)** | Tạo namespace và bảng → staging → đối soát → Bronze (thay cả bảng) → Silver → Gold → bảo trì | Chạy tay | Mọi dòng của 19 bảng tạo trước mốc chạy | Lakehouse dựng lại hoàn chỉnh |
-| **2. Nạp gia tăng (incremental)** | Staging theo data interval → Bronze upsert → Silver merge → Gold merge/tính lại ngày → bảo trì | 03:00 hằng ngày (Asia/Ho_Chi_Minh), catchup và backfill | Dòng có `updated_at`/`created_at` trong khoảng | Gold cập nhật; phát Asset `lakehouse_oltp_loaded` |
-| **3. Đồng bộ nguồn (sync)** | Kiểm tra lược đồ → phát hiện xoá/khôi phục → Bronze → Silver → Gold → bảo trì | Theo Asset từ incremental hoặc chạy tay | Danh sách cột và toàn bộ khóa chính nguồn | Cột đã duyệt được thêm; dòng bị xoá được đánh dấu |
-| **4. Xoá cứng (purge)** | Xoá dòng `_is_deleted` ở Gold → Silver → Bronze | Chạy tay | Dòng đã xoá mềm | Lakehouse không còn dòng đã xoá |
-| **5. Access log hiện tại** | Middleware ghi JSON, `datagen logs` ghi tệp Parquet riêng | Mỗi request hợp lệ hoặc chạy tay generator | Request API hoặc đơn online mô phỏng | Stdout v1.0.0 hoặc tệp Parquet v1.1.0 |
-| **6. Phân tích access log (hướng phát triển)** | Nạp sự kiện thô → chuẩn hóa → tổng hợp phễu | Streaming và nạp file (đã thiết kế, chưa xây) | Sự kiện HTTP và tệp log lịch sử | `mart_web_funnel_daily` |
+| **2. Nạp danh mục (full daily)** | Staging → ghi đè Bronze → dựng Silver và phần Gold của danh mục → bảo trì | 03:00 hằng ngày (Asia/Ho_Chi_Minh), catchup | Toàn bộ bảng danh mục ở mốc chạy | Danh mục sẵn sàng cho Gold của incremental |
+| **3. Nạp giao dịch gia tăng** | Staging theo data interval → Bronze upsert → Silver merge → chờ danh mục cùng ngày → cập nhật Gold → bảo trì | 03:00 hằng ngày (Asia/Ho_Chi_Minh), catchup | Dòng giao dịch có `updated_at` hoặc `created_at` trong khoảng | Gold cập nhật, sau đó phát Asset `lakehouse_oltp_loaded` |
+| **4. Đồng bộ nguồn (sync)** | Kiểm tra lược đồ → phát hiện xoá/khôi phục → Bronze → Silver → Gold → bảo trì | Theo Asset từ incremental hoặc chạy tay | Danh sách cột và toàn bộ khóa chính nguồn | Cột đã duyệt được thêm; dòng bị xoá được đánh dấu |
+| **5. Xoá cứng (purge)** | Xoá dòng `_is_deleted` ở Gold → Silver → Bronze | Chạy tay | Dòng đã xoá mềm | Lakehouse không còn dòng đã xoá |
+| **6. Access log hiện tại** | Middleware ghi JSON, `datagen logs` ghi tệp Parquet riêng | Mỗi request hợp lệ hoặc chạy tay generator | Request API hoặc đơn online mô phỏng | Stdout v1.0.0 hoặc tệp Parquet v1.1.0 |
+| **7. Phân tích access log (hướng phát triển)** | Nạp sự kiện thô → chuẩn hóa → tổng hợp phễu | Streaming và nạp file (đã thiết kế, chưa xây) | Sự kiện HTTP và tệp log lịch sử | `mart_web_funnel_daily` |
 
 ![Sơ đồ luồng Batch](../assets/report/flow-batch.svg)
 
@@ -390,15 +391,15 @@ ERD thể hiện liên kết giữa các cụm: khách hàng – đơn hàng –
 
 ### **3.4.3. Thiết kế lược đồ cơ sở dữ liệu vật lý PostgreSQL (28 bảng)**
 
-Lược đồ vật lý `database/schema.sql` được sinh từ ORM, gồm **28 bảng** với khóa ngoại, CHECK, UNIQUE và index. Cột "Nạp vào Lakehouse" cho biết bảng nằm trong 19 bảng của `SOURCE_TABLES` và cột cursor dùng cho nạp gia tăng.
+Lược đồ vật lý `database/schema.sql` được sinh từ ORM, gồm **28 bảng** với khóa ngoại, CHECK, UNIQUE và index. Cột "Nạp vào Lakehouse" cho biết bảng nằm trong 19 bảng của `SOURCE_TABLES` và chế độ nạp hằng ngày. Các giá trị `updated_at` và `created_at` là cursor của bảng giao dịch.
 
-| STT | Tên bảng | Khóa chính | Nạp vào Lakehouse (cursor) | Mục đích lưu trữ |
+| STT | Tên bảng | Khóa chính | Nạp vào Lakehouse | Mục đích lưu trữ |
 |---|---|---|---|---|
 | 1 | `customers` | `customer_id` | `updated_at` | Người dùng, khách hàng và vai trò |
 | 2 | `customer_credentials` | `customer_id` | Không nạp | Mật khẩu băm Argon2id, chỉ dùng cho xác thực |
-| 3 | `categories` | `category_id` | `updated_at` | Cây danh mục |
-| 4 | `products` | `product_id` | `updated_at` | Sản phẩm |
-| 5 | `product_variants` | `variant_id` | `updated_at` | Biến thể SKU: màu, size, giá niêm yết, giá vốn |
+| 3 | `categories` | `category_id` | Full daily | Cây danh mục |
+| 4 | `products` | `product_id` | Full daily | Sản phẩm |
+| 5 | `product_variants` | `variant_id` | Full daily | Biến thể SKU: màu, size, giá niêm yết, giá vốn |
 | 6 | `carts` | `cart_id` | Không nạp | Giỏ hàng |
 | 7 | `cart_items` | `cart_item_id` | Không nạp | Dòng giỏ hàng |
 | 8 | `wishlist_items` | `wishlist_item_id` | Không nạp | Sản phẩm yêu thích |
@@ -409,13 +410,13 @@ Lược đồ vật lý `database/schema.sql` được sinh từ ORM, gồm **28
 | 13 | `inventory_transactions` | `transaction_id` | `created_at` | Sổ cái biến động kho |
 | 14 | `inbound_receipts` | `receipt_id` | Không nạp | Phiếu nhập hàng |
 | 15 | `inbound_receipt_items` | `item_id` | `created_at` | Dòng phiếu nhập |
-| 16 | `coupons` | `coupon_id` | `updated_at` | Mã giảm giá |
+| 16 | `coupons` | `coupon_id` | Full daily | Mã giảm giá |
 | 17 | `coupon_redemptions` | `coupon_redemption_id` | Không nạp | Lượt dùng mã giảm giá |
 | 18 | `product_reviews` | `review_id` | `updated_at` | Đánh giá sản phẩm |
-| 19 | `cities` | `city_id` | `updated_at` | Tỉnh/thành phố |
-| 20 | `stores` | `store_id` | `updated_at` | Cửa hàng |
+| 19 | `cities` | `city_id` | Full daily | Tỉnh/thành phố |
+| 20 | `stores` | `store_id` | Full daily | Cửa hàng |
 | 21 | `store_inventory` | `store_inventory_id` | Chỉ để đối soát | Tồn theo cửa hàng và biến thể |
-| 22 | `delivery_staff` | `staff_id` | `updated_at` | Nhân viên giao hàng |
+| 22 | `delivery_staff` | `staff_id` | Full daily | Nhân viên giao hàng |
 | 23 | `shipments` | `shipment_id` | `updated_at` | Vận đơn và tiền COD |
 | 24 | `shipment_attempts` | `attempt_id` | Không nạp | Các lần giao |
 | 25 | `payments` | `payment_id` | `updated_at` | Thanh toán (VietQR, COD, thẻ, tiền mặt) |
@@ -448,7 +449,7 @@ Các bảng không nạp không được bảng Gold nào dùng; `customer_crede
 * **Đồng bộ nguồn** (DAG `lakehouse_oltp_sync`, theo Asset từ incremental hoặc chạy tay):
   1. **Thay đổi cột** (nhóm `schema`, chạy trước). So nguồn với danh sách cho phép và Bronze:
      * cột mới chưa duyệt: sync báo lỗi chờ người duyệt; incremental vẫn chạy;
-     * cột đã duyệt: tự thêm vào staging và Bronze, bật cờ `lakehouse.reload-pending`, rồi nạp lại cả bảng trong một commit;
+     * cột đã duyệt: thêm vào staging và Bronze, đồng thời bật cờ `lakehouse.reload-pending`. Sync nạp lại bảng giao dịch, còn bảng danh mục nhận cột trong lần full daily kế tiếp;
      * kiểu được nới (int → long…): tự nới;
      * cột trong hợp đồng bị bỏ hoặc đổi sang kiểu không tương thích: bước kiểm tra lược đồ hoặc trích xuất dừng kèm thông báo.
   2. **Dòng bị xoá** (nhóm `detect`, chạy sau). So toàn bộ khóa chính nguồn với khóa còn sống ở Bronze:
@@ -465,8 +466,8 @@ Các bảng không nạp không được bảng Gold nào dùng; `customer_crede
 
 * **Staging**: bản trích xuất của lần chạy, kèm `_ingested_at`.
 * **Bronze**: lần nạp toàn bộ thay cả bảng trong một commit, giữ các dòng đã xoá mềm và đánh dấu xoá các dòng nguồn không còn; lần nạp gia tăng upsert theo khóa chính và không để dòng có cursor cũ hơn ghi đè bản mới.
-* **Silver**: dbt merge các dòng Bronze mới hơn `_ingested_at` lớn nhất của Silver, chuẩn hóa kiểu; test `matches_bronze` chặn khi hai tầng lệch khóa.
-* **Gold**: dimension và fact merge các dòng có đầu vào thay đổi; mart xoá rồi dựng lại các ngày bị ảnh hưởng kể từ mốc trong `gold._mart_state`.
+* **Silver** dựng lại bảng danh mục từ Bronze và merge các dòng giao dịch mới hơn mốc `_ingested_at` của bảng. Test `matches_bronze` chặn khi hai tầng lệch khóa.
+* **Gold** merge các fact theo khóa có đầu vào thay đổi, đồng thời dựng lại các dimension và mart thuộc phạm vi lần chạy.
 
 ### **3.5.4. Thiết kế mô hình dữ liệu Dimensional Model (Star Schema) và Data Marts**
 
@@ -489,7 +490,7 @@ Các bảng không nạp không được bảng Gold nào dùng; `customer_crede
   * `fact_inventory_daily`: ngày × vị trí × biến thể, dựng từ sổ cái kho.
   * `fact_review`: một dòng mỗi đánh giá.
 
-  Dimension và fact mang cờ `_is_deleted`; mỗi fact giữ `_previous_dates` (các ngày trước lần merge) để mart tính lại cả ngày mà dòng vừa rời đi.
+  Các model giao dịch giữ cờ `_is_deleted` để mart loại các dòng đã xóa mềm. Mart được dựng lại từ dữ liệu hiện tại, bao gồm cả các ngày mà giao dịch từng thuộc về trước khi đổi ngày.
 
 ![Sơ đồ Star Schema Vận hành](../assets/report/gold-operations.svg)
 
@@ -545,13 +546,13 @@ Màn hình **Mô phỏng API** của Streamlit chạy kịch bản mua hàng onl
 | **Doanh thu bán lẻ** | 17 | Đơn đặt, giá trị đặt hàng, doanh thu thuần, lợi nhuận, phân tích đa chiều theo điểm bán/danh mục/tháng và chi tiết sản phẩm |
 | **Tổng quan điều hành** | 11 | Tổng hợp toàn chuỗi: đơn đặt, doanh thu thuần, lãi gộp, KPI so sánh hai kỳ 28 ngày cùng độ dài (neo theo ngày mới nhất của mart tương ứng, lọc kênh/điểm bán, không áp bộ lọc ngày cho nhóm so sánh), doanh thu theo điểm bán/tháng, SLA giao vận và tồn hiện tại |
 | **Vận hành đơn hàng** | 7 | Giao đúng hạn, vận đơn giao đúng hạn, giao trễ và giao thất bại theo tuần, tồn đọng giao vận theo ngày, hủy đơn, đổi trả và tiền hoàn |
-| **Tồn kho và bổ sung hàng** | 7 | Tồn kho snapshot, treemap vị trí × danh mục, xu hướng tỷ lệ hết hàng và bảng SKU theo ngày đủ bán |
-| **Cửa hàng của tôi** | 10 | Heatmap POS giờ × nhân viên, bar tồn theo danh mục/trạng thái và SKU cần bổ sung (RLS theo chi nhánh) |
+| **Tồn kho và bổ sung hàng** | 6 | Tồn kho snapshot, treemap vị trí × danh mục, xu hướng tỷ lệ hết hàng và bảng SKU theo ngày đủ bán |
+| **Cửa hàng của tôi** | 9 | Heatmap POS giờ × nhân viên, bar tồn theo danh mục/trạng thái và SKU cần bổ sung (RLS theo chi nhánh) |
 | **Bán hàng tại cửa hàng (POS)** | 3 | Doanh thu POS theo cửa hàng/tháng, heatmap giờ × cửa hàng, doanh thu theo nhân viên POS và bộ lọc **Cửa hàng → Nhân viên** |
 | **Khách hàng và marketing** | 6 | Khách mua lại, cohort, giảm giá coupon theo đợt sale/tháng (tách đơn ghi nhận/hủy) và chi tiết đánh giá |
-| **Platform Ops** | 7 | Giám sát cho `bi_admin` và `bi_system_admin`: lớp Lakehouse, độ mới Bronze và mốc incremental lịch sử của Gold. Mốc này không phản ánh thời điểm full-refresh |
+| **Vận hành nền tảng dữ liệu** | 7 | Giám sát cho `bi_admin` và `bi_system_admin`: lớp Lakehouse, độ mới Bronze, số lượng và danh sách mart Gold hiện có |
 
-Tám dashboard đã xuất bản dùng 29 dataset gắn với các biểu đồ đang xuất bản (các dashboard nghiệp vụ đọc 14 mart OLTP Gold), áp dụng giao diện D&K Slate Light, bố cục theo tab và bộ lọc tích hợp và bộ lọc đa chiều theo từng phạm vi. Các biểu đồ tồn kho tức thời dùng ngày snapshot trong mart. [Hướng dẫn kiểm tra dashboard](SETUP.md#6-dashboard-superset).
+Tám dashboard đã xuất bản dùng 29 dataset gắn với các biểu đồ đang xuất bản (các dashboard nghiệp vụ đọc 14 mart OLTP Gold), áp dụng giao diện D&K Preset Teal, bố cục theo tab và bộ lọc đa chiều theo từng phạm vi. Các biểu đồ tồn kho tức thời dùng ngày snapshot trong mart. [Hướng dẫn kiểm tra dashboard](SETUP.md#6-dashboard-superset).
 
 ---
 
@@ -567,10 +568,10 @@ dk-ecommerce-data-platform/
 ├── database/                # schema.sql sinh từ ORM, seed danh mục
 ├── generator/               # CLI datagen, notebook EDA, preset OLTP và log
 ├── airflow/
-│   ├── dags/                # lakehouse_oltp_init, _incremental, _sync, _purge
+│   ├── dags/                # init, full daily, incremental daily, sync, purge
 │   ├── tasks/               # callable của PythonOperator, task dbt
 │   ├── lakehouse/           # thư viện: nguồn, staging, Bronze, đồng bộ, đối soát, tạo bảng
-│   └── tests/               # unittest chạy trong container Airflow
+│   └── tests/               # unittest local, nếu có
 ├── dbt/                     # models/silver, models/oltp (Gold), macros, seeds, tests
 ├── infrastructure/          # Dockerfile và cấu hình Airflow, MinIO, PostgreSQL, Trino, Superset
 └── docs/                    # kiến trúc, dữ liệu, cài đặt, vận hành, thiết kế
@@ -664,7 +665,7 @@ DAG `lakehouse_oltp_sync` thay vai trò mà CDC thường đảm nhận, chỉ b
 * `detect.<bảng>`: đọc toàn bộ khóa chính nguồn và khóa sống ở Bronze, đánh dấu xoá mềm khóa đã mất, đưa dòng khôi phục vào staging; khi cờ nạp lại bật, đưa mọi dòng của bảng vào staging.
 * `bronze.<bảng>`: khi cờ bật, thay cả bảng Bronze trong một commit (giữ dòng đã xoá mềm) rồi mới xoá cờ; nếu không, upsert như incremental. Silver và Gold nhận thay đổi qua `_ingested_at` như mọi dòng khác.
 
-Khi backfill incremental, DAG sync được tạm dừng và trigger tay một lần sau khi backfill xong, vì `max_active_runs` không giới hạn giữa hai DAG.
+Khi incremental chạy bù nhiều kỳ theo lịch, tạm dừng sync rồi kích hoạt sync một lần sau khi chạy bù xong. Hai DAG dùng chung staging và `max_active_runs` chỉ giới hạn trong từng DAG. Để nạp lại lịch sử, chạy `lakehouse_oltp_init`.
 
 ### **4.4.3. Hiện trạng access log và hướng tích hợp Lakehouse**
 
@@ -699,29 +700,29 @@ Gold (`dbt/models/oltp`) áp dụng các quy tắc hạch toán:
 * Giao đúng hạn khi ngày giao (giờ Việt Nam) không quá ngày đặt cộng SLA của thành phố nhận (TP.HCM 4 ngày; Bình Dương, Cần Thơ, Hà Nội 6; Đà Nẵng, Hải Phòng 8).
 * Tồn kho cộng dồn từ sổ cái theo vị trí tới từng ngày; giá trị tồn = tồn × giá vốn hiện tại.
 
-Dimension và fact là model incremental merge; mart xoá và dựng lại các ngày bị ảnh hưởng. Mốc của mart nằm trong `gold._mart_state` (chỉ ghi thêm), được post-hook đẩy lên chỉ sau khi mart đã ghi xong, nên một lần chạy hỏng sẽ được lần sau bắt kịp. `DBT_AS_OF` (mốc bắt đầu lần chạy) là ngày hiện tại của Gold.
+Các fact là model incremental merge. Dimension và mart thuộc phạm vi DAG được dựng lại mỗi lần chạy. Init dùng `--full-refresh`. `DBT_AS_OF` lấy từ `run_after` của DAG để xác định ngày báo cáo.
 
 ### **4.5.4. Điều phối toàn diện Pipeline bằng Apache Airflow**
 
 | Tên DAG | Lịch thực thi | Cấu trúc |
 |---|---|---|
 | `lakehouse_oltp_init` | Chạy tay | `create_schema` → `staging` → `reconcile` → `bronze` → `silver` → `gold` → `maintenance` |
-| `lakehouse_oltp_incremental` | 03:00 hằng ngày (Asia/Ho_Chi_Minh), catchup, backfill | `staging` → `bronze` → `silver` → `gold` → `maintenance`; task cuối phát Asset `lakehouse_oltp_loaded` |
+| `lakehouse_oltp_full_daily` | 03:00 hằng ngày (Asia/Ho_Chi_Minh), catchup | Danh mục: `staging` → `bronze` → `silver` → phần `gold` của danh mục → `maintenance` |
+| `lakehouse_oltp_incremental_daily` | 03:00 hằng ngày (Asia/Ho_Chi_Minh), catchup | Giao dịch: `staging` → `bronze` → `silver`. `wait_full_daily` chờ danh mục cùng ngày trước `gold` → `maintenance`. Task cuối phát Asset `lakehouse_oltp_loaded` |
 | `lakehouse_oltp_sync` | Theo Asset `lakehouse_oltp_loaded` hoặc chạy tay | `schema` → `detect` → `bronze` → `silver` → `gold` → `maintenance` |
 | `lakehouse_oltp_purge` | Chạy tay | `silver_gold` → `bronze` |
 
-Các nhóm xử lý có một task cho mỗi bảng hoặc model dbt. Thứ tự Gold được suy ra từ lời gọi `ref()` và `live()`. Bảo trì gộp tệp nhỏ ở Bronze, tối ưu tệp ở Silver và Gold qua dbt, và giữ tối thiểu 20 snapshot mới nhất cùng các snapshot trong 3 ngày gần nhất. Compact và kiểm tra lược đồ bỏ qua thao tác kiểm kê tệp khi snapshot chưa có manifest. Tác vụ orphan chỉ đếm tệp cũ chưa được snapshot còn giữ tham chiếu. [Chi tiết vận hành](OPERATIONS.md).
+Các nhóm xử lý có một task cho mỗi bảng hoặc model dbt. Thứ tự Gold được suy ra từ lời gọi `ref()` và `live()`. Bảo trì dùng thủ tục Trino để gộp tệp nhỏ ở Bronze, Silver và Gold, hết hạn snapshot và xóa tệp mồ côi theo ngưỡng 7 ngày. Kiểm tra tệp khi đổi schema bỏ qua snapshot chưa có manifest. [Chi tiết vận hành](OPERATIONS.md).
 
 ### **4.5.5. Kiểm soát chất lượng dữ liệu và khả năng chạy lại (idempotency)**
 
 Đối soát nguồn ở lần nạp toàn bộ và test `matches_bronze` chặn các task phụ thuộc khi có lỗi. Năm test SQL kiểm tra bất biến xuyên bảng ở Gold chạy ở mức cảnh báo. Các kiểm tra schema dùng mức độ được khai báo trong dbt.
 
 Pipeline hỗ trợ retry theo các cơ chế sau:
-* Staging xoá trắng rồi ghi lại; Bronze upsert theo khóa; Silver và Gold merge theo khóa từ mốc của chúng.
-* Mốc của mart chỉ tiến khi mart đã ghi xong.
+* Staging ghi lại bản trích xuất. Bronze ghi đè bảng danh mục và upsert bảng giao dịch. Silver giao dịch và fact Gold merge theo mốc của bảng. Dimension và mart được dựng lại.
 * Đồng bộ nguồn: chạy lại `detect` cho cùng hai tập khóa; `_deleted_at` giữ giá trị lần phát hiện đầu; cờ nạp lại chỉ bị xoá sau khi Bronze đã nạp đủ.
 
-Tính nguyên tử áp dụng cho từng commit bảng Iceberg. Khi một DAG hỏng giữa chừng, có thể đã có bảng được cập nhật. Đọc lỗi task, sửa nguyên nhân rồi chạy lại với đầu vào phù hợp. Tạm dừng sync trước backfill vì incremental và sync dùng chung staging. Mục 4.8.1 ghi lại phạm vi đã thử nghiệm.
+Tính nguyên tử áp dụng cho từng commit bảng Iceberg. Khi một DAG hỏng giữa chừng, có thể đã có bảng được cập nhật. Đọc lỗi task, sửa nguyên nhân rồi chạy lại với đầu vào phù hợp. Tạm dừng sync khi incremental chạy bù nhiều kỳ vì hai DAG dùng chung staging. Mục 4.8.1 ghi lại phạm vi đã thử nghiệm.
 
 ## **4.6. Xây dựng hệ thống Business Intelligence và phục vụ phân tích**
 
@@ -733,7 +734,7 @@ Tính nguyên tử áp dụng cho từng commit bảng Iceberg. Khi một DAG h�
 
 ### **4.6.2. Trực quan hóa dữ liệu với Apache Superset**
 
-Tám dashboard đã xuất bản ở mục 3.6.3 được khai báo trong `infrastructure/superset/`. `superset-db-init` chuẩn bị database metadata và `superset-init` chạy migration, tạo người dùng quản trị. Sau khi các mart Gold có dữ liệu, `make superset-sync` tạo hoặc cập nhật dataset, biểu đồ, native filters, giao diện D&K Slate Light, layout tab và phân quyền RBAC/RLS của repo. Các truy vấn đọc Gold và lớp Lakehouse/Bronze trực tiếp qua Trino HTTPS bằng CA của stack. Khi dữ liệu Gold thay đổi, tải lại biểu đồ và làm mới kết quả nếu còn cache.
+Tám dashboard đã xuất bản ở mục 3.6.3 được khai báo trong `infrastructure/superset/`. `superset-db-init` chuẩn bị database metadata và `superset-init` chạy migration, tạo người dùng quản trị. Sau khi các mart Gold có dữ liệu, `make superset-sync` tạo hoặc cập nhật dataset, biểu đồ, native filters, giao diện D&K Preset Teal, layout tab và phân quyền RBAC/RLS của repo. Các truy vấn đọc Gold và lớp Lakehouse/Bronze trực tiếp qua Trino HTTPS bằng CA của stack. Khi dữ liệu Gold thay đổi, tải lại biểu đồ và làm mới kết quả nếu còn cache.
 
 ### **4.6.3. Kiểm soát phân quyền truy cập dữ liệu phân tích**
 
@@ -833,7 +834,7 @@ Toàn bộ các quy luật thống kê trên được hiện thực hóa trong p
 
 Việc sinh dữ liệu dựa trên nền tảng EDA thực nghiệm mang lại giá trị cốt lõi cho nền tảng Lakehouse:
 * **Tính chân thực của chỉ số phân tích:** Khi chạy dbt để xây dựng các mô hình tầng Gold, các bảng phân tích khách hàng (`mart_customer_value`, `mart_customer_cohort_monthly`) thể hiện rõ nét đường cong suy giảm khách hàng (*customer churn rate*) và vòng đời giá trị khách hàng (LTV) theo đúng quy luật kinh tế học, thay vì các đường thẳng nhân tạo.
-* **Độ biến thiên doanh thu:** `mart_sales_daily` và `mart_orders_daily` thể hiện các đỉnh theo lịch mô phỏng như Black Friday, ngày đôi và Tết, tạo dữ liệu kiểm tra khả năng tính lại theo ngày của dbt qua `gold._mart_state`.
+* **Độ biến thiên doanh thu:** `mart_sales_daily` và `mart_orders_daily` thể hiện các đỉnh theo lịch mô phỏng như Black Friday, ngày đôi và Tết, tạo dữ liệu kiểm tra số liệu mart theo ngày sau khi dbt dựng lại.
 * **Cơ sở phân tích tồn kho:** `fact_inventory_daily` và các mart tồn kho cung cấp lịch sử số lượng, giá trị tồn, cảnh báo hết hàng và số ngày đủ bán.
 * **Phễu chuyển đổi tiếp thị:** Tệp log mô phỏng phân biệt phiên duyệt và phiên có đặt đơn. Đây là đầu vào dự kiến cho luồng phân tích access log ở mục 4.4.3.
 
@@ -843,7 +844,7 @@ Việc sinh dữ liệu dựa trên nền tảng EDA thực nghiệm mang lại 
 
 * **Hệ thống nguồn**: API FastAPI đầy đủ nghiệp vụ mua online, POS, kho, giao vận, đổi trả trên PostgreSQL 28 bảng; Console Streamlit mô phỏng mua hàng qua API thật.
 * **Lakehouse**: Medallion bốn tầng trên Iceberg, MinIO, Polaris; 19 bảng nguồn; Gold 7 dimension, 6 fact, 14 mart, 2 seed bằng dbt trên Trino.
-* **Kịch bản chạy lại pipeline**, kiểm chứng trên preset `100k` bằng dấu vân tay của từng bảng (số dòng và checksum các cột nghiệp vụ):
+* **Kịch bản chạy lại pipeline ở phiên bản thử nghiệm trước**, kiểm chứng trên preset `100k` bằng dấu vân tay của từng bảng (số dòng và checksum các cột nghiệp vụ):
   * chạy lại init cho cùng kết quả;
   * Clear rồi chạy lại một lần incremental cho cùng kết quả;
   * một lần chạy hỏng (Trino dừng) rồi lần sau bằng dựng lại toàn bộ;
@@ -856,7 +857,7 @@ Việc sinh dữ liệu dựa trên nền tảng EDA thực nghiệm mang lại 
   * cột đã duyệt: nạp lại đủ 28.610 dòng khách hàng; kiểu `integer` → `bigint` được nới; cột bị bỏ làm incremental dừng rõ, sửa theo thông báo thì chạy tiếp.
 * **Quản trị quyền tự vận hành**: principal Polaris riêng cho từng workload, credential lưu trữ tạm theo bảng, Trino tách đọc/ghi, Console quản trị có audit.
 * **Lần demo đầu cuối ngày 22/11/2026**: preset `100k` có 116.990 đơn (101.730 online, 15.260 POS) từ ngày 02/07/2025 đến 30/06/2026. DAG init thành công, năm kiểm tra SQL xuyên bảng Gold đạt và dashboard doanh thu phiên bản tám biểu đồ đã hiển thị dữ liệu.
-* **Bản BI hiện tại**: repo định nghĩa 8 dashboard đã xuất bản, 68 biểu đồ và 29 dataset gắn với các biểu đồ đang xuất bản (14 mart OLTP Gold cho dashboard nghiệp vụ cùng lớp Lakehouse/Bronze cho Platform Ops), giao diện D&K Slate Light, bố cục theo tab và bộ lọc tích hợp, kèm phân quyền RBAC theo vai trò (bao gồm `bi_system_admin`) và RLS theo cửa hàng (`store_key`). Kết quả demo ngày 22/11 áp dụng cho dashboard doanh thu của phiên bản tại thời điểm đó.
+* **Bản BI hiện tại**: repo định nghĩa 8 dashboard đã xuất bản, 66 biểu đồ và 29 dataset gắn với các biểu đồ đang xuất bản (14 mart OLTP Gold cho dashboard nghiệp vụ cùng lớp Lakehouse/Bronze cho Platform Ops), giao diện D&K Preset Teal, bố cục theo tab và bộ lọc tích hợp, kèm phân quyền RBAC theo vai trò (bao gồm `bi_system_admin`) và RLS theo cửa hàng (`store_key`). Kết quả demo ngày 22/11 áp dụng cho dashboard doanh thu của phiên bản tại thời điểm đó.
 * **Kiểm thử tự động**: `make test` chạy bộ test pipeline trong Airflow scheduler và các bộ test platform-app, generator, Superset trên máy chủ. CI kiểm tra cấu hình Compose, biên dịch mã Airflow và chạy Ruff.
 
 ### **4.8.2. Các giới hạn hiện tại của hệ thống**
