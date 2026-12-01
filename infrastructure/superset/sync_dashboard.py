@@ -278,6 +278,14 @@ DASHBOARD_CSS = """
   main div:has(> [data-test="dashboard-filters-panel"]):has(> [data-test="dashboard-header-wrapper"]) {
     grid-template-columns: 32px minmax(0, 1fr) !important;
   }
+  [data-test="dashboard-filters-panel"] {
+    position: relative;
+    z-index: 100;
+  }
+  [data-test="dashboard-header-wrapper"] {
+    position: relative;
+    z-index: 10;
+  }
   [data-test="dashboard-filters-panel"] [data-test="filter-bar"].open {
     position: fixed;
     width: min(320px, 88vw);
@@ -351,7 +359,9 @@ COLUMN_LABELS = {
     "store_label": "Chi nhánh",
     "inventory_date": "Ngày snapshot",
     "sku": "SKU",
+    "product_key": "Mã SP",
     "product_name": "Sản phẩm",
+    "product_label": "Sản phẩm",
     "category_name": "Danh mục",
     "location": "Vị trí",
     "on_hand_qty": "Tồn kho",
@@ -362,6 +372,8 @@ COLUMN_LABELS = {
     "live_rows": "Dòng hiệu lực",
     "deleted_rows": "Dòng xóa mềm",
     "last_ingested_at": "Ingest gần nhất",
+    "last_committed_at": "Commit Gold gần nhất (VN)",
+    "snapshot_count": "Số snapshot",
 }
 
 

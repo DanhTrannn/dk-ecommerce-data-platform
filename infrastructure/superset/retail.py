@@ -6,7 +6,9 @@ from types import SimpleNamespace
 from dashboard import chart_payload, layout
 from sales import COLUMNS, DATE_COLUMNS, METRICS, ONLINE_STORE, chart_specs, dataset_sql
 
-SNAPSHOT_DATASETS = frozenset({"inventory", "store_inventory", "lakehouse_layers", "gold_marts", "bronze_health"})
+SNAPSHOT_DATASETS = frozenset(
+    {"inventory", "store_inventory", "lakehouse_layers", "gold_marts", "gold_snapshots", "bronze_health"}
+)
 STORE_LABEL_SQL = (
     "CASE WHEN store_key IS NOT NULL "
     "THEN concat('[', CAST(store_key AS varchar), '] ', coalesce(store_name, 'Cửa hàng')) "
@@ -115,6 +117,23 @@ def _bronze_health_sql():
     return "(" + " UNION ALL ".join(selects) + ") bronze_health"
 
 
+def _gold_snapshots_sql():
+    marts = (
+        "mart_cancellations_daily", "mart_coupon_daily", "mart_customer_cohort_monthly",
+        "mart_customer_value", "mart_delivery_daily", "mart_fulfilment_backlog_daily",
+        "mart_inventory_current", "mart_inventory_health_daily", "mart_orders_daily",
+        "mart_pos_hourly", "mart_product_sales_daily", "mart_returns_daily",
+        "mart_reviews_daily", "mart_sales_daily",
+    )
+    selects = [
+        f"SELECT current_date AS snapshot_date, '{m}' AS table_name, "
+        f"CAST(max(committed_at AT TIME ZONE 'Asia/Ho_Chi_Minh') AS varchar) AS last_committed_at, "
+        f"count(*) AS snapshot_count FROM lakehouse.gold.\"{m}$snapshots\""
+        for m in marts
+    ]
+    return "(" + " UNION ALL ".join(selects) + ") gold_snapshots"
+
+
 def dataset(table, date, metrics, *, source=None, **columns):
     relation = source or "lakehouse.gold.mart_" + table
     columns = {date: "DATE", **columns}
@@ -171,11 +190,13 @@ DATASETS.update(
         source=(
             "(SELECT revenue_date, date_format(revenue_date, '%Y-%m') AS revenue_month, channel, store_key, "
             f"{STORE_LABEL_SQL} AS store_label, "
-            "product_key, product_name, category_name, quantity, revenue_vnd, refund_vnd, gross_profit_vnd "
+            "product_key, product_name, "
+            "concat('[', CAST(product_key AS varchar), '] ', coalesce(product_name, 'Sản phẩm')) AS product_label, "
+            "category_name, quantity, revenue_vnd, refund_vnd, gross_profit_vnd "
             "FROM lakehouse.gold.mart_product_sales_daily) product_analysis"
         ),
         revenue_month="VARCHAR", channel="VARCHAR", store_key="BIGINT", store_label="VARCHAR",
-        product_key="BIGINT", product_name="VARCHAR", category_name="VARCHAR",
+        product_key="BIGINT", product_name="VARCHAR", product_label="VARCHAR", category_name="VARCHAR",
         quantity="BIGINT", revenue_vnd="BIGINT", refund_vnd="BIGINT", gross_profit_vnd="BIGINT",
     ),
     profit_bridge=dataset(
@@ -405,6 +426,11 @@ DATASETS.update(
         source=_bronze_health_sql(),
         table_name="VARCHAR", live_rows="BIGINT", deleted_rows="BIGINT", last_ingested_at="VARCHAR",
     ),
+    gold_snapshots=dataset(
+        "gold_snapshots", "snapshot_date", sums(snapshot_count="Số snapshot"),
+        source=_gold_snapshots_sql(),
+        table_name="VARCHAR", last_committed_at="VARCHAR", snapshot_count="BIGINT",
+    ),
 )
 
 STORE_SCOPED_DATASETS = ("store_pos", "store_inventory", "store_stock_health")
@@ -489,18 +515,18 @@ DASHBOARDS = {
                 ),
                 (
                     bar("product_detail", "Top 15 sản phẩm: Doanh thu thuần và Lãi gộp (VND)", "product_analysis",
-                        "product_name", "product_net_revenue", "gross_profit_vnd",
+                        "product_label", "product_net_revenue", "gross_profit_vnd",
                         orientation="vertical", x_axis_label_rotation=40, row_limit=15, height=48),
                 ),
                 (
                     bar("product_refund_top", "Top 15 sản phẩm có tiền hoàn cao nhất (VND)", "product_analysis",
-                        "product_name", "refund_vnd",
+                        "product_label", "refund_vnd",
                         orientation="vertical", x_axis_label_rotation=40, row_limit=15, height=46),
                 ),
                 (
                     chart("product_detail_table", "Bảng chi tiết sản phẩm (sắp xếp theo doanh thu thuần)",
                           "product_analysis", "table", query_mode="aggregate",
-                          groupby=["product_name", "category_name"],
+                          groupby=["product_key", "product_name", "category_name"],
                           metrics=["product_net_revenue", "gross_profit_vnd", "refund_vnd", "gross_margin", "quantity"],
                           sort_metric="product_net_revenue", sort_asc=False, row_limit=500, height=56),
                 ),
@@ -531,18 +557,18 @@ DASHBOARDS = {
             (
                 chart("exec_net_revenue_28d_pct", "Doanh thu thuần (28 ngày)",
                       "exec_sales_28d", "big_number_total", metric="net_revenue_delta_pct",
-                      value_format="+.1%", subheader="28d gần nhất vs 28d trước · Kênh/Điểm bán"),
+                      value_format="+.1%", subheader="04/06–01/07 vs 07/05–03/06 · Kênh/Điểm bán"),
                 chart("exec_gross_profit_28d_pct", "Lãi gộp (28 ngày)",
                       "exec_sales_28d", "big_number_total", metric="gross_profit_delta_pct",
-                      value_format="+.1%", subheader="28d gần nhất vs 28d trước · Kênh/Điểm bán"),
+                      value_format="+.1%", subheader="04/06–01/07 vs 07/05–03/06 · Kênh/Điểm bán"),
                 chart("exec_orders_28d_pct", "Đơn đặt (28 ngày)",
                       "exec_orders_28d", "big_number_total", metric="orders_delta_pct",
-                      value_format="+.1%", subheader="28d gần nhất vs 28d trước · Kênh/Điểm bán"),
+                      value_format="+.1%", subheader="03/06–30/06 vs 06/05–02/06 · Kênh/Điểm bán"),
             ),
             (
                 chart("exec_on_time", "Tỷ lệ giao đúng hạn", "delivery",
                       "big_number_total", metric="on_time_rate", value_format=".1%",
-                      subheader="Toàn chuỗi · ngày kết thúc giao"),
+                      subheader="Toàn chuỗi · toàn bộ lịch sử (ngày giao)"),
                 chart("exec_stock_total", "Giá trị tồn hiện tại", "inventory",
                       "big_number_total", metric="stock_value_vnd", value_format="SMART_NUMBER",
                       subheader="VND · snapshot toàn chuỗi"),
@@ -636,8 +662,6 @@ DASHBOARDS = {
                        charts=("on_time", "delivery_pivot")),
             FilterSpec("payment_method", "[Giao vận] Thanh toán", "filter_select", "payment_method", "delivery",
                        charts=("on_time", "delivery_pivot")),
-            FilterSpec("stage", "[Tồn đọng] Giai đoạn", "filter_select", "stage", "backlog",
-                       charts=("awaiting_dispatch", "in_delivery")),
             FilterSpec("age_bucket_days", "[Tồn đọng] Tuổi đơn", "filter_select", "age_bucket_days", "backlog",
                        charts=("awaiting_dispatch", "in_delivery")),
             FilterSpec("cancel_reason", "[Hủy & trả] Lý do hủy", "filter_select", "cancel_reason", "cancellations",
@@ -701,6 +725,18 @@ DASHBOARDS = {
             (
                 "Bán hàng & Tổng quan",
                 (
+                    (chart(
+                        "store_scope",
+                        "Chi nhánh đang xem & ngày snapshot",
+                        "store_inventory",
+                        "table",
+                        columns=["store_label", "inventory_date"],
+                        sort_by=[],
+                        include_search=False,
+                        page_length=1,
+                        height=14,
+                        row_limit=1,
+                    ),),
                     (chart("store_pos_revenue", "Doanh thu POS (VND · ngày bán)", "store_pos", "big_number_total",
                            metric="revenue_vnd", value_format="SMART_NUMBER"),
                      chart("store_pos_orders", "Đơn POS (ngày bán)", "store_pos", "big_number_total",
@@ -888,6 +924,17 @@ DASHBOARDS = {
                     (
                         chart("ops_gold_marts", "Danh sách mart Gold hiện có", "gold_marts",
                               "table", columns=["table_name"], sort_by=["table_name"], row_limit=50),
+                    ),
+                ),
+            ),
+            (
+                "Độ mới Gold ($snapshots)",
+                (
+                    (
+                        chart("ops_gold_snapshots", "Lần commit Iceberg gần nhất của từng Gold mart (giờ Việt Nam)",
+                              "gold_snapshots", "table",
+                              columns=["table_name", "last_committed_at", "snapshot_count"],
+                              sort_by=["table_name"], row_limit=50),
                     ),
                 ),
             ),
