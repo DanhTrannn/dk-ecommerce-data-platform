@@ -171,7 +171,17 @@ The first start provisions access in Streamlit, then the full stack runs with `m
 
 Console scenarios drive the source through the public API; each one feeds a Gold mart after the next pipeline run. [Scenario list](services/platform-app/README.md#kịch-bản-mô-phỏng-qua-api)
 
-`lakehouse_oltp_full_daily` (reference tables) and `lakehouse_oltp_incremental_daily` (transactional tables) run daily at 03:00, and `lakehouse_oltp_sync` follows incremental; existing dashboards read the current Gold tables as the pipeline updates them. Business dashboards stop at `SUPERSET_HISTORY_END`, the last day of the generated history, so scenario runs after it show in Gold but not on them. [History cut-off](docs/SETUP.md#mốc-lịch-sử) Running DAGs by hand, Trino checks and recovery are in [docs/OPERATIONS.md](docs/OPERATIONS.md).
+[![Airflow pipeline][airflow-gif]](airflow/README.md)
+
+`lakehouse_oltp_full_daily` (reference tables) and `lakehouse_oltp_incremental_daily` (transactional tables) run daily at 03:00, and `lakehouse_oltp_sync` follows incremental. Each table and each dbt model is its own task. Running DAGs by hand, Trino checks and recovery are in [docs/OPERATIONS.md](docs/OPERATIONS.md).
+
+[![Superset dashboards][superset-gif]](docs/SETUP.md#6-dashboard-superset)
+
+Dashboards read the current Gold tables through Trino. Business dashboards stop at `SUPERSET_HISTORY_END`, the last day of the generated history, so scenario runs after it show in Gold but not on them. [History cut-off](docs/SETUP.md#mốc-lịch-sử)
+
+[![Lakehouse access admin][access-gif]](docs/LAKEHOUSE_ACCESS_SETUP.md)
+
+The Console manages Polaris principals, roles and grants, issues credentials to each workload and records every change in an audit log. [Access setup](docs/LAKEHOUSE_ACCESS_SETUP.md)
 
 Development commands:
 
@@ -275,6 +285,9 @@ This is a personal academic project and is not open for outside contributions. N
 [last-commit-url]: https://github.com/DanhTrannn/dk-ecommerce-data-platform/commits/dev
 [architecture-gif]: assets/readme/architecture.gif
 [scenarios-gif]: assets/readme/scenarios-demo.gif
+[airflow-gif]: assets/readme/airflow-pipeline.gif
+[superset-gif]: assets/readme/superset-dashboards.gif
+[access-gif]: assets/readme/lakehouse-access.gif
 [Python-shield]: https://img.shields.io/badge/Python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white
 [Python-url]: https://www.python.org
 [FastAPI-shield]: https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white
