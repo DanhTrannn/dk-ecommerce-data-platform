@@ -19,10 +19,10 @@
 <line x1="1000.0" y1="94" x2="1000.0" y2="630" stroke="#8A8A8A" stroke-width="1.2" stroke-dasharray="5 4"/>
 <line x1="100.0" y1="130.0" x2="322.0" y2="130.0" stroke="#3A3A3A" stroke-width="1.4" marker-end="url(#arrow)"/>
 <rect x="137.7" y="111.5" width="149.7" height="16.5" fill="#FFFFFF" fill-opacity="0.92"/>
-<text x="212.5" y="123.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="middle" fill="#333333">Mở dashboard bán lẻ</text>
+<text x="212.5" y="123.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="middle" fill="#333333">Mở dashboard nghiệp vụ</text>
 <line x1="325.0" y1="176.0" x2="547.0" y2="176.0" stroke="#3A3A3A" stroke-width="1.4" marker-end="url(#arrow)"/>
 <rect x="275.7" y="157.5" width="323.6" height="16.5" fill="#FFFFFF" fill-opacity="0.92"/>
-<text x="437.5" y="169.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="middle" fill="#333333">SQL trên lakehouse.gold.mart_* (analytics_reader)</text>
+<text x="437.5" y="169.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="middle" fill="#333333">SQL trên lakehouse.gold (analytics_reader)</text>
 <line x1="550.0" y1="222.0" x2="772.0" y2="222.0" stroke="#3A3A3A" stroke-width="1.4" marker-end="url(#arrow)"/>
 <rect x="523.3" y="203.5" width="278.5" height="16.5" fill="#FFFFFF" fill-opacity="0.92"/>
 <text x="662.5" y="215.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="middle" fill="#333333">Tải metadata bảng (principal trino_reader)</text>

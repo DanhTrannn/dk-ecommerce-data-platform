@@ -1,47 +1,149 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="700" viewBox="0 0 1100 700">
-<defs><marker id="arrow" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3A3A3A"/></marker><marker id="arrow-start" viewBox="0 0 10 10" refX="0.5" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M 10 0 L 0 5 L 10 10 z" fill="#3A3A3A"/></marker></defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="735" viewBox="0 0 1100 735">
 <rect width="100%" height="100%" fill="#FFFFFF"/>
-<text x="550.0" y="30.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" text-anchor="middle" fill="#1F1F1F">Dashboard doanh thu trên Superset (wireframe)</text>
-<rect x="20" y="60" width="1060" height="620" rx="10" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="1.3"/>
-<text x="550.0" y="374.6" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="13" font-weight="normal" text-anchor="middle" fill="#1F1F1F"></text>
-<rect x="40" y="80" width="240" height="90" rx="8" fill="#FFF8DC" stroke="#3A3A3A" stroke-width="1.3"/>
-<text x="160.0" y="112.9" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="bold" text-anchor="middle" fill="#1F1F1F">Số đơn đặt</text>
-<text x="160.0" y="129.4" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="middle" fill="#1F1F1F">123.456</text>
-<text x="160.0" y="145.9" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="middle" fill="#1F1F1F">mart_orders_daily</text>
-<rect x="300" y="80" width="240" height="90" rx="8" fill="#FFF8DC" stroke="#3A3A3A" stroke-width="1.3"/>
-<text x="420.0" y="112.9" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="bold" text-anchor="middle" fill="#1F1F1F">Giá trị đặt hàng (VND)</text>
-<text x="420.0" y="129.4" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="middle" fill="#1F1F1F">123.456</text>
-<text x="420.0" y="145.9" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="middle" fill="#1F1F1F">mart_orders_daily</text>
-<rect x="560" y="80" width="240" height="90" rx="8" fill="#FFF8DC" stroke="#3A3A3A" stroke-width="1.3"/>
-<text x="680.0" y="112.9" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="bold" text-anchor="middle" fill="#1F1F1F">Doanh thu thuần (VND)</text>
-<text x="680.0" y="129.4" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="middle" fill="#1F1F1F">123.456</text>
-<text x="680.0" y="145.9" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="middle" fill="#1F1F1F">mart_sales_daily</text>
-<rect x="820" y="80" width="240" height="90" rx="8" fill="#FFF8DC" stroke="#3A3A3A" stroke-width="1.3"/>
-<text x="940.0" y="112.9" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="bold" text-anchor="middle" fill="#1F1F1F">Lợi nhuận gộp (VND)</text>
-<text x="940.0" y="129.4" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="middle" fill="#1F1F1F">123.456</text>
-<text x="940.0" y="145.9" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="middle" fill="#1F1F1F">mart_sales_daily</text>
-<rect x="40" y="190" width="1020" height="200" rx="8" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="1.3"/>
-<text x="550.0" y="294.6" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="13" font-weight="normal" text-anchor="middle" fill="#1F1F1F"></text>
-<text x="55.0" y="214.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" text-anchor="start" fill="#1F1F1F">Doanh thu thuần và lợi nhuận gộp theo ngày ghi nhận (VND)</text>
-<polyline points="70,335 180,310 290,318 400,280 510,288 620,250 730,262 840,232 950,240 1040,225" fill="none" stroke="#2C6FB7" stroke-width="2.2"/>
-<polyline points="70,363 180,338 290,346 400,308 510,316 620,278 730,290 840,260 950,268 1040,253" fill="none" stroke="#D08A2C" stroke-width="2.2"/>
-<rect x="40" y="410" width="500" height="250" rx="8" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="1.3"/>
-<text x="290.0" y="539.5" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="13" font-weight="normal" text-anchor="middle" fill="#1F1F1F"></text>
-<text x="55.0" y="434.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" text-anchor="start" fill="#1F1F1F">Doanh thu thuần theo kênh (VND)</text>
-<text x="145.0" y="482.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="end" fill="#1F1F1F">Online</text>
-<rect x="155" y="466" width="300" height="24" fill="#7BA7D6"/>
-<text x="145.0" y="528.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="end" fill="#1F1F1F">POS</text>
-<rect x="155" y="512" width="170" height="24" fill="#7BA7D6"/>
-<rect x="560" y="410" width="500" height="250" rx="8" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="1.3"/>
-<text x="810.0" y="539.5" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="13" font-weight="normal" text-anchor="middle" fill="#1F1F1F"></text>
-<text x="575.0" y="434.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" text-anchor="start" fill="#1F1F1F">Doanh thu thuần theo điểm bán (VND)</text>
-<text x="665.0" y="482.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="end" fill="#1F1F1F">Online</text>
-<rect x="675" y="466" width="260" height="24" fill="#7BA7D6"/>
-<text x="665.0" y="528.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="end" fill="#1F1F1F">CH Quận 1</text>
-<rect x="675" y="512" width="140" height="24" fill="#7BA7D6"/>
-<text x="665.0" y="574.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="end" fill="#1F1F1F">CH Hà Nội</text>
-<rect x="675" y="558" width="110" height="24" fill="#7BA7D6"/>
-<text x="665.0" y="620.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="end" fill="#1F1F1F">CH Đà Nẵng</text>
-<rect x="675" y="604" width="80" height="24" fill="#7BA7D6"/>
-<text x="550.0" y="690.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" text-anchor="middle" fill="#444444">Thêm: bảng top 10 sản phẩm theo doanh thu sau giảm giá (mart_product_sales_daily).</text>
+<text x="550" y="30" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" text-anchor="middle" fill="#1F1F1F">Dashboard Doanh thu bán lẻ trên Superset (wireframe)</text>
+<rect x="20" y="55" width="1060" height="645" rx="10" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="1.3"/>
+<rect x="20" y="55" width="1060" height="40" rx="10" fill="#F4F6F8" stroke="#3A3A3A" stroke-width="1.3"/>
+<text x="40" y="81" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" text-anchor="start" fill="#007FA8">D&amp;K Analytics</text>
+<text x="200" y="81" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" text-anchor="start" fill="#333333">Dashboards   Charts   Datasets   SQL</text>
+<rect x="20" y="95" width="190" height="605" rx="0" fill="#F4F6F8" stroke="#3A3A3A" stroke-width="1.3"/>
+<text x="34" y="122" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" text-anchor="start" fill="#1F1F1F">Bộ lọc</text>
+<text x="34" y="145" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="start" fill="#333333">Khoảng ngày</text>
+<rect x="34" y="153" width="160" height="30" rx="6" fill="#F4F6F8" stroke="#9AA3AE" stroke-width="1"/>
+<text x="44" y="173" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" text-anchor="start" fill="#1F1F1F">Không lọc</text>
+<text x="34" y="207" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="start" fill="#333333">Kênh</text>
+<rect x="34" y="215" width="160" height="30" rx="6" fill="#F4F6F8" stroke="#9AA3AE" stroke-width="1"/>
+<text x="44" y="235" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" text-anchor="start" fill="#1F1F1F">Online, Tại cửa hàng</text>
+<text x="34" y="269" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="start" fill="#333333">Điểm bán</text>
+<rect x="34" y="277" width="160" height="30" rx="6" fill="#F4F6F8" stroke="#9AA3AE" stroke-width="1"/>
+<text x="44" y="297" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" text-anchor="start" fill="#1F1F1F">4 lựa chọn</text>
+<text x="34" y="331" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="11.5" font-weight="normal" text-anchor="start" fill="#333333">Danh mục</text>
+<rect x="34" y="339" width="160" height="30" rx="6" fill="#F4F6F8" stroke="#9AA3AE" stroke-width="1"/>
+<text x="44" y="359" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" text-anchor="start" fill="#1F1F1F">8 lựa chọn</text>
+<rect x="60" y="650" width="110" height="30" rx="6" fill="#007FA8" stroke="#007FA8" stroke-width="1.3"/>
+<text x="115" y="670" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#FFFFFF">Áp dụng</text>
+<text x="226" y="122" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" text-anchor="start" fill="#1F1F1F">Doanh thu bán lẻ</text>
+<rect x="226" y="134" width="838" height="30" rx="6" fill="#FFFFFF" stroke="#C9CED6" stroke-width="1"/>
+<text x="238" y="154" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="11" font-weight="normal" text-anchor="start" fill="#444444">Đơn theo ngày đặt, doanh thu theo ngày ghi nhận. Tiền tính bằng triệu VND. Số liệu lịch sử đến hết 30/06/2026.</text>
+<text x="236" y="188" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="bold" text-anchor="start" fill="#007FA8">Tổng quan</text>
+<text x="406" y="188" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#333333">Điểm bán &amp; danh mục</text>
+<text x="576" y="188" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="normal" text-anchor="start" fill="#333333">Chi tiết</text>
+<line x1="236" y1="195" x2="300" y2="195" stroke="#007FA8" stroke-width="2.5"/>
+<rect x="226" y="206" width="200" height="92" rx="8" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="1.3"/>
+<text x="238" y="228" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="bold" text-anchor="start" fill="#1F1F1F">Số đơn đặt</text>
+<text x="238" y="258" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" text-anchor="start" fill="#1F1F1F">116.990</text>
+<text x="238" y="276" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="10.5" font-weight="normal" text-anchor="start" fill="#444444">Đơn · ngày đặt</text>
+<text x="238" y="290" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="10" font-weight="normal" text-anchor="start" fill="#7A8290">mart_orders_daily</text>
+<rect x="438" y="206" width="200" height="92" rx="8" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="1.3"/>
+<text x="450" y="228" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="bold" text-anchor="start" fill="#1F1F1F">Giá trị đặt hàng</text>
+<text x="450" y="258" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" text-anchor="start" fill="#1F1F1F">142.675</text>
+<text x="450" y="276" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="10.5" font-weight="normal" text-anchor="start" fill="#444444">Triệu VND · ngày đặt</text>
+<text x="450" y="290" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="10" font-weight="normal" text-anchor="start" fill="#7A8290">mart_orders_daily</text>
+<rect x="650" y="206" width="200" height="92" rx="8" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="1.3"/>
+<text x="662" y="228" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="bold" text-anchor="start" fill="#1F1F1F">Doanh thu thuần</text>
+<text x="662" y="258" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" text-anchor="start" fill="#1F1F1F">122.833</text>
+<text x="662" y="276" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="10.5" font-weight="normal" text-anchor="start" fill="#444444">Triệu VND · ngày ghi nhận</text>
+<text x="662" y="290" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="10" font-weight="normal" text-anchor="start" fill="#7A8290">mart_sales_daily</text>
+<rect x="862" y="206" width="200" height="92" rx="8" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="1.3"/>
+<text x="874" y="228" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12.5" font-weight="bold" text-anchor="start" fill="#1F1F1F">Lợi nhuận gộp</text>
+<text x="874" y="258" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" text-anchor="start" fill="#1F1F1F">73.375</text>
+<text x="874" y="276" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="10.5" font-weight="normal" text-anchor="start" fill="#444444">Triệu VND · ngày ghi nhận</text>
+<text x="874" y="290" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="10" font-weight="normal" text-anchor="start" fill="#7A8290">mart_sales_daily</text>
+<rect x="226" y="310" width="512" height="210" rx="8" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="1.3"/>
+<text x="238" y="332" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" text-anchor="start" fill="#1F1F1F">Doanh thu thuần và lợi nhuận gộp theo tuần ghi nhận (triệu VND)</text>
+<polyline points="246,470 300,440 350,452 400,446 450,438 500,400 540,360 580,410 620,430 670,436 720,448" fill="none" stroke="#007FA8" stroke-width="2.2"/>
+<polyline points="246,495 300,478 350,484 400,481 450,477 500,457 540,436 580,462 620,472 670,475 720,481" fill="none" stroke="#E5AA16" stroke-width="2.2"/>
+<line x1="246" y1="505" x2="725" y2="505" stroke="#C9CED6"/>
+<text x="238" y="350" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="10.5" font-weight="normal" text-anchor="start" fill="#444444">— Doanh thu thuần   — Lợi nhuận gộp</text>
+<rect x="750" y="310" width="314" height="210" rx="8" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="1.3"/>
+<text x="762" y="332" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" text-anchor="start" fill="#1F1F1F">Từ doanh thu hàng hóa đến lợi nhuận gộp</text>
+<rect x="770" y="360" width="34" height="145" fill="#5BBF7A"/>
+<rect x="820" y="360" width="34" height="6" fill="#E0445A"/>
+<rect x="870" y="366" width="34" height="4" fill="#E0445A"/>
+<rect x="920" y="370" width="34" height="50" fill="#E0445A"/>
+<rect x="970" y="420" width="34" height="3" fill="#E0445A"/>
+<rect x="1020" y="423" width="34" height="82" fill="#6B6B6B"/>
+<line x1="762" y1="505" x2="1060" y2="505" stroke="#C9CED6"/>
+<text x="787" y="518" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="9" font-weight="normal" text-anchor="middle" fill="#444444">Doanh thu</text>
+<text x="837" y="518" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="9" font-weight="normal" text-anchor="middle" fill="#444444">Giảm</text>
+<text x="887" y="518" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="9" font-weight="normal" text-anchor="middle" fill="#444444">Hoàn</text>
+<text x="937" y="518" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="9" font-weight="normal" text-anchor="middle" fill="#444444">Giá vốn</text>
+<text x="987" y="518" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="9" font-weight="normal" text-anchor="middle" fill="#444444">Trả</text>
+<text x="1037" y="518" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="9" font-weight="normal" text-anchor="middle" fill="#444444">Lãi gộp</text>
+<rect x="226" y="532" width="838" height="140" rx="8" fill="#FFFFFF" stroke="#3A3A3A" stroke-width="1.3"/>
+<text x="238" y="554" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" text-anchor="start" fill="#1F1F1F">Số đơn theo tuần đặt và trạng thái</text>
+<text x="1052" y="554" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="10.5" font-weight="normal" text-anchor="end" fill="#444444">■ Hoàn tất  ■ Đã hủy  ■ Thất bại  ■ Đang xử lý</text>
+<rect x="246" y="600" width="22" height="52" fill="#007FA8"/>
+<rect x="246" y="594" width="22" height="6" fill="#D97706"/>
+<rect x="246" y="591" width="22" height="3" fill="#DC2626"/>
+<rect x="279" y="610" width="22" height="42" fill="#007FA8"/>
+<rect x="279" y="604" width="22" height="6" fill="#D97706"/>
+<rect x="279" y="601" width="22" height="3" fill="#DC2626"/>
+<rect x="312" y="608" width="22" height="44" fill="#007FA8"/>
+<rect x="312" y="602" width="22" height="6" fill="#D97706"/>
+<rect x="312" y="599" width="22" height="3" fill="#DC2626"/>
+<rect x="345" y="606" width="22" height="46" fill="#007FA8"/>
+<rect x="345" y="600" width="22" height="6" fill="#D97706"/>
+<rect x="345" y="597" width="22" height="3" fill="#DC2626"/>
+<rect x="378" y="604" width="22" height="48" fill="#007FA8"/>
+<rect x="378" y="598" width="22" height="6" fill="#D97706"/>
+<rect x="378" y="595" width="22" height="3" fill="#DC2626"/>
+<rect x="411" y="602" width="22" height="50" fill="#007FA8"/>
+<rect x="411" y="596" width="22" height="6" fill="#D97706"/>
+<rect x="411" y="593" width="22" height="3" fill="#DC2626"/>
+<rect x="444" y="570" width="22" height="82" fill="#007FA8"/>
+<rect x="444" y="564" width="22" height="6" fill="#D97706"/>
+<rect x="444" y="561" width="22" height="3" fill="#DC2626"/>
+<rect x="477" y="590" width="22" height="62" fill="#007FA8"/>
+<rect x="477" y="584" width="22" height="6" fill="#D97706"/>
+<rect x="477" y="581" width="22" height="3" fill="#DC2626"/>
+<rect x="510" y="565" width="22" height="87" fill="#007FA8"/>
+<rect x="510" y="559" width="22" height="6" fill="#D97706"/>
+<rect x="510" y="556" width="22" height="3" fill="#DC2626"/>
+<rect x="543" y="600" width="22" height="52" fill="#007FA8"/>
+<rect x="543" y="594" width="22" height="6" fill="#D97706"/>
+<rect x="543" y="591" width="22" height="3" fill="#DC2626"/>
+<rect x="576" y="602" width="22" height="50" fill="#007FA8"/>
+<rect x="576" y="596" width="22" height="6" fill="#D97706"/>
+<rect x="576" y="593" width="22" height="3" fill="#DC2626"/>
+<rect x="609" y="603" width="22" height="49" fill="#007FA8"/>
+<rect x="609" y="597" width="22" height="6" fill="#D97706"/>
+<rect x="609" y="594" width="22" height="3" fill="#DC2626"/>
+<rect x="642" y="604" width="22" height="48" fill="#007FA8"/>
+<rect x="642" y="598" width="22" height="6" fill="#D97706"/>
+<rect x="642" y="595" width="22" height="3" fill="#DC2626"/>
+<rect x="675" y="605" width="22" height="47" fill="#007FA8"/>
+<rect x="675" y="599" width="22" height="6" fill="#D97706"/>
+<rect x="675" y="596" width="22" height="3" fill="#DC2626"/>
+<rect x="708" y="590" width="22" height="62" fill="#007FA8"/>
+<rect x="708" y="584" width="22" height="6" fill="#D97706"/>
+<rect x="708" y="581" width="22" height="3" fill="#DC2626"/>
+<rect x="741" y="604" width="22" height="48" fill="#007FA8"/>
+<rect x="741" y="598" width="22" height="6" fill="#D97706"/>
+<rect x="741" y="595" width="22" height="3" fill="#DC2626"/>
+<rect x="774" y="606" width="22" height="46" fill="#007FA8"/>
+<rect x="774" y="600" width="22" height="6" fill="#D97706"/>
+<rect x="774" y="597" width="22" height="3" fill="#DC2626"/>
+<rect x="807" y="607" width="22" height="45" fill="#007FA8"/>
+<rect x="807" y="601" width="22" height="6" fill="#D97706"/>
+<rect x="807" y="598" width="22" height="3" fill="#DC2626"/>
+<rect x="840" y="608" width="22" height="44" fill="#007FA8"/>
+<rect x="840" y="602" width="22" height="6" fill="#D97706"/>
+<rect x="840" y="599" width="22" height="3" fill="#DC2626"/>
+<rect x="873" y="610" width="22" height="42" fill="#007FA8"/>
+<rect x="873" y="604" width="22" height="6" fill="#D97706"/>
+<rect x="873" y="601" width="22" height="3" fill="#DC2626"/>
+<rect x="906" y="611" width="22" height="41" fill="#007FA8"/>
+<rect x="906" y="605" width="22" height="6" fill="#D97706"/>
+<rect x="906" y="602" width="22" height="3" fill="#DC2626"/>
+<rect x="939" y="612" width="22" height="40" fill="#007FA8"/>
+<rect x="939" y="606" width="22" height="6" fill="#D97706"/>
+<rect x="939" y="603" width="22" height="3" fill="#DC2626"/>
+<rect x="972" y="613" width="22" height="39" fill="#007FA8"/>
+<rect x="972" y="607" width="22" height="6" fill="#D97706"/>
+<rect x="972" y="604" width="22" height="3" fill="#DC2626"/>
+<rect x="1005" y="614" width="22" height="38" fill="#007FA8"/>
+<rect x="1005" y="608" width="22" height="6" fill="#D97706"/>
+<rect x="1005" y="605" width="22" height="3" fill="#DC2626"/>
+<line x1="238" y1="660" x2="1052" y2="660" stroke="#C9CED6"/>
+<text x="550" y="722" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="10.5" font-weight="normal" text-anchor="middle" fill="#444444">Tab Điểm bán &amp; danh mục: kênh, điểm bán, top 10 sản phẩm, doanh thu và biên lợi nhuận theo danh mục. Tab Chi tiết: bảng sản phẩm (mart_product_sales_daily).</text>
 </svg>
