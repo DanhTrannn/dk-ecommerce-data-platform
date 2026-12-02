@@ -161,12 +161,13 @@ uv run --locked --env-file .env --package data-generator -- \
 
 ## 6. Dashboard Superset
 
-Bản hiện tại định nghĩa 8 dashboard, 66 biểu đồ và 29 dataset gắn với dashboard. Giao diện **D&K Preset Teal** dùng theme Superset 6.1 và bảng màu biểu đồ `dk_coupler`. [Cấu hình theme](../infrastructure/superset/superset_config.py) · [Định nghĩa dashboard](../infrastructure/superset/retail.py)
+Bản hiện tại định nghĩa 8 dashboard, 67 biểu đồ và 24 dataset gắn với dashboard. Số tiền hiển thị bằng triệu VND. Giao diện **D&K Preset Teal** dùng theme Superset 6.1, logo D&K Analytics và bảng màu biểu đồ `dk_coupler`: biểu đồ một chuỗi dùng màu thương hiệu, danh mục và trạng thái đơn giữ màu cố định trên mọi dashboard. [Cấu hình theme](../infrastructure/superset/superset_config.py) · [Định nghĩa dashboard](../infrastructure/superset/retail.py)
 
 Trước khi đồng bộ:
 
 1. Chạy xong `lakehouse_oltp_init` để có Silver và Gold. Dashboard Vận hành nền tảng dữ liệu đọc danh sách mart hiện có từ metadata của Trino.
-2. Với tài khoản BI nghiệp vụ, tạo người dùng Superset và nạp ánh xạ tài khoản API đã duyệt qua `SUPERSET_ACCESS_MAPPING_JSON`. Ví dụ cấu trúc JSON:
+2. Đặt `SUPERSET_HISTORY_END` trong `.env` là ngày cuối của lịch sử do generator sinh, ví dụ `2026-06-30` với `100k`. Xem [mốc lịch sử](#mốc-lịch-sử).
+3. Với tài khoản BI nghiệp vụ, tạo người dùng Superset và nạp ánh xạ tài khoản API đã duyệt qua `SUPERSET_ACCESS_MAPPING_JSON`. Ví dụ cấu trúc JSON:
 
    ```json
    {"users":[{"superset_username":"<ten-dang-nhap-superset>","api_public_id":"<public-id-api>"}]}
@@ -193,17 +194,28 @@ Mở `http://127.0.0.1:8088` và đăng nhập bằng `SUPERSET_ADMIN_USER`/`SUP
 | Dashboard | Biểu đồ | Phạm vi |
 |---|---:|---|
 | Doanh thu bán lẻ (`bi_admin`, `bi_sales_manager`) | 17 | Đơn đặt, doanh thu, lợi nhuận gộp, hoàn tiền, phân tích đa chiều theo điểm bán/danh mục/tháng và chi tiết sản phẩm |
-| Tổng quan điều hành (`bi_admin`) | 11 | Tổng hợp chuỗi: đơn đặt, doanh thu thuần, lãi gộp, KPI so sánh hai kỳ 28 ngày cùng độ dài (neo theo ngày mới nhất của mart tương ứng, lọc kênh/điểm bán, không áp bộ lọc ngày cho nhóm so sánh), doanh thu theo điểm bán/tháng, SLA giao vận và tồn snapshot |
-| Vận hành đơn hàng (`bi_admin`, `bi_operations_manager`) | 7 | Giao đúng hạn theo thành phố, vận đơn giao đúng hạn, giao trễ và giao thất bại theo tuần, backlog theo ngày, hủy đơn, đổi trả và tiền hoàn |
-| Tồn kho và bổ sung hàng (`bi_admin`, `bi_inventory_manager`) | 6 | Giá trị tồn snapshot, treemap vị trí × danh mục, xu hướng tỷ lệ hết hàng và bảng SKU theo ngày đủ bán |
-| Cửa hàng của tôi (`bi_admin`, `bi_store_manager`) | 9 | Heatmap POS giờ × nhân viên, bar tồn theo danh mục/trạng thái và SKU cần bổ sung; tự động lọc RLS theo `store_key` |
+| Tổng quan điều hành (`bi_admin`) | 8 | Một màn hình: bốn thẻ KPI (doanh thu thuần, lãi gộp, đơn đặt, giao đúng hạn toàn chuỗi), mỗi thẻ là tháng gần nhất so với tháng trước kèm đường xu hướng; doanh thu theo tuần, theo kênh, theo tháng và điểm bán; tồn tại cửa hàng |
+| Vận hành đơn hàng (`bi_admin`, `bi_operations_manager`) | 7 | Giao đúng hạn theo thành phố, vận đơn giao đúng hạn, giao trễ và giao thất bại theo tuần, tồn đọng bình quân mỗi ngày theo tuần, hủy đơn, đổi trả và tiền hoàn |
+| Tồn kho và bổ sung hàng (`bi_admin`, `bi_inventory_manager`) | 8 | Thẻ tổng tồn, tồn tại cửa hàng, SKU cần bổ sung (hết hàng hoặc đủ bán ≤ 14 ngày) và tỷ lệ hết hàng; treemap vị trí × danh mục; tồn và SKU cần bổ sung theo vị trí; bảng SKU theo ngày đủ bán |
+| Cửa hàng của tôi (`bi_admin`, `bi_store_manager`) | 10 | Chi nhánh đang xem, heatmap POS giờ × nhân viên, bar tồn theo danh mục/trạng thái và SKU cần bổ sung; tự động lọc RLS theo `store_key` |
 | Bán hàng tại cửa hàng (POS) (`bi_admin`, `bi_sales_manager`) | 3 | Doanh thu POS theo cửa hàng/tháng, heatmap giờ × cửa hàng, top nhân viên POS và bộ lọc **Cửa hàng → Nhân viên** |
 | Khách hàng và marketing (`bi_admin`, `bi_marketing_manager`) | 6 | Tỷ lệ mua lặp lại, cohort quay lại, giảm giá coupon theo đợt sale/tháng (tách đơn ghi nhận/hủy) và chi tiết đánh giá |
-| Vận hành nền tảng dữ liệu (`bi_admin`, `bi_system_admin`) | 7 | Theo dõi lớp Lakehouse, độ mới Bronze, số lượng và danh sách mart Gold hiện có |
+| Vận hành nền tảng dữ liệu (`bi_admin`, `bi_system_admin`) | 8 | Theo dõi lớp Lakehouse, độ mới Bronze và Gold (giờ Việt Nam), số lượng và danh sách mart Gold hiện có |
 
 Sau lần init thành công, mở **Vận hành nền tảng dữ liệu** và đối chiếu KPI **Số mart Gold hiện có** với 14 dòng ở tab **Danh sách mart Gold**. Dataset lấy tên các bảng thuộc danh sách 14 mart dbt từ `lakehouse.information_schema.tables`. Chỉ số này đo số mart hiện diện. Để kiểm tra lần dựng mart gần nhất, xem task Gold tương ứng trong Airflow.
 
-Các dataset nghiệp vụ đọc 14 mart OLTP Gold qua Trino. Chạy lại `make superset-sync` khi định nghĩa thay đổi. Batch OLTP cập nhật số liệu của dashboard đã tạo. Nếu dashboard trống, kiểm tra nguồn có đơn, DAG init đã thành công và bộ lọc **Khoảng ngày** đang bao phủ lịch sử. `100k` dùng 12 tháng lịch sử đến tháng 6/2026, nên có thể chọn **No filter** để xem toàn kỳ. [Các truy vấn kiểm tra](OPERATIONS.md#3-kiểm-tra-bằng-trino)
+Các dataset nghiệp vụ đọc 14 mart OLTP Gold qua Trino. Chạy lại `make superset-sync` khi định nghĩa thay đổi. Batch OLTP cập nhật số liệu của dashboard đã tạo. Nếu dashboard trống, kiểm tra nguồn có đơn, DAG init đã thành công và bộ lọc **Khoảng ngày** nằm trong lịch sử. [Các truy vấn kiểm tra](OPERATIONS.md#3-kiểm-tra-bằng-trino)
+
+### Mốc lịch sử
+
+Dashboard nghiệp vụ là báo cáo batch trên lịch sử do generator sinh. `SUPERSET_HISTORY_END` (ngày `YYYY-MM-DD`, tính cả ngày đó) giới hạn chúng như sau:
+
+- Mọi dataset nghiệp vụ chỉ lấy các ngày đến mốc, nên đơn và thao tác từ kịch bản console sau đó không xuất hiện.
+- Tồn kho hiện tại và số ngày đủ bán được tính lại tại ngày mốc từ `fact_inventory_daily`, theo cùng công thức với `mart_inventory_current`.
+- Thẻ KPI tháng gần nhất và cohort cũng dừng ở mốc. Biểu đồ theo tuần bỏ tuần cuối nếu mốc rơi giữa tuần, để không so một tuần chưa trọn.
+- Dashboard Vận hành nền tảng dữ liệu không bị giới hạn, vì nó theo dõi trạng thái hiện tại.
+
+Để trống biến này thì dashboard đọc mọi ngày Gold đã dựng, kể cả kết quả kịch bản. Sinh lại dữ liệu với khoảng lịch sử khác thì sửa mốc rồi chạy lại `make superset-sync`.
 
 Superset dùng một web worker và bốn thread. Truy vấn chạy bằng `analytics_reader` qua HTTPS, xác thực bằng CA trong volume `trino-ca`. Phiên web dùng cookie `superset_session` riêng với Airflow. Giữ `SUPERSET_SECRET_KEY` ổn định cùng bản sao lưu metadata. Phân quyền theo vai trò (`DASHBOARD_RBAC`, bao gồm `bi_system_admin`) và RLS theo cửa hàng (`store_key`) được đồng bộ qua `access_sync.py`. [Cấu hình Superset](../infrastructure/superset/) · [Sao lưu](OPERATIONS.md#6-sao-lưu)
 
