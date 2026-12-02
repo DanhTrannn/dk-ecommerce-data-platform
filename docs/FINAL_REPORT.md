@@ -70,7 +70,7 @@ Phần lớn công trình dừng ở lý thuyết, dùng tập dữ liệu tĩnh
 
 3. **Sản phẩm phân tích và báo cáo (BI)**:
    * Mô hình Star Schema gồm 7 dimension, 6 fact và 14 mart, cùng 2 seed (`delivery_sla`, `calendar_events`).
-   * Tám dashboard Apache Superset đã publish, gồm 66 biểu đồ và 29 dataset gắn với các biểu đồ đang xuất bản trên 14 mart OLTP Gold và lớp Lakehouse/Bronze, dùng giao diện D&K Preset Teal, bố cục theo tab và bộ lọc tích hợp, kèm phân quyền RBAC theo vai trò và RLS theo cửa hàng.
+   * Tám dashboard Apache Superset đã publish, gồm 67 biểu đồ và 24 dataset trên 14 mart OLTP Gold và lớp Lakehouse/Bronze, dùng giao diện D&K Preset Teal với logo D&K Analytics, thẻ KPI so sánh tháng trước kèm đường xu hướng, bố cục theo tab và bộ lọc tích hợp, kèm phân quyền RBAC theo vai trò và RLS theo cửa hàng. Dashboard nghiệp vụ báo cáo trên lịch sử do generator sinh, dừng ở mốc `SUPERSET_HISTORY_END`.
 
 4. **Sản phẩm tài liệu kỹ thuật**:
    * Báo cáo đồ án, tài liệu kiến trúc, hợp đồng dữ liệu, cài đặt, vận hành và thiết kế trong thư mục `docs/`.
@@ -219,7 +219,7 @@ Mỗi truy vấn Trino đọc một snapshot Iceberg hoàn chỉnh, nên dashboa
 
 **Apache Superset** [20] là nền tảng BI mã nguồn mở, kết nối Trino qua SQLAlchemy, định nghĩa dataset trên bảng và dựng chart, dashboard. Thiết kế dashboard theo nguyên tắc của Stephen Few [19]: chỉ số chính ở đầu, xu hướng theo thời gian, rồi phân rã theo chiều.
 
-Dataset, biểu đồ và bố cục được khai báo bằng mã rồi đồng bộ qua `make superset-sync`. Lệnh này tạo hoặc cập nhật các dashboard do repo quản lý trong metadata của Superset.
+Dataset, biểu đồ và bố cục được khai báo bằng mã rồi đồng bộ qua `make superset-sync`. Lệnh này tạo hoặc cập nhật các dashboard do repo quản lý trong metadata của Superset. Mỗi thẻ KPI có giá trị, đơn vị, kỳ và so sánh với kỳ trước; tỷ lệ luôn tính từ tổng tử số chia tổng mẫu số; một thực thể (danh mục, trạng thái đơn, mức sao) giữ cùng một màu trên mọi biểu đồ.
 
 ---
 
@@ -346,7 +346,7 @@ Lakehouse dùng một bucket MinIO (`MINIO_LAKEHOUSE_BUCKET`, mặc định `lak
 * `staging`: bản trích xuất của lần chạy gần nhất cho mỗi bảng nguồn.
 * `bronze`: dòng nguồn hiện tại theo khóa chính, kiểu dữ liệu nguồn, kèm cờ xoá mềm.
 * `silver`: cùng dòng với Bronze, kiểu chuẩn hóa.
-* `gold`: 7 dimension, 6 fact, 14 mart và 2 seed. Bảng `_mart_state`, nếu còn trong môi trường đã chạy các bản trước, lưu mốc incremental lịch sử.
+* `gold`: 7 dimension, 6 fact, 14 mart và 2 seed.
 
 Tầng phục vụ là Trino đọc trực tiếp bảng Gold hiện tại qua Polaris; Superset kết nối Trino. MinIO chỉ có một tài khoản lưu trữ, của Polaris, do service `minio-init` tạo; các workload nhận credential tạm theo bảng.
 
@@ -544,15 +544,15 @@ Màn hình **Mô phỏng API** của Streamlit chạy kịch bản mua hàng onl
 | Dashboard | Biểu đồ | Chỉ số và góc nhìn |
 |---|---:|---|
 | **Doanh thu bán lẻ** | 17 | Đơn đặt, giá trị đặt hàng, doanh thu thuần, lợi nhuận, phân tích đa chiều theo điểm bán/danh mục/tháng và chi tiết sản phẩm |
-| **Tổng quan điều hành** | 11 | Tổng hợp toàn chuỗi: đơn đặt, doanh thu thuần, lãi gộp, KPI so sánh hai kỳ 28 ngày cùng độ dài (neo theo ngày mới nhất của mart tương ứng, lọc kênh/điểm bán, không áp bộ lọc ngày cho nhóm so sánh), doanh thu theo điểm bán/tháng, SLA giao vận và tồn hiện tại |
-| **Vận hành đơn hàng** | 7 | Giao đúng hạn, vận đơn giao đúng hạn, giao trễ và giao thất bại theo tuần, tồn đọng giao vận theo ngày, hủy đơn, đổi trả và tiền hoàn |
-| **Tồn kho và bổ sung hàng** | 6 | Tồn kho snapshot, treemap vị trí × danh mục, xu hướng tỷ lệ hết hàng và bảng SKU theo ngày đủ bán |
-| **Cửa hàng của tôi** | 9 | Heatmap POS giờ × nhân viên, bar tồn theo danh mục/trạng thái và SKU cần bổ sung (RLS theo chi nhánh) |
+| **Tổng quan điều hành** | 8 | Một màn hình: bốn thẻ KPI (doanh thu thuần, lãi gộp, đơn đặt, giao đúng hạn toàn chuỗi), mỗi thẻ là tháng gần nhất so với tháng trước kèm đường xu hướng; doanh thu theo tuần, theo kênh, theo tháng và điểm bán; tồn tại cửa hàng |
+| **Vận hành đơn hàng** | 7 | Giao đúng hạn theo thành phố, vận đơn giao đúng hạn, giao trễ và giao thất bại theo tuần, tồn đọng bình quân mỗi ngày theo tuần, hủy đơn, đổi trả và tiền hoàn |
+| **Tồn kho và bổ sung hàng** | 8 | Thẻ tổng tồn, tồn tại cửa hàng, SKU cần bổ sung và tỷ lệ hết hàng; treemap vị trí × danh mục; tồn và SKU cần bổ sung theo vị trí; bảng SKU theo ngày đủ bán |
+| **Cửa hàng của tôi** | 10 | Chi nhánh đang xem, heatmap POS giờ × nhân viên, bar tồn theo danh mục/trạng thái và SKU cần bổ sung (RLS theo chi nhánh) |
 | **Bán hàng tại cửa hàng (POS)** | 3 | Doanh thu POS theo cửa hàng/tháng, heatmap giờ × cửa hàng, doanh thu theo nhân viên POS và bộ lọc **Cửa hàng → Nhân viên** |
 | **Khách hàng và marketing** | 6 | Khách mua lại, cohort, giảm giá coupon theo đợt sale/tháng (tách đơn ghi nhận/hủy) và chi tiết đánh giá |
-| **Vận hành nền tảng dữ liệu** | 7 | Giám sát cho `bi_admin` và `bi_system_admin`: lớp Lakehouse, độ mới Bronze, số lượng và danh sách mart Gold hiện có |
+| **Vận hành nền tảng dữ liệu** | 8 | Giám sát cho `bi_admin` và `bi_system_admin`: lớp Lakehouse, độ mới Bronze và Gold, số lượng và danh sách mart Gold hiện có |
 
-Tám dashboard đã xuất bản dùng 29 dataset gắn với các biểu đồ đang xuất bản (các dashboard nghiệp vụ đọc 14 mart OLTP Gold), áp dụng giao diện D&K Preset Teal, bố cục theo tab và bộ lọc đa chiều theo từng phạm vi. Các biểu đồ tồn kho tức thời dùng ngày snapshot trong mart. [Hướng dẫn kiểm tra dashboard](SETUP.md#6-dashboard-superset).
+Tám dashboard đã xuất bản dùng 24 dataset (các dashboard nghiệp vụ đọc 14 mart OLTP Gold), áp dụng giao diện D&K Preset Teal, bố cục theo tab và bộ lọc đa chiều theo từng phạm vi. Số tiền hiển thị bằng triệu VND. Dashboard nghiệp vụ là báo cáo batch trên lịch sử do generator sinh: mọi dataset dừng ở ngày `SUPERSET_HISTORY_END`, tồn kho và số ngày đủ bán được tính lại tại ngày đó, biểu đồ theo tuần bỏ tuần chưa trọn, nên kết quả kịch bản Console chạy sau mốc chỉ thấy trong Gold. Dashboard Vận hành nền tảng dữ liệu không bị giới hạn vì theo dõi trạng thái hiện tại. [Hướng dẫn kiểm tra dashboard](SETUP.md#6-dashboard-superset).
 
 ---
 
@@ -577,7 +577,7 @@ dk-ecommerce-data-platform/
 └── docs/                    # kiến trúc, dữ liệu, cài đặt, vận hành, thiết kế
 ```
 
-Môi trường Python 3.11 dùng chung `uv.lock` cho workspace. Mã được kiểm tra bằng Ruff. `make test` chạy test pipeline trong container `airflow-scheduler` và các bộ test platform-app, generator, Superset trên máy chủ qua `uv`.
+Môi trường Python 3.11 dùng chung `uv.lock` cho workspace. Mã được kiểm tra bằng Ruff. Test được viết và chạy cục bộ, không đưa vào repo: `make test` chạy test pipeline trong container `airflow-scheduler` và các bộ test khác trên máy chủ qua `uv`; data test của dbt (`dbt/tests`) nằm trong repo và chạy trong task Gold.
 
 ### **4.1.2. Đóng gói và triển khai dịch vụ bằng Docker Compose**
 
@@ -734,7 +734,7 @@ Tính nguyên tử áp dụng cho từng commit bảng Iceberg. Khi một DAG h�
 
 ### **4.6.2. Trực quan hóa dữ liệu với Apache Superset**
 
-Tám dashboard đã xuất bản ở mục 3.6.3 được khai báo trong `infrastructure/superset/`. `superset-db-init` chuẩn bị database metadata và `superset-init` chạy migration, tạo người dùng quản trị. Sau khi các mart Gold có dữ liệu, `make superset-sync` tạo hoặc cập nhật dataset, biểu đồ, native filters, giao diện D&K Preset Teal, layout tab và phân quyền RBAC/RLS của repo. Các truy vấn đọc Gold và lớp Lakehouse/Bronze trực tiếp qua Trino HTTPS bằng CA của stack. Khi dữ liệu Gold thay đổi, tải lại biểu đồ và làm mới kết quả nếu còn cache.
+Tám dashboard đã xuất bản ở mục 3.6.3 được khai báo trong `infrastructure/superset/`. `superset-db-init` chuẩn bị database metadata và `superset-init` chạy migration, tạo người dùng quản trị. Sau khi các mart Gold có dữ liệu, `make superset-sync` tạo hoặc cập nhật dataset, biểu đồ, native filters, giao diện D&K Preset Teal, layout tab và phân quyền RBAC/RLS của repo. Các truy vấn đọc Gold và lớp Lakehouse/Bronze trực tiếp qua Trino HTTPS bằng CA của stack. Khi dữ liệu Gold thay đổi, tải lại biểu đồ và làm mới kết quả nếu còn cache. Logo và theme nằm trong image Superset nên khi đổi giao diện cần build lại image trước khi đồng bộ. Số liệu đã được đối soát với truy vấn Trino trực tiếp: doanh thu thuần 122.833 triệu VND, 116.990 đơn, doanh thu tháng 06/2026 là 7.712 triệu VND (−11,9% so với tháng 05), giao đúng hạn tháng 06 đạt 94,7%, tổng giá trị tồn 19.064 triệu VND.
 
 ### **4.6.3. Kiểm soát phân quyền truy cập dữ liệu phân tích**
 
@@ -857,8 +857,8 @@ Việc sinh dữ liệu dựa trên nền tảng EDA thực nghiệm mang lại 
   * cột đã duyệt: nạp lại đủ 28.610 dòng khách hàng; kiểu `integer` → `bigint` được nới; cột bị bỏ làm incremental dừng rõ, sửa theo thông báo thì chạy tiếp.
 * **Quản trị quyền tự vận hành**: principal Polaris riêng cho từng workload, credential lưu trữ tạm theo bảng, Trino tách đọc/ghi, Console quản trị có audit.
 * **Lần demo đầu cuối ngày 22/11/2026**: preset `100k` có 116.990 đơn (101.730 online, 15.260 POS) từ ngày 02/07/2025 đến 30/06/2026. DAG init thành công, năm kiểm tra SQL xuyên bảng Gold đạt và dashboard doanh thu phiên bản tám biểu đồ đã hiển thị dữ liệu.
-* **Bản BI hiện tại**: repo định nghĩa 8 dashboard đã xuất bản, 66 biểu đồ và 29 dataset gắn với các biểu đồ đang xuất bản (14 mart OLTP Gold cho dashboard nghiệp vụ cùng lớp Lakehouse/Bronze cho Platform Ops), giao diện D&K Preset Teal, bố cục theo tab và bộ lọc tích hợp, kèm phân quyền RBAC theo vai trò (bao gồm `bi_system_admin`) và RLS theo cửa hàng (`store_key`). Kết quả demo ngày 22/11 áp dụng cho dashboard doanh thu của phiên bản tại thời điểm đó.
-* **Kiểm thử tự động**: `make test` chạy bộ test pipeline trong Airflow scheduler và các bộ test platform-app, generator, Superset trên máy chủ. CI kiểm tra cấu hình Compose, biên dịch mã Airflow và chạy Ruff.
+* **Bản BI hiện tại**: repo định nghĩa 8 dashboard đã xuất bản, 67 biểu đồ và 24 dataset (14 mart OLTP Gold cho dashboard nghiệp vụ cùng lớp Lakehouse/Bronze cho Platform Ops), số liệu khớp truy vấn Trino trực tiếp, giao diện D&K Preset Teal, bố cục theo tab và bộ lọc tích hợp, kèm phân quyền RBAC theo vai trò (bao gồm `bi_system_admin`) và RLS theo cửa hàng (`store_key`). Kết quả demo ngày 22/11 áp dụng cho dashboard doanh thu của phiên bản tại thời điểm đó.
+* **Kiểm thử**: test được viết và chạy cục bộ bằng `make test` (pipeline trong Airflow scheduler, các bộ còn lại trên máy chủ); data test dbt chạy trong task Gold. CI kiểm tra cấu hình Compose, biên dịch mã Airflow và chạy Ruff.
 
 ### **4.8.2. Các giới hạn hiện tại của hệ thống**
 
@@ -866,13 +866,14 @@ Việc sinh dữ liệu dựa trên nền tảng EDA thực nghiệm mang lại 
 * Tám dashboard dùng chung tài khoản kết nối Trino `analytics_reader` ở tầng engine; phân quyền xem dashboard (`DASHBOARD_RBAC`) và lọc dòng theo cửa hàng (`store_key`) được thực thi ở tầng ứng dụng Superset (`access_sync.py`).
 * Đồng bộ nguồn dựa trên đối chiếu khóa định kỳ: `_deleted_at` là lúc phát hiện chứ không phải lúc xoá thật; lần sửa dòng mà nạp gia tăng bỏ sót (giao dịch commit sau khi cửa sổ đã đóng) chưa được bắt.
 * Duyệt một cột mới làm nạp lại cả bảng; một cột chưa duyệt ở một bảng làm hoãn đồng bộ xoá của mọi bảng cho tới khi được duyệt.
+* Mốc lịch sử của dashboard (`SUPERSET_HISTORY_END`) là ngày cố định, phải sửa tay khi sinh lại dữ liệu với khoảng thời gian khác. Dữ liệu sinh chưa có tình huống hết hàng nên tỷ lệ hết hàng luôn bằng 0.
 * Dữ liệu sinh dùng quy luật đo trên dữ liệu nước ngoài và các giả định có ghi rõ; chưa khẳng định đại diện cho thị trường Việt Nam.
 * Hệ thống chạy trên một máy bằng Docker Compose; chưa có phân cụm, HA, sao lưu/khôi phục đồng bộ nhiều hệ thống.
 
 ### **4.8.3. Hướng nghiên cứu và phát triển trong tương lai**
 
 * **Hướng phát triển chính: luồng access log streaming** theo thiết kế ở mục 4.4.3. Triển khai hợp đồng v1.1.0 trên API; nạp sự kiện trực tuyến bằng streaming (Kafka nhận sự kiện, Flink ghi `bronze.web_events`) song song với đường nạp file log lịch sử; nối phiên web với đơn hàng qua Silver và mart phễu; trình diễn bằng kịch bản truy cập liên tục trên Console.
-* Kiểm chứng bộ dashboard bán hàng, kho vận, POS và khách hàng với dữ liệu đầu cuối. Bổ sung phân quyền xem dữ liệu theo cửa hàng.
+* Bổ sung chỉ tiêu (target) và ngưỡng cảnh báo cho thẻ KPI; sinh thêm tình huống hết hàng và đứt hàng để kiểm chứng các chỉ số tồn kho.
 * CDC theo WAL (Debezium) để bắt thay đổi và xoá gần thời gian thực khi quy mô hoặc yêu cầu độ trễ tăng.
 * Triển khai trên Kubernetes với HA cho Trino và Polaris, cùng quy trình sao lưu và khôi phục.
 * Ứng dụng học máy trên Lakehouse: gợi ý sản phẩm, dự báo nhu cầu tồn kho theo mùa, phát hiện gian lận thanh toán.
