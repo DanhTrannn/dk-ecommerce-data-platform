@@ -1,55 +1,78 @@
 @startuml gold-operations
 !include _style.iuml
-hide methods
 hide circle
-hide empty members
-title Class diagram Gold: star schema vận hành
-class fact_shipment <<fact>> {
-  shipment_id
-  end_date, is_on_time
-  cod_collected_vnd
+title ERD Gold: star schema vận hành (ký hiệu crow's foot)
+entity "fact_shipment" as fs {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | shipment_id |
+  | <b>FK</b> | end_date |
+  | <b>FK</b> | city_key |
+  | <b>FK</b> | delivery_staff_key |
+  |   | is_on_time |
+  |   | cod_collected_vnd |
 }
-class fact_return <<fact>> {
-  return_item_id
-  request_date
-  refund_paid_vnd
+entity "fact_return" as fr {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | return_item_id |
+  | <b>FK</b> | request_date |
+  | <b>FK</b> | product_key |
+  | <b>FK</b> | variant_key |
+  | <b>FK</b> | exchange_variant_key |
+  |   | refund_paid_vnd |
 }
-class fact_inventory_daily <<fact>> {
-  position_key, inventory_date
-  closing_qty, closing_value_vnd
+entity "fact_inventory_daily" as fi {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | position_key |
+  | <b>PK</b> | inventory_date |
+  | <b>FK</b> | store_key |
+  | <b>FK</b> | variant_key |
+  |   | closing_qty |
+  |   | closing_value_vnd |
 }
-class fact_review <<fact>> {
-  review_id
-  review_date, is_on_time
+entity "fact_review" as fv {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | review_id |
+  | <b>FK</b> | review_date |
+  | <b>FK</b> | product_key |
+  |   | rating |
 }
-class dim_date <<dimension>> {
-  date_day
+entity "dim_date" as dd {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | date_day |
 }
-class dim_city <<dimension>> {
-  city_key, sla_days
+entity "dim_city" as dc {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | city_key |
+  |   | sla_days |
 }
-class dim_staff <<dimension>> {
-  staff_key
+entity "dim_staff" as dst {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | staff_key |
 }
-class dim_store <<dimension>> {
-  store_key
+entity "dim_store" as ds {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | store_key |
 }
-class dim_variant <<dimension>> {
-  variant_key
+entity "dim_variant" as dv {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | variant_key |
+  | <b>FK</b> | product_key |
 }
-class dim_product <<dimension>> {
-  product_key
+entity "dim_product" as dp {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | product_key |
 }
-fact_shipment "0..*" -- "1" dim_date
-fact_shipment "0..*" -- "0..1" dim_city
-fact_shipment "0..*" -- "0..1" dim_staff : delivery_staff
-fact_return "0..*" -- "1" dim_date
-fact_return "0..*" -- "1" dim_variant
-fact_return "0..*" -- "0..1" dim_variant : exchange_variant
-fact_inventory_daily "0..*" -- "1" dim_date
-fact_inventory_daily "0..*" -- "0..1" dim_store
-fact_inventory_daily "0..*" -- "1" dim_variant
-fact_review "0..*" -- "1" dim_date
-fact_review "0..*" -- "1" dim_product
-dim_variant "1..*" -- "1" dim_product
+fs }o--o| dd
+fs }o--o| dc
+fs }o--o| dst
+fr }o--|| dd
+fr }o--|| dv
+fr }o--o| dv
+fr }o--|| dp
+fi }o--|| dd
+fi }o--o| ds
+fi }o--|| dv
+fv }o--|| dd
+fv }o--|| dp
+dv }|--|| dp
 @enduml

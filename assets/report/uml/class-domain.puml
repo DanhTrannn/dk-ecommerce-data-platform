@@ -1,0 +1,202 @@
+@startuml class-domain
+!include _style.iuml
+hide circle
+skinparam classAttributeIconSize 0
+title Class diagram miền nghiệp vụ (lớp ORM và thao tác nghiệp vụ)
+!define HEAD <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Thuộc tính : kiểu** |
+note as N
+  Thuộc tính lấy từ lớp ORM (api/models);
+  phương thức là hàm service của module
+  thao tác trên lớp đó (api/modules/*/service.py).
+end note
+class Customer {
+  HEAD
+  | **PK** | customer_id : int |
+  | **FK** | city_id : int |
+  | **FK** | store_id : int |
+  |   | role : str |
+  |   | status : str |
+  --
+  + register()
+  + login()
+  + update_status()
+  + reinstate_cod()
+}
+class Store {
+  HEAD
+  | **PK** | store_id : int |
+  | **FK** | city_id : int |
+  |   | name : str |
+  |   | is_active : bool |
+  --
+  + create_pos_transaction(items) : Order
+}
+class Product {
+  HEAD
+  | **PK** | product_id : int |
+  | **FK** | category_id : int |
+  |   | name : str |
+  --
+  + create_product()
+  + update_product()
+  + archive_product()
+}
+class ProductVariant {
+  HEAD
+  | **PK** | variant_id : int |
+  | **FK** | product_id : int |
+  |   | sku : str |
+  |   | price_vnd : int |
+  |   | cost_price_vnd : int |
+  --
+  + update_variant()
+}
+class Cart {
+  HEAD
+  | **PK** | cart_id : int |
+  | **FK** | customer_id : int |
+  --
+  + set_item(variant, quantity)
+  + remove_item(variant)
+  + quote_checkout()
+  + checkout(idempotency_key) : Order
+}
+class Coupon {
+  HEAD
+  | **PK** | coupon_id : int |
+  |   | code_normalized : str |
+  |   | discount_type : str |
+  |   | discount_value : int |
+  --
+  + resolve_coupon(code)
+  + calculate_coupon_discount(subtotal)
+}
+class Order {
+  HEAD
+  | **PK** | order_id : int |
+  | **FK** | customer_id : int |
+  | **FK** | store_id : int |
+  | **FK** | coupon_id : int |
+  |   | order_number : str |
+  |   | channel : str |
+  |   | status : str |
+  |   | payment_method : str |
+  |   | total_vnd : int |
+  --
+  + confirm_order()
+  + dispatch_order()
+  + deliver_order()
+  + fail_delivery_order()
+  + complete_order()
+  + cancel_order()
+}
+class OrderItem {
+  HEAD
+  | **PK** | order_item_id : int |
+  | **FK** | order_id : int |
+  | **FK** | variant_id : int |
+  |   | quantity : int |
+  |   | unit_price_vnd : int |
+  |   | cost_price_vnd : int |
+}
+class OrderStatusHistory {
+  HEAD
+  | **PK** | order_status_history_id : int |
+  | **FK** | order_id : int |
+  |   | from_status : str |
+  |   | to_status : str |
+  |   | transitioned_at : datetime |
+}
+class Payment {
+  HEAD
+  | **PK** | payment_id : int |
+  | **FK** | order_id : int |
+  |   | status : str |
+  |   | amount_vnd : int |
+}
+class Refund {
+  HEAD
+  | **PK** | refund_id : int |
+  | **FK** | payment_id : int |
+  | **FK** | return_id : int |
+  |   | amount_vnd : int |
+  |   | status : str |
+}
+class Shipment {
+  HEAD
+  | **PK** | shipment_id : int |
+  | **FK** | order_id : int |
+  |   | shipment_code : str |
+  |   | status : str |
+  |   | cod_amount_vnd : int |
+}
+class ReturnRequest {
+  HEAD
+  | **PK** | return_id : int |
+  | **FK** | order_id : int |
+  |   | return_code : str |
+  |   | action_type : str |
+  |   | status : str |
+  --
+  + create_customer_return_request()
+  + cancel_customer_return_request()
+  + review_admin_return()
+  + receive_admin_return()
+  + inspect_and_resolve_admin_return()
+}
+class ReturnItem {
+  HEAD
+  | **PK** | return_item_id : int |
+  | **FK** | return_id : int |
+  | **FK** | order_item_id : int |
+  |   | quantity : int |
+}
+class ProductReview {
+  HEAD
+  | **PK** | review_id : int |
+  | **FK** | order_item_id : int |
+  |   | rating : int |
+  |   | status : str |
+  --
+  + create_review()
+  + moderate_review()
+}
+class InventoryTransaction {
+  HEAD
+  | **PK** | transaction_id : int |
+  | **FK** | variant_id : int |
+  | **FK** | order_id : int |
+  | **FK** | receipt_id : int |
+  |   | movement_type : str |
+  |   | quantity_delta : int |
+}
+class InboundReceipt {
+  HEAD
+  | **PK** | receipt_id : int |
+  |   | receipt_code : str |
+  --
+  + create_inbound_receipt()
+}
+Customer "1" -- "0..*" Cart : sở hữu >
+Customer "0..1" -- "0..*" Order : đặt >
+Store "0..1" -- "0..*" Order : bán tại >
+Cart "1" o-- "0..*" ProductVariant : chứa >
+Product "1" *-- "1..*" ProductVariant
+Coupon "0..1" -- "0..*" Order : áp dụng >
+Order "1" *-- "1..*" OrderItem
+Order "1" *-- "1..*" OrderStatusHistory
+OrderItem "0..*" --> "1" ProductVariant
+Order "1" -- "0..1" Payment
+Payment "1" -- "0..*" Refund
+Order "1" -- "0..*" Shipment
+Order "1" -- "0..*" ReturnRequest
+ReturnRequest "1" *-- "1..*" ReturnItem
+ReturnItem "0..*" --> "1" OrderItem
+ReturnRequest "1" -- "0..1" Refund
+OrderItem "1" -- "0..1" ProductReview
+InventoryTransaction "0..*" --> "1" ProductVariant
+InboundReceipt "0..1" -- "0..*" InventoryTransaction : ghi >
+Order "0..1" -- "0..*" InventoryTransaction : ghi >
+Store ..> Order : <<create>>
+Cart ..> Order : <<create>>
+@enduml

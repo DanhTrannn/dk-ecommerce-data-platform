@@ -44,7 +44,7 @@ Kiến trúc **Data Lakehouse** kết hợp chi phí thấp và khả năng mở
 
 * **Phạm vi nghiên cứu**:
   * *Phạm vi nghiệp vụ*: chu trình bán lẻ thời trang gồm danh mục sản phẩm theo biến thể (màu, size), giỏ hàng, đặt hàng trực tuyến, bán tại quầy POS, tồn kho đa vị trí, giao hàng COD, đổi trả – hoàn tiền và theo dõi tương tác người dùng.
-  * *Phạm vi kỹ thuật*: triển khai ứng dụng nguồn, pipeline OLTP, quản trị quyền và BI trên một máy chủ bằng Docker Compose. Access log có hai đầu ra hiện hữu là JSON từ API và tệp Parquet mô phỏng. Nạp access log vào Lakehouse bằng streaming là hướng phát triển của khóa luận: thiết kế đã hoàn thành và được giữ lại (mục 4.4.3, 4.8.3). Phân cụm chịu lỗi cao (High Availability), tự động co giãn và học máy thuộc phạm vi mở rộng.
+  * *Phạm vi kỹ thuật*: triển khai ứng dụng nguồn, pipeline OLTP, quản trị quyền và BI trên một máy chủ bằng Docker Compose. Access log có hai đầu ra hiện hữu là JSON từ API và tệp Parquet mô phỏng. Nạp access log vào Lakehouse bằng streaming là hướng phát triển của khóa luận: thiết kế đã hoàn thành và được giữ lại (mục 4.8.3). Phân cụm chịu lỗi cao (High Availability), tự động co giãn và học máy thuộc phạm vi mở rộng.
 
 ## **1.5. Tổng quan các công trình liên quan**
 
@@ -269,7 +269,7 @@ Ban giám đốc và các bộ phận thiếu một nơi phân tích tập trung
 
 ## **3.2. Phân tích chức năng và quy trình nghiệp vụ**
 
-Phân tích đi từ tổng quát tới chi tiết: sơ đồ use case tổng quát chia hệ thống thành bốn phân hệ, mỗi phân hệ có sơ đồ use case riêng và bảng đặc tả cho các use case chính. Mọi sơ đồ trong chương dùng ký hiệu UML 2.5; mã nguồn PlantUML nằm ở `assets/report/uml/`.
+Phân tích đi từ tổng quát tới chi tiết: sơ đồ use case tổng quát chia hệ thống thành bốn phân hệ, mỗi phân hệ có sơ đồ use case riêng và bảng đặc tả cho các use case chính. Sơ đồ phân tích và thiết kế dùng ký hiệu UML 2.5, ERD dùng ký hiệu crow's foot (mã nguồn PlantUML ở `assets/report/uml/`); sơ đồ kiến trúc hạ tầng vẽ kèm logo công nghệ (mã nguồn `assets/report/arch/render.py`).
 
 Bảng đặc tả use case gồm các mục: mã, tên, tác nhân, mô tả, tiền điều kiện, kích hoạt, luồng chính, luồng thay thế hoặc ngoại lệ, hậu điều kiện.
 
@@ -453,20 +453,7 @@ Chỉ tài khoản admin bootstrap đăng nhập được; mọi thao tác ghi c
 | **Luồng thay thế, ngoại lệ** | 1a. Quản lý cửa hàng: RLS chỉ trả dữ liệu chi nhánh mình (UC Xem dashboard chi nhánh mình).<br>1b. Không có quyền: dashboard không hiển thị. |
 | **Hậu điều kiện** | Không ghi dữ liệu. |
 
-### **3.2.6. Sơ đồ trạng thái đơn hàng**
-
-Trạng thái đơn quyết định cách Gold ghi nhận doanh thu, nên được mô hình hóa bằng sơ đồ máy trạng thái. API tạo đơn ở `paid` (VietQR), `confirmed` (COD) hoặc `completed` (POS); `pending_payment` và `payment_failed` chỉ xuất hiện trong lịch sử do datagen sinh.
-
-![Sơ đồ trạng thái đơn hàng](../assets/report/state-order.svg)
-
-| `status_group` trong `fact_order` | Trạng thái nguồn | Cách dùng |
-|---|---|---|
-| `completed` | `completed`, `returned` | Ghi nhận doanh thu tại `revenue_date` = ngày muộn hơn giữa hoàn tất và thanh toán |
-| `cancelled` | `cancelled` | Đếm huỷ đơn, lý do huỷ |
-| `failed` | `failed_delivery`, `payment_failed` | Đếm giao, thanh toán thất bại |
-| `processing` | Các trạng thái còn lại | Tồn đọng xử lý |
-
-### **3.2.7. Sơ đồ tuần tự các luồng chính**
+### **3.2.6. Sơ đồ tuần tự các luồng chính**
 
 Luồng đầu cuối, từ thao tác nghiệp vụ tới dashboard:
 
@@ -486,13 +473,13 @@ Luồng phục vụ dashboard:
 
 Toàn bộ hệ thống chạy bằng Docker Compose trên một máy chủ. Tầng giao dịch (FastAPI, PostgreSQL) tách khỏi tầng phân tích (Airflow, Polaris, MinIO, Trino, Superset); pipeline chỉ đọc nguồn bằng role `SELECT`.
 
-![Sơ đồ triển khai tổng thể](../assets/report/architecture-overview.svg)
+![Sơ đồ kiến trúc tổng thể](../assets/report/architecture-overview.svg)
 
 ### **3.3.2. Thiết kế API nguồn dữ liệu**
 
 API không phải sản phẩm chính của đề tài. Nó là công cụ tạo dữ liệu nguồn cho Lakehouse: mọi giao dịch đi qua cùng ràng buộc nghiệp vụ (khóa tồn, máy trạng thái đơn, sổ cái kho) như một hệ thống bán lẻ thật, nên dữ liệu nạp vào Lakehouse có đủ trường hợp cập nhật, huỷ, đổi trả và xoá. Container `platform-app` chạy FastAPI (cổng 8000) và Streamlit Console (cổng 8501).
 
-![Sơ đồ thành phần ứng dụng nguồn](../assets/report/architecture-web.svg)
+![Sơ đồ kiến trúc ứng dụng nguồn](../assets/report/architecture-web.svg)
 
 **Bảng 3.12. Nhóm API nghiệp vụ** (tiền tố `/api/v1`)
 
@@ -547,7 +534,7 @@ Lakehouse dùng một bucket MinIO (`MINIO_LAKEHOUSE_BUCKET`, mặc định `lak
 
 Tầng phục vụ là Trino đọc trực tiếp bảng Gold hiện tại qua Polaris; Superset kết nối Trino. MinIO chỉ có một tài khoản lưu trữ, của Polaris, do service `minio-init` tạo; các workload nhận credential tạm theo bảng.
 
-![Sơ đồ thành phần nền tảng Lakehouse](../assets/report/lakehouse.svg)
+![Sơ đồ kiến trúc nền tảng Lakehouse](../assets/report/lakehouse.svg)
 
 ### **3.3.4. Mô hình tương tác giữa các luồng dữ liệu**
 
@@ -559,11 +546,6 @@ Tầng phục vụ là Trino đọc trực tiếp bảng Gold hiện tại qua P
 | **4. Đồng bộ nguồn (sync)** | Kiểm tra lược đồ → phát hiện xoá/khôi phục → Bronze → Silver → Gold → bảo trì | Theo Asset từ incremental hoặc chạy tay | Danh sách cột và toàn bộ khóa chính nguồn | Cột đã duyệt được thêm; dòng bị xoá được đánh dấu |
 | **5. Xoá cứng (purge)** | Xoá dòng `_is_deleted` ở Gold → Silver → Bronze | Chạy tay | Dòng đã xoá mềm | Lakehouse không còn dòng đã xoá |
 | **6. Access log hiện tại** | Middleware ghi JSON, `datagen logs` ghi tệp Parquet riêng | Mỗi request hợp lệ hoặc chạy tay generator | Request API hoặc đơn online mô phỏng | Stdout v1.0.0 hoặc tệp Parquet v1.1.0 |
-| **7. Phân tích access log (hướng phát triển)** | Nạp sự kiện thô → chuẩn hóa → tổng hợp phễu | Streaming và nạp file (đã thiết kế, chưa xây) | Sự kiện HTTP và tệp log lịch sử | `mart_web_funnel_daily` |
-
-![Sơ đồ hoạt động nạp hằng ngày](../assets/report/flow-batch.svg)
-
-![Sơ đồ thành phần thiết kế nạp access log](../assets/report/flow-access-log.svg)
 
 ## **3.4. Thiết kế cơ sở dữ liệu giao dịch (OLTP)**
 
@@ -580,13 +562,37 @@ Cơ sở dữ liệu PostgreSQL chuẩn hóa mức 3NF, gồm các cụm thực 
 
 ### **3.4.2. Thiết kế sơ đồ quan hệ thực thể (ERD)**
 
-ERD mức khái niệm được vẽ bằng class diagram UML: mỗi lớp là một bảng (chỉ ghi khóa chính và cột chính), bội số trên liên kết lấy từ khóa ngoại, NOT NULL và UNIQUE của lược đồ; quan hệ hợp thành (hình thoi đặc) dùng cho bảng con không tồn tại độc lập như dòng đơn, dòng phiếu nhập, lần giao. Hai sơ đồ thể hiện các liên kết khách hàng – đơn hàng – dòng đơn – biến thể; đơn hàng – thanh toán – hoàn tiền; đơn hàng – vận đơn – lần giao; biến thể – tồn kho theo vị trí – sổ cái kho.
+ERD dùng ký hiệu crow's foot (Information Engineering): mỗi thực thể là một bảng hai cột: cột **Khóa** ghi `PK` (khóa chính), `FK` (khóa ngoại), `UQ` (duy nhất), cột **Cột** ghi tên cột; chỉ liệt kê khóa và các cột chính. Lực lượng (cardinality) ở hai đầu đường nối lấy từ khóa ngoại, NOT NULL và UNIQUE của lược đồ:
 
-![Class diagram nguồn: bán hàng, thanh toán, giao vận, hậu mãi](../assets/report/erd-conceptual-sales.svg)
+| Ký hiệu ở đầu đường nối | Ý nghĩa | Ví dụ |
+|---|---|---|
+| `\|\|` | Đúng một | Mỗi dòng đơn thuộc đúng một đơn |
+| `\|o` | Không hoặc một | Đơn có thể không gắn khách (POS) |
+| `\|{` | Một hoặc nhiều | Mỗi đơn có ít nhất một dòng đơn |
+| `o{` | Không hoặc nhiều | Một đơn có nhiều vận đơn |
 
-![Class diagram nguồn: tồn kho và nhập hàng](../assets/report/erd-conceptual-stock.svg)
+Hai sơ đồ thể hiện các liên kết khách hàng – đơn hàng – dòng đơn – biến thể; đơn hàng – thanh toán (một–một vì `payments.order_id` UNIQUE) – hoàn tiền; đơn hàng – vận đơn – lần giao; biến thể – tồn kho theo vị trí – sổ cái kho.
 
-### **3.4.3. Thiết kế lược đồ cơ sở dữ liệu vật lý PostgreSQL (28 bảng)**
+![ERD nguồn: bán hàng, thanh toán, giao vận, hậu mãi](../assets/report/erd-conceptual-sales.svg)
+
+![ERD nguồn: tồn kho và nhập hàng](../assets/report/erd-conceptual-stock.svg)
+
+### **3.4.3. Thiết kế lớp miền nghiệp vụ (Class diagram)**
+
+Class diagram mô tả các lớp phần mềm của ứng dụng nguồn, khác với ERD mô tả bảng. Ngăn thuộc tính là bảng hai cột (**Khóa** và **Thuộc tính : kiểu**), lấy từ lớp ORM SQLAlchemy trong `api/models`; ngăn phương thức là hàm service của module thao tác trên lớp đó (`api/modules/*/service.py`). Quan hệ hợp thành (hình thoi đặc) dùng cho phần không tồn tại độc lập như dòng đơn, lịch sử trạng thái, dòng đổi trả; phụ thuộc `<<create>>` chỉ lớp tạo ra đơn hàng.
+
+![Class diagram miền nghiệp vụ](../assets/report/class-domain.svg)
+
+| Lớp | Trách nhiệm chính |
+|---|---|
+| `Cart` | Giữ dòng giỏ; báo giá và chuyển giỏ thành `Order` trong một giao dịch |
+| `Store` | Bán tại quầy, tạo `Order` kênh POS đã hoàn tất |
+| `Order` | Vòng đời đơn: xác nhận, giao, giao thất bại, hoàn tất, huỷ; mỗi lần chuyển ghi `OrderStatusHistory` |
+| `Payment`, `Refund` | Một thanh toán mỗi đơn; hoàn tiền khi huỷ hoặc đổi trả |
+| `ReturnRequest` | Quy trình đổi trả nhiều bước, sinh `Refund` và biến động kho |
+| `InventoryTransaction` | Sổ cái chỉ ghi thêm; mọi thay đổi tồn đều có một dòng |
+
+### **3.4.4. Thiết kế lược đồ cơ sở dữ liệu vật lý PostgreSQL (28 bảng)**
 
 Lược đồ vật lý `database/schema.sql` được sinh từ ORM, gồm **28 bảng** với khóa ngoại, CHECK, UNIQUE và index. Cột "Nạp vào Lakehouse" cho biết bảng nằm trong 19 bảng của `SOURCE_TABLES` và chế độ nạp hằng ngày. Các giá trị `updated_at` và `created_at` là cursor của bảng giao dịch.
 
@@ -623,7 +629,7 @@ Lược đồ vật lý `database/schema.sql` được sinh từ ORM, gồm **28
 
 Các bảng không nạp không được bảng Gold nào dùng; `customer_credentials` không được cấp quyền đọc cho pipeline.
 
-### **3.4.4. Ràng buộc toàn vẹn và bảo đảm tính nhất quán giao dịch**
+### **3.4.5. Ràng buộc toàn vẹn và bảo đảm tính nhất quán giao dịch**
 
 * **Toàn vẹn tham chiếu**: khóa ngoại ngăn xoá bản ghi cha khi đã có giao dịch con.
 * **Bảo toàn giá lịch sử**: `order_items` lưu đơn giá bán, giảm giá và giá vốn tại thời điểm đặt; đổi giá trong `product_variants` sau đó không ảnh hưởng đơn cũ.
@@ -637,7 +643,7 @@ Các bảng không nạp không được bảng Gold nào dùng; `customer_crede
 1. **Nguồn giao dịch có cấu trúc (PostgreSQL)**: 19 bảng được khai báo tường minh trong `airflow/lakehouse/oltp/sources.py`. Bảng thay đổi trạng thái lọc theo `updated_at`; bảng chỉ ghi thêm lọc theo `created_at`. Mỗi bảng có danh sách cột được nạp (`columns`) và danh sách cột cố ý bỏ (`excluded`, gồm dữ liệu cá nhân như `receiver_phone`, `shipping_address_text`).
 2. **Nguồn nhật ký truy cập bán cấu trúc**: sự kiện HTTP theo hợp đồng `ecommerce.access` (API phát v1.0.0; bộ sinh dữ liệu phát v1.1.0 có thêm `session.id`, `ecommerce.order_number`).
 
-### **3.5.2. Thiết kế quy trình trích xuất Batch, đồng bộ nguồn và Access Log**
+### **3.5.2. Thiết kế quy trình trích xuất Batch và đồng bộ nguồn**
 
 * **Trích xuất theo lô**:
   * Lần nạp toàn bộ dùng chung điều kiện `created_at < run_after`. Mỗi bảng có giao dịch đọc riêng. Lần nạp gia tăng đọc các dòng có cursor trong `[data_interval_start, data_interval_end)`.
@@ -655,7 +661,6 @@ Các bảng không nạp không được bảng Gold nào dùng; `customer_crede
 ![Sơ đồ hoạt động đồng bộ thay đổi nguồn](../assets/report/flow-sync.svg)
 
 * **Xoá cứng chủ động**: DAG chạy tay `lakehouse_oltp_purge` xoá hẳn các dòng đã xoá mềm, theo thứ tự Gold → Silver → Bronze.
-* **Access Log**: thiết kế ở mục 4.4.3.
 
 ### **3.5.3. Thiết kế các tầng dữ liệu Medallion**
 
@@ -677,9 +682,9 @@ Các bảng không nạp không được bảng Gold nào dùng; `customer_crede
   * `dim_customer`: khách hàng.
   * `dim_staff`: nhân viên giao hàng và nhân viên bán.
 
-Star schema được vẽ bằng class diagram UML: stereotype «fact» và «dimension» phân loại bảng, bội số cho biết một dimension ứng với nhiều dòng fact; khóa ngoại nullable (khách, cửa hàng, nhân viên) có bội số `0..1`.
+Star schema được vẽ bằng ERD crow's foot như mục 3.4.2: mỗi dimension ứng với không hoặc nhiều dòng fact; khóa ngoại nullable (khách, cửa hàng, nhân viên) có đầu `|o`.
 
-![Class diagram star schema bán hàng](../assets/report/gold-sales.svg)
+![ERD star schema bán hàng](../assets/report/gold-sales.svg)
 
 * **6 bảng Fact**:
   * `fact_order`: một dòng mỗi đơn.
@@ -689,9 +694,18 @@ Star schema được vẽ bằng class diagram UML: stereotype «fact» và «di
   * `fact_inventory_daily`: ngày × vị trí × biến thể, dựng từ sổ cái kho.
   * `fact_review`: một dòng mỗi đánh giá.
 
+  `fact_order.status_group` gom trạng thái đơn để ghi nhận doanh thu:
+
+  | `status_group` trong `fact_order` | Trạng thái nguồn | Cách dùng |
+  |---|---|---|
+  | `completed` | `completed`, `returned` | Ghi nhận doanh thu tại `revenue_date` = ngày muộn hơn giữa hoàn tất và thanh toán |
+  | `cancelled` | `cancelled` | Đếm huỷ đơn, lý do huỷ |
+  | `failed` | `failed_delivery`, `payment_failed` | Đếm giao, thanh toán thất bại |
+  | `processing` | Các trạng thái còn lại | Tồn đọng xử lý |
+
   Các model giao dịch giữ cờ `_is_deleted` để mart loại các dòng đã xóa mềm. Mart được dựng lại từ dữ liệu hiện tại, bao gồm cả các ngày mà giao dịch từng thuộc về trước khi đổi ngày.
 
-![Class diagram star schema vận hành](../assets/report/gold-operations.svg)
+![ERD star schema vận hành](../assets/report/gold-operations.svg)
 
 * **14 Data Mart theo nhóm người xem**:
   1. *Kinh doanh*: `mart_orders_daily`, `mart_sales_daily`, `mart_product_sales_daily`, `mart_cancellations_daily`.
@@ -701,10 +715,6 @@ Star schema được vẽ bằng class diagram UML: stereotype «fact» và «di
   5. *Khách hàng và marketing*: `mart_coupon_daily`, `mart_reviews_daily`, `mart_customer_value`, `mart_customer_cohort_monthly`.
 
   Mart chỉ đọc dòng còn sống qua macro `live()`. Grain của từng mart nằm trong [DATA.md](DATA.md).
-
-Package diagram gom mart theo nhóm người xem; phụ thuộc `<<use>>` chỉ fact mà nhóm mart đọc.
-
-![Package diagram 14 mart theo nhóm người xem](../assets/report/gold-marts.svg)
 
 ### **3.5.5. Thiết kế quy trình kiểm soát chất lượng dữ liệu và bảo mật thông tin**
 
@@ -865,16 +875,11 @@ DAG `lakehouse_oltp_sync` thay vai trò mà CDC thường đảm nhận, chỉ b
 
 Khi incremental chạy bù nhiều kỳ theo lịch, tạm dừng sync rồi kích hoạt sync một lần sau khi chạy bù xong. Hai DAG dùng chung staging và `max_active_runs` chỉ giới hạn trong từng DAG. Để nạp lại lịch sử, chạy `lakehouse_oltp_init`.
 
-### **4.4.3. Hiện trạng access log và hướng tích hợp Lakehouse**
+### **4.4.3. Hiện trạng access log**
 
 API ghi JSON v1.0.0. Lệnh `datagen logs` tạo tệp Parquet v1.1.0 theo `session_date`, với `session.id` và `ecommerce.order_number` để có thể nối log với đơn online mô phỏng. Compose hiện tại phục vụ pipeline OLTP và BI. DDL và model dbt của luồng log cũ đã được gỡ khỏi repo.
 
-Tích hợp access log vào Lakehouse là hướng phát triển của khóa luận (mục 4.8.3). Thiết kế đã duyệt và được giữ lại gồm các bước sau. [Thiết kế access log](ACCESS_LOG_DESIGN.md).
-
-* Nâng API lên v1.1.0, ghi nhận mã phiên và gắn mã đơn vào sự kiện checkout thành công.
-* Nạp payload sự kiện thô vào `bronze.web_events` (`raw_payload`, `event_at`, `_ingested_at`, `_source`). Phương án nghiên cứu dùng Kafka và Flink cho dữ liệu trực tuyến, cùng đường nạp Parquet cho dữ liệu lịch sử.
-* `silver.web_events` tách trường, kiểm hợp đồng, bỏ trùng theo `request.id`.
-* `mart_web_funnel_daily` đếm số phiên ở mỗi bước (xem sản phẩm → thêm giỏ → checkout → đặt đơn khớp `fact_order`), nối hành vi web với đơn hàng thật.
+Tích hợp access log vào Lakehouse là hướng phát triển (mục 4.8.3).
 
 ## **4.5. Xây dựng nền tảng Data Lakehouse**
 
@@ -1034,7 +1039,7 @@ Việc sinh dữ liệu dựa trên nền tảng EDA thực nghiệm mang lại 
 * **Tính chân thực của chỉ số phân tích:** Khi chạy dbt để xây dựng các mô hình tầng Gold, các bảng phân tích khách hàng (`mart_customer_value`, `mart_customer_cohort_monthly`) thể hiện rõ nét đường cong suy giảm khách hàng (*customer churn rate*) và vòng đời giá trị khách hàng (LTV) theo đúng quy luật kinh tế học, thay vì các đường thẳng nhân tạo.
 * **Độ biến thiên doanh thu:** `mart_sales_daily` và `mart_orders_daily` thể hiện các đỉnh theo lịch mô phỏng như Black Friday, ngày đôi và Tết, tạo dữ liệu kiểm tra số liệu mart theo ngày sau khi dbt dựng lại.
 * **Cơ sở phân tích tồn kho:** `fact_inventory_daily` và các mart tồn kho cung cấp lịch sử số lượng, giá trị tồn, cảnh báo hết hàng và số ngày đủ bán.
-* **Phễu chuyển đổi tiếp thị:** Tệp log mô phỏng phân biệt phiên duyệt và phiên có đặt đơn. Đây là đầu vào dự kiến cho luồng phân tích access log ở mục 4.4.3.
+* **Phễu chuyển đổi tiếp thị:** Tệp log mô phỏng phân biệt phiên duyệt và phiên có đặt đơn. Đây là đầu vào dự kiến cho luồng phân tích access log ở mục 4.8.3.
 
 ## **4.8. Đánh giá kết quả, giới hạn hệ thống và hướng phát triển**
 
@@ -1070,7 +1075,11 @@ Việc sinh dữ liệu dựa trên nền tảng EDA thực nghiệm mang lại 
 
 ### **4.8.3. Hướng nghiên cứu và phát triển trong tương lai**
 
-* **Hướng phát triển chính: luồng access log streaming** theo thiết kế ở mục 4.4.3. Triển khai hợp đồng v1.1.0 trên API; nạp sự kiện trực tuyến bằng streaming (Kafka nhận sự kiện, Flink ghi `bronze.web_events`) song song với đường nạp file log lịch sử; nối phiên web với đơn hàng qua Silver và mart phễu; trình diễn bằng kịch bản truy cập liên tục trên Console.
+* **Hướng phát triển chính: luồng access log streaming** ([thiết kế](ACCESS_LOG_DESIGN.md)):
+  * nâng API lên hợp đồng v1.1.0, ghi mã phiên và gắn mã đơn vào sự kiện checkout thành công;
+  * nạp sự kiện thô vào `bronze.web_events` bằng streaming (Kafka nhận sự kiện, Flink ghi theo checkpoint), song song với đường nạp file log lịch sử;
+  * `silver.web_events` kiểm hợp đồng và bỏ trùng theo `request.id`; `mart_web_funnel_daily` đếm phiên ở mỗi bước phễu và khớp đơn với `fact_order`;
+  * trình diễn bằng kịch bản truy cập liên tục trên Console.
 * Bổ sung chỉ tiêu (target) và ngưỡng cảnh báo cho thẻ KPI; sinh thêm tình huống hết hàng và đứt hàng để kiểm chứng các chỉ số tồn kho.
 * CDC theo WAL (Debezium) để bắt thay đổi và xoá gần thời gian thực khi quy mô hoặc yêu cầu độ trễ tăng.
 * Triển khai trên Kubernetes với HA cho Trino và Polaris, cùng quy trình sao lưu và khôi phục.
