@@ -243,8 +243,6 @@ Ban giám đốc và các bộ phận thiếu một nơi phân tích tập trung
 | **Cấp quản lý** | Xem báo cáo doanh thu, lợi nhuận, kho vận, giao vận, khách hàng trên Superset. |
 | **Kỹ sư dữ liệu và quản trị nền tảng** | Vận hành DAG Airflow, xử lý thay đổi nguồn, quản trị quyền Polaris và cấp credential cho workload qua Console. |
 
-![Sơ đồ bối cảnh hệ thống](../assets/report/context.svg)
-
 ### **3.1.3. Yêu cầu chức năng**
 
 * **Nhóm chức năng ứng dụng giao dịch**:
@@ -271,74 +269,273 @@ Ban giám đốc và các bộ phận thiếu một nơi phân tích tập trung
 
 ## **3.2. Phân tích chức năng và quy trình nghiệp vụ**
 
-### **3.2.1. Sơ đồ Use Case hệ thống**
+Phân tích đi từ tổng quát tới chi tiết: sơ đồ use case tổng quát chia hệ thống thành bốn phân hệ, mỗi phân hệ có sơ đồ use case riêng và bảng đặc tả cho các use case chính. Mọi sơ đồ trong chương dùng ký hiệu UML 2.5; mã nguồn PlantUML nằm ở `assets/report/uml/`.
 
-Hệ thống gồm ba phân hệ:
-1. **Phân hệ mua hàng**: khách hàng duyệt sản phẩm, giỏ hàng, checkout, theo dõi đơn, đánh giá và đổi trả qua API.
-2. **Phân hệ quản trị và POS**: bán tại quầy, quản lý sản phẩm, đơn, kho, nhập hàng, giao vận và hoàn tiền qua API có phân quyền.
-3. **Phân hệ dữ liệu và BI**: kỹ sư dữ liệu vận hành pipeline và quản trị quyền; cấp quản lý xem dashboard.
+Bảng đặc tả use case gồm các mục: mã, tên, tác nhân, mô tả, tiền điều kiện, kích hoạt, luồng chính, luồng thay thế hoặc ngoại lệ, hậu điều kiện.
 
-![Sơ đồ Use Case mua hàng](../assets/report/uc-shopping.svg)
+### **3.2.1. Sơ đồ use case tổng quát**
 
-![Sơ đồ Use Case Quản trị](../assets/report/uc-admin.svg)
+![Sơ đồ use case tổng quát](../assets/report/uc-overview.svg)
 
-![Sơ đồ Use Case BI và Dữ liệu](../assets/report/uc-data-bi.svg)
+| Phân hệ | Use case tổng quát | Tác nhân chính | Chi tiết |
+|---|---|---|---|
+| **Nguồn giao dịch** | Mua hàng online; bán hàng, vận hành cửa hàng và kho; mô phỏng nghiệp vụ qua API | Khách hàng, nhân viên cửa hàng, quản trị viên, kỹ sư dữ liệu | Mục 3.2.2 |
+| **Pipeline dữ liệu** | Nạp và xử lý dữ liệu Lakehouse | Kỹ sư dữ liệu, bộ lập lịch Airflow | Mục 3.2.3 |
+| **Quản trị quyền** | Quản trị quyền Lakehouse | Quản trị nền tảng | Mục 3.2.4 |
+| **BI** | Xem dashboard phân tích | Người xem BI | Mục 3.2.5 |
 
-### **3.2.2. Sơ đồ hoạt động (Activity Diagram) các nghiệp vụ cốt lõi**
+Phân hệ nguồn giao dịch là công cụ tạo dữ liệu nguồn có ràng buộc nghiệp vụ thật cho Lakehouse; trọng tâm của đề tài là ba phân hệ còn lại.
 
-* **Quy trình đặt hàng và thanh toán (Checkout)**: khách gửi checkout → backend kiểm tra giỏ, áp dụng coupon, khóa và kiểm tra tồn kho → tạo đơn, dòng đơn (chụp giá bán và giá vốn), bản ghi thanh toán và lịch sử trạng thái → trừ tồn kho và ghi sổ cái → commit một lần. COD bắt đầu ở trạng thái đã xác nhận/chờ thu; doanh thu chỉ ghi nhận khi hoàn tất và thu đủ tiền.
+### **3.2.2. Phân hệ nguồn giao dịch**
 
-![Sơ đồ hoạt động Checkout](../assets/report/activity-checkout-commit.svg)
+![Sơ đồ use case phân hệ nguồn giao dịch](../assets/report/uc-source.svg)
 
-* **Quy trình bán hàng tại quầy (POS)**: nhân viên chọn cửa hàng → chọn biến thể → hệ thống kiểm tra tồn tại cửa hàng → áp dụng giảm giá → thanh toán → trừ tồn cửa hàng và hoàn tất đơn POS ngay.
+Quản trị viên kế thừa các use case của nhân viên cửa hàng và quản lý kho. Thanh toán là phần bắt buộc của đặt hàng (`<<include>>`); áp mã giảm giá là phần mở rộng tùy chọn (`<<extend>>`).
 
-![Sơ đồ hoạt động POS](../assets/report/activity-pos.svg)
+**Bảng 3.1. Đặc tả UC-01 Đặt hàng online**
 
-* **Quy trình đổi trả và hoàn tiền (Returns)**: khách tạo yêu cầu kèm lý do → quản trị viên duyệt → kho nhận và kiểm định hàng hoàn → hàng đạt chuẩn được nhập lại kho → tạo hoàn tiền gắn với yêu cầu trả hàng, hoặc đổi sản phẩm khác.
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-01, Đặt hàng online |
+| **Tác nhân** | Khách hàng |
+| **Mô tả** | Khách chuyển giỏ hàng thành đơn, thanh toán VietQR hoặc chọn COD. |
+| **Tiền điều kiện** | Khách đã đăng nhập; giỏ có ít nhất một biến thể. |
+| **Kích hoạt** | `POST /api/v1/checkout` kèm header `Idempotency-Key`; có thể gọi `POST /api/v1/checkout/quote` trước để xem giá. |
+| **Luồng chính** | 1. Kiểm tra phiên, CSRF và `Idempotency-Key`.<br>2. Khóa dòng tồn kho của các biến thể (`FOR UPDATE`) và kiểm tra đủ hàng.<br>3. Áp mã giảm giá nếu có (UC mở rộng), ghi `coupon_redemptions`.<br>4. Tạo `orders`, `order_items` (chụp giá bán và giá vốn), `payments`, `order_status_history`.<br>5. Trừ tồn, ghi `inventory_transactions`.<br>6. Commit một lần: VietQR tạo đơn `paid`, COD tạo đơn `confirmed` với thanh toán `pending`. |
+| **Luồng thay thế, ngoại lệ** | 1a. Gửi lại cùng key: trả đơn đã tạo, không tạo đơn mới; key của khách khác trả 409.<br>1b. Khách bị khóa COD chọn COD: từ chối, gợi ý VietQR.<br>2a. Thiếu hàng hoặc mã không hợp lệ: trả lỗi, không thay đổi dữ liệu.<br>6a. Deadlock hoặc hết thời gian chờ khóa: chạy lại cả giao dịch, số lần có giới hạn. |
+| **Hậu điều kiện** | Đơn, thanh toán và sổ cái kho nhất quán; các dòng mới có `created_at`, `updated_at` cho DAG incremental nạp. |
 
-![Sơ đồ hoạt động Đổi trả](../assets/report/activity-returns.svg)
+**Bảng 3.2. Đặc tả UC-02 Bán tại quầy (POS)**
 
-### **3.2.3. Sơ đồ tuần tự (Sequence Diagram) các luồng xử lý**
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-02, Bán tại quầy |
+| **Tác nhân** | Nhân viên cửa hàng (vai trò thuộc nhóm nhân viên) |
+| **Mô tả** | Nhân viên bán hàng trực tiếp tại một cửa hàng đang hoạt động. |
+| **Tiền điều kiện** | Nhân viên đã đăng nhập; cửa hàng đang hoạt động và có tồn. |
+| **Kích hoạt** | `POST /api/v1/pos/transactions` (tra cứu bằng `GET /api/v1/pos/products`). |
+| **Luồng chính** | 1. Kiểm tra vai trò, CSRF và cửa hàng.<br>2. Khóa và kiểm tra tồn `store_inventory` của cửa hàng.<br>3. Tạo đơn kênh POS, dòng đơn, thanh toán và lịch sử trạng thái.<br>4. Trừ tồn cửa hàng, ghi sổ cái.<br>5. Đơn chuyển thẳng `completed`. |
+| **Luồng thay thế, ngoại lệ** | 2a. Thiếu hàng tại cửa hàng: từ chối, không ghi dữ liệu.<br>3a. Gửi lại: khóa idempotency dạng `pos:<order_number>` chặn tạo trùng. |
+| **Hậu điều kiện** | Đơn hoàn tất, doanh thu ghi nhận trong ngày; dữ liệu đi vào `mart_pos_hourly` và `mart_sales_daily`. |
 
-* **Luồng giao dịch Checkout**: Console mô phỏng → FastAPI → PostgreSQL trong một giao dịch. Middleware ghi sự kiện truy cập JSON ra stdout.
-* **Luồng truy vấn báo cáo BI**: người dùng mở dashboard Superset → Superset gửi SQL tới Trino bằng tài khoản `analytics_reader` → Trino lấy metadata bảng từ Polaris, nhận credential lưu trữ tạm cho đúng bảng → đọc tệp Parquet trên MinIO → trả kết quả cho chart.
+**Bảng 3.3. Đặc tả UC-03 Đổi trả và hoàn tiền**
 
-![Sơ đồ tuần tự Checkout](../assets/report/seq-checkout.svg)
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-03, Yêu cầu đổi trả; Duyệt đổi trả, hoàn tiền |
+| **Tác nhân** | Khách hàng; quản trị viên |
+| **Mô tả** | Khách trả hoặc đổi hàng; quản trị viên duyệt, nhận, kiểm định và hoàn tiền. |
+| **Tiền điều kiện** | Đơn ở trạng thái `delivered` hoặc `completed` và còn trong 7 ngày đổi trả. |
+| **Kích hoạt** | `POST /api/v1/orders/{order_number}/returns` |
+| **Luồng chính** | 1. Khách tạo yêu cầu kèm dòng hàng, lý do và loại xử lý; yêu cầu ở `pending_review`.<br>2. Quản trị viên duyệt (`/admin/returns/{code}/review`): `approved`.<br>3. Kho nhận hàng (`receive`): `goods_received`.<br>4. Kiểm định và xử lý (`inspect-and-resolve`): hàng đạt nhập lại kho, tạo `refunds` gắn yêu cầu hoặc đổi biến thể; yêu cầu `completed`. |
+| **Luồng thay thế, ngoại lệ** | 1a. Quá hạn hoặc đơn chưa giao: từ chối tạo yêu cầu.<br>1b. Khách huỷ trước khi duyệt: `cancelled`.<br>2a. Quản trị viên từ chối: `rejected`. |
+| **Hậu điều kiện** | Một hoàn tiền mỗi yêu cầu; dữ liệu đi vào `fact_return` và `mart_returns_daily`. |
 
-![Sơ đồ tuần tự Dashboard Serving](../assets/report/seq-dashboard.svg)
+**Bảng 3.4. Đặc tả UC-04 Chạy kịch bản mô phỏng**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-04, Chạy kịch bản mô phỏng |
+| **Tác nhân** | Kỹ sư dữ liệu |
+| **Mô tả** | Sinh giao dịch nguồn bằng cách gọi API thật thay cho thao tác tay trên storefront. |
+| **Tiền điều kiện** | Stack đang chạy, có dữ liệu danh mục và tài khoản mô phỏng. |
+| **Kích hoạt** | Màn hình **Mô phỏng API** của Streamlit Console. |
+| **Luồng chính** | 1. Chọn một trong 8 kịch bản (mua hàng, giao thành công, giao thất bại, huỷ đơn, đánh giá, đổi trả, coupon, POS), số lượt, số lượng mỗi lượt và khoảng nghỉ.<br>2. Worker nền gọi API như khách và admin theo các bước của kịch bản.<br>3. Sau mỗi bước, đọc lại API để xác minh.<br>4. Hiển thị số lượt Đã xác minh, Thất bại, Chưa xác định. |
+| **Luồng thay thế, ngoại lệ** | 2a. Lỗi mạng sau khi gửi: lượt được đánh dấu Chưa xác định, không tự gửi lại; journal giữ idempotency key để tra cứu. |
+| **Hậu điều kiện** | Có giao dịch nguồn mới; mart liên quan đổi sau lần pipeline kế tiếp. |
+
+### **3.2.3. Phân hệ pipeline dữ liệu**
+
+![Sơ đồ use case phân hệ pipeline dữ liệu](../assets/report/uc-pipeline.svg)
+
+Bộ lập lịch Airflow là tác nhân hệ thống kích hoạt các DAG chạy định kỳ; kỹ sư dữ liệu chạy các DAG thủ công, duyệt cột mới và theo dõi, chạy lại task.
+
+**Bảng 3.5. Đặc tả UC-05 Khởi tạo Lakehouse**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-05, Khởi tạo Lakehouse (`lakehouse_oltp_init`) |
+| **Tác nhân** | Kỹ sư dữ liệu |
+| **Mô tả** | Tạo namespace, bảng và nạp toàn bộ 19 bảng nguồn qua bốn tầng. |
+| **Tiền điều kiện** | Nguồn có dữ liệu; Polaris, MinIO, Trino sẵn sàng; full daily và incremental đang tạm dừng. |
+| **Kích hoạt** | Trigger DAG trên Airflow. |
+| **Luồng chính** | 1. Tạo namespace và bảng Iceberg.<br>2. Trích mọi dòng tạo trước mốc chạy vào staging.<br>3. Đối soát staging với nguồn (UC `<<include>>`).<br>4. Thay cả bảng Bronze trong một commit.<br>5. Dựng Silver và Gold bằng dbt (UC `<<include>>`), chạy data test.<br>6. Bảo trì Iceberg. |
+| **Luồng thay thế, ngoại lệ** | 3a. Lệch số dòng, tổng tiền hoặc số dư sổ kho: task lỗi, Bronze giữ nguyên.<br>5a. Silver lệch khóa với Bronze: Gold không chạy. |
+| **Hậu điều kiện** | Bốn namespace khớp nguồn tại mốc chạy; có thể bật lại các DAG hằng ngày. |
+
+![Sơ đồ hoạt động khởi tạo Lakehouse](../assets/report/activity-init.svg)
+
+**Bảng 3.6. Đặc tả UC-06 Nạp giao dịch gia tăng**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-06, Nạp giao dịch gia tăng (`lakehouse_oltp_incremental_daily`) |
+| **Tác nhân** | Bộ lập lịch Airflow; kỹ sư dữ liệu theo dõi |
+| **Mô tả** | Nạp 12 bảng giao dịch thay đổi trong ngày và cập nhật Gold. |
+| **Tiền điều kiện** | UC-05 đã chạy xong. |
+| **Kích hoạt** | 03:00 hằng ngày (Asia/Ho_Chi_Minh), có catchup. |
+| **Luồng chính** | 1. Trích dòng có cursor trong data interval vào staging.<br>2. Upsert Bronze theo khóa.<br>3. Merge Silver.<br>4. Chờ full daily cùng ngày.<br>5. Merge fact, dựng lại dimension và mart, chạy data test.<br>6. Bảo trì Iceberg, phát Asset `lakehouse_oltp_loaded`. |
+| **Luồng thay thế, ngoại lệ** | 4a. Full daily chưa xong: task `wait_full_daily` chờ.<br>*a. Task lỗi: retry hoặc clear; staging được trích lại, mốc tiến độ chỉ tiến khi ghi xong.<br>5a. Data test Gold lỗi: chỉ cảnh báo. |
+| **Hậu điều kiện** | Gold phản ánh giao dịch tới hết ngày; DAG sync được kích hoạt. |
+
+**Bảng 3.7. Đặc tả UC-07 Đồng bộ thay đổi nguồn**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-07, Đồng bộ thay đổi nguồn (`lakehouse_oltp_sync`) |
+| **Tác nhân** | Bộ lập lịch Airflow; kỹ sư dữ liệu |
+| **Mô tả** | Áp thay đổi cột an toàn và đánh dấu dòng bị xoá ở nguồn. |
+| **Tiền điều kiện** | Bảng Bronze đã tồn tại. |
+| **Kích hoạt** | Asset `lakehouse_oltp_loaded` hoặc trigger tay. |
+| **Luồng chính** | 1. Kiểm tra lược đồ 19 bảng (UC `<<include>>`): thêm cột đã duyệt, nới kiểu.<br>2. Phát hiện dòng bị xoá ở 12 bảng giao dịch (UC `<<include>>`): đánh dấu `_is_deleted`, khôi phục khóa có lại.<br>3. Cập nhật Bronze, Silver, Gold và bảo trì. |
+| **Luồng thay thế, ngoại lệ** | 1a. Cột mới chưa duyệt: báo lỗi chờ kỹ sư duyệt (UC Duyệt cột mới).<br>1b. Cột bị bỏ hoặc đổi kiểu không tương thích: dừng kèm hướng xử lý. |
+| **Hậu điều kiện** | Bronze khớp lược đồ đã duyệt và tập khóa nguồn. |
+
+**Bảng 3.8. Đặc tả UC-08 Xoá cứng dòng đã xoá**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-08, Xoá cứng (`lakehouse_oltp_purge`) |
+| **Tác nhân** | Kỹ sư dữ liệu |
+| **Mô tả** | Xoá hẳn các dòng đã xoá mềm khỏi Lakehouse. |
+| **Tiền điều kiện** | Có dòng `_is_deleted = true`; không DAG nào khác đang ghi. |
+| **Kích hoạt** | Trigger tay. |
+| **Luồng chính** | Xoá theo thứ tự Gold → Silver → Bronze, rồi bảo trì Iceberg. |
+| **Luồng thay thế, ngoại lệ** | Task lỗi: chạy lại cho cùng kết quả vì phép xoá theo cờ. |
+| **Hậu điều kiện** | Lakehouse không còn dòng đã xoá mềm. |
+
+### **3.2.4. Phân hệ quản trị quyền Lakehouse**
+
+![Sơ đồ use case phân hệ quản trị quyền](../assets/report/uc-access.svg)
+
+Chỉ tài khoản admin bootstrap đăng nhập được; mọi thao tác ghi cần CSRF và được ghi audit trước và sau khi gọi hệ thống ngoài.
+
+**Bảng 3.9. Đặc tả UC-09 Gán, gỡ quyền**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-09, Gán, gỡ quyền |
+| **Tác nhân** | Quản trị nền tảng; Apache Polaris (hệ thống) |
+| **Mô tả** | Gán hoặc gỡ liên kết principal → principal role → catalog role → quyền trên catalog, namespace hoặc bảng. |
+| **Tiền điều kiện** | Đã đăng nhập quản trị; các đối tượng cần liên kết đã tồn tại. |
+| **Kích hoạt** | Tab Gán/Gỡ quyền trên Console, gọi `POST /api/v1/access/polaris/bindings`. |
+| **Luồng chính** | 1. Chọn loại liên kết, đối tượng và quyền.<br>2. API kiểm tra phiên, CSRF và danh tính được bảo vệ.<br>3. Ghi audit `started`.<br>4. Gọi REST quản trị của Polaris.<br>5. Ghi audit kết quả, Console tải lại danh sách. |
+| **Luồng thay thế, ngoại lệ** | 2a. Phiên hết hạn hoặc không phải admin bootstrap: 401/403, xoá phiên.<br>2b. Đối tượng hệ thống được bảo vệ: từ chối.<br>4a. Polaris từ chối: audit ghi `rejected`, hiện lỗi.<br>3a. Không ghi được audit: dừng, không gọi Polaris. |
+| **Hậu điều kiện** | Quyền mới có hiệu lực ở lần tải bảng kế tiếp của workload. |
+
+**Bảng 3.10. Đặc tả UC-10 Cấp credential cho workload**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-10, Cấp credential cho workload |
+| **Tác nhân** | Quản trị nền tảng; credential-exporter (hệ thống) |
+| **Mô tả** | Gắn một principal cho workload (Airflow, Trino ETL, Trino phân tích) bằng cách ghi file credential vào volume của workload. |
+| **Tiền điều kiện** | Đã đăng nhập quản trị; principal có credential đã lưu. |
+| **Kích hoạt** | Tab Cấp cho workload, gọi `POST /api/v1/access/polaris/workload-credentials`. |
+| **Luồng chính** | 1. Chọn workload và principal.<br>2. API lấy credential đã lưu, tính dấu vân tay, ghi audit `started`.<br>3. Gửi yêu cầu có JWT ký tới credential-exporter.<br>4. Exporter ghi file và xác minh.<br>5. Ghi audit `verified` hoặc `noop`. |
+| **Luồng thay thế, ngoại lệ** | 2a. Không có credential đã lưu: dừng, không tự reset hay xoay vòng.<br>4a. Không xác minh được kết quả: audit `unknown`, yêu cầu tải lại trạng thái. |
+| **Hậu điều kiện** | Workload dùng principal mới ở lần khởi động hoặc làm mới credential kế tiếp; xoá principal bị chặn khi còn gắn workload. |
+
+### **3.2.5. Phân hệ BI**
+
+![Sơ đồ use case phân hệ BI](../assets/report/uc-bi.svg)
+
+**Bảng 3.11. Đặc tả UC-11 Xem dashboard theo vai trò**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-11, Xem dashboard theo vai trò |
+| **Tác nhân** | Người xem BI; Trino (hệ thống) |
+| **Mô tả** | Người xem mở các dashboard được cấp cho vai trò của mình. |
+| **Tiền điều kiện** | Tài khoản Superset có role BI; Gold đã được dựng. |
+| **Kích hoạt** | Mở dashboard trên Superset. |
+| **Luồng chính** | 1. Superset kiểm tra role và gắn điều kiện RLS nếu có.<br>2. Gửi SQL tới Trino bằng `analytics_reader`.<br>3. Trino đọc bảng Gold qua Polaris và MinIO.<br>4. Vẽ biểu đồ; người xem lọc theo ngày, kênh, điểm bán (UC mở rộng). |
+| **Luồng thay thế, ngoại lệ** | 1a. Quản lý cửa hàng: RLS chỉ trả dữ liệu chi nhánh mình (UC Xem dashboard chi nhánh mình).<br>1b. Không có quyền: dashboard không hiển thị. |
+| **Hậu điều kiện** | Không ghi dữ liệu. |
+
+### **3.2.6. Sơ đồ trạng thái đơn hàng**
+
+Trạng thái đơn quyết định cách Gold ghi nhận doanh thu, nên được mô hình hóa bằng sơ đồ máy trạng thái. API tạo đơn ở `paid` (VietQR), `confirmed` (COD) hoặc `completed` (POS); `pending_payment` và `payment_failed` chỉ xuất hiện trong lịch sử do datagen sinh.
+
+![Sơ đồ trạng thái đơn hàng](../assets/report/state-order.svg)
+
+| `status_group` trong `fact_order` | Trạng thái nguồn | Cách dùng |
+|---|---|---|
+| `completed` | `completed`, `returned` | Ghi nhận doanh thu tại `revenue_date` = ngày muộn hơn giữa hoàn tất và thanh toán |
+| `cancelled` | `cancelled` | Đếm huỷ đơn, lý do huỷ |
+| `failed` | `failed_delivery`, `payment_failed` | Đếm giao, thanh toán thất bại |
+| `processing` | Các trạng thái còn lại | Tồn đọng xử lý |
+
+### **3.2.7. Sơ đồ tuần tự các luồng chính**
+
+Luồng đầu cuối, từ thao tác nghiệp vụ tới dashboard:
+
+![Sơ đồ tuần tự đầu cuối](../assets/report/seq-end-to-end.svg)
+
+Task Airflow ghi Bronze không giữ khóa lưu trữ; Polaris cấp credential tạm cho đúng bảng:
+
+![Sơ đồ tuần tự ghi Bronze](../assets/report/seq-credential.svg)
+
+Luồng phục vụ dashboard:
+
+![Sơ đồ tuần tự phục vụ dashboard](../assets/report/seq-dashboard.svg)
 
 ## **3.3. Thiết kế kiến trúc tổng thể**
 
 ### **3.3.1. Kiến trúc tổng thể toàn hệ thống**
 
-Hệ thống tách tầng giao dịch trực tuyến (OLTP) và tầng phân tích (OLAP):
+Toàn bộ hệ thống chạy bằng Docker Compose trên một máy chủ. Tầng giao dịch (FastAPI, PostgreSQL) tách khỏi tầng phân tích (Airflow, Polaris, MinIO, Trino, Superset); pipeline chỉ đọc nguồn bằng role `SELECT`.
 
-```text
-Console ──► FastAPI ──► PostgreSQL ──► staging ──► [reconcile] ──► bronze ──► silver ──► gold ──► Trino ──► Superset
-               │           ▲            PyIceberg    chỉ init       PyIceberg   dbt merge   dbt
-               │           └── datagen OLTP
-               └─► stdout (access log JSON)
-```
+![Sơ đồ triển khai tổng thể](../assets/report/architecture-overview.svg)
 
-![Sơ đồ kiến trúc tổng thể toàn hệ thống](../assets/report/architecture-overview.svg)
+### **3.3.2. Thiết kế API nguồn dữ liệu**
 
-### **3.3.2. Kiến trúc thành phần ứng dụng thương mại điện tử**
+API không phải sản phẩm chính của đề tài. Nó là công cụ tạo dữ liệu nguồn cho Lakehouse: mọi giao dịch đi qua cùng ràng buộc nghiệp vụ (khóa tồn, máy trạng thái đơn, sổ cái kho) như một hệ thống bán lẻ thật, nên dữ liệu nạp vào Lakehouse có đủ trường hợp cập nhật, huỷ, đổi trả và xoá. Container `platform-app` chạy FastAPI (cổng 8000) và Streamlit Console (cổng 8501).
 
-Container `platform-app` chạy FastAPI (cổng 8000) và Streamlit (cổng 8501). API tổ chức theo module trong `services/platform-app/src/platform_app/api/modules/`:
-* `auth`: đăng ký, đăng nhập, cookie JWT, CSRF và kiểm tra quyền.
-* `catalog`, `location`, `store`: danh mục, sản phẩm, biến thể, thành phố và cửa hàng.
-* `cart`, `wishlist`, `checkout`, `coupons`: giỏ hàng, yêu thích, đặt hàng và mã giảm giá.
-* `orders`: vòng đời đơn hàng và lịch sử trạng thái.
-* `pos`: bán hàng tại quầy.
-* `inbound`: nhập hàng và sổ cái kho.
-* `logistics`: vận đơn, lần giao và COD.
-* `returns`, `reviews`: đổi trả – hoàn tiền và đánh giá.
-* `admin`: tác vụ quản trị.
-* Middleware nhật ký truy cập (`api/core/access_logging.py`): ghi JSON theo hợp đồng `ecommerce.access` ra stdout, che dữ liệu nhạy cảm và bỏ qua health check.
+![Sơ đồ thành phần ứng dụng nguồn](../assets/report/architecture-web.svg)
 
-Ngoài API nghiệp vụ, router `/api/v1/access` phục vụ quản trị quyền Lakehouse, và service riêng `credential-exporter` ghi file credential vào volume của từng workload.
+**Bảng 3.12. Nhóm API nghiệp vụ** (tiền tố `/api/v1`)
 
-![Sơ đồ kiến trúc Web](../assets/report/architecture-web.svg)
+| Nhóm | Tiền tố | Tác nhân, quyền | Endpoint chính | Bảng nguồn được ghi | Gold liên quan |
+|---|---|---|---|---|---|
+| auth | `/auth` | Công khai; khách đã đăng nhập | register, login, logout, me | `customers`, `customer_credentials` | `dim_customer` |
+| catalog, location | `/categories`, `/products`, `/locations` | Công khai | Danh mục, facet, sản phẩm, thành phố, cửa hàng | Chỉ đọc | — |
+| cart, wishlist | `/cart`, `/wishlist` | Khách | Xem, đặt, xoá dòng | `carts`, `cart_items`, `wishlist_items` | Không nạp |
+| checkout | `/checkout` | Khách | quote, checkout | `orders`, `order_items`, `order_status_history`, `payments`, `coupon_redemptions`, `inventory_transactions` | `fact_order`, `fact_order_item`, mart kinh doanh |
+| orders | `/orders` | Khách | Xem, huỷ, xác nhận đã nhận | `order_status_history`, `refunds`, `shipments`, `inventory_transactions` | `fact_order`, `mart_cancellations_daily` |
+| returns | `/orders/{n}/returns`, `/returns`, `/admin/returns` | Khách; admin | Tạo, huỷ; duyệt, nhận, kiểm định và xử lý | `return_requests`, `return_items`, `refunds`, `inventory_transactions` | `fact_return`, `mart_returns_daily` |
+| reviews | `/products/{slug}/reviews`, `/orders/{n}/items/{id}/review`, `/admin/reviews` | Công khai; khách; marketing | Xem; đánh giá dòng đơn; duyệt | `product_reviews` | `fact_review`, `mart_reviews_daily` |
+| coupons | `/coupons`, `/admin/coupons` | Khách; marketing | Mã khả dụng; tạo, sửa, xoá | `coupons` | `mart_coupon_daily` |
+| pos | `/pos` | Nhân viên | Tra sản phẩm, tạo giao dịch | `orders`, `order_items`, `payments`, `order_status_history`, `inventory_transactions` | `mart_pos_hourly` |
+| store | `/admin/store` | Nhân viên, giới hạn theo cửa hàng | Xem, xác nhận, huỷ đơn của cửa hàng | `order_status_history` | `fact_order` |
+| inbound | `/admin/inbound` | Quản lý kho | Tạo, xem phiếu nhập | `inbound_receipts`, `inbound_receipt_items`, `inventory`, `inventory_transactions` | `mart_inventory_health_daily` |
+| logistics | `/admin/delivery-staff` | Admin | Quản lý nhân viên giao | `delivery_staff` | `dim_staff` |
+| admin | `/admin` | Admin | Sản phẩm, biến thể; đơn (xác nhận, giao, giao thất bại); khách; tồn cửa hàng; bổ sung kho | `products`, `product_variants`, `orders`, `shipments`, `inventory`, `store_inventory`, `inventory_transactions` | `fact_shipment`, `fact_inventory_daily`, mart giao vận và tồn kho |
+| internal | `/internal/v1/orders/{n}/confirm` | Dịch vụ nội bộ, header secret | Xác nhận đơn | `order_status_history` | `fact_order` |
+
+**Bảng 3.13. Thiết kế dùng chung của API**
+
+| Vấn đề | Thiết kế |
+|---|---|
+| **Xác thực** | Mật khẩu băm Argon2id; JWT trong cookie HttpOnly; mọi request ghi kiểm tra `X-CSRF-Token` khớp cookie. |
+| **Phân quyền** | Dependency của FastAPI theo nhóm vai trò: khách, nhân viên (7 vai trò), admin, marketing, kho; nhân viên cửa hàng bị giới hạn theo `store_id`. |
+| **Chống ghi trùng** | Checkout nhận header `Idempotency-Key`; thanh toán, chuyển trạng thái và POS dùng khóa idempotency riêng có ràng buộc UNIQUE. |
+| **Nhất quán giao dịch** | Mỗi nghiệp vụ là một giao dịch READ COMMITTED; khóa dòng tồn theo thứ tự cố định; thử lại có giới hạn khi deadlock hoặc hết thời gian chờ khóa. |
+| **Dữ liệu cho Lakehouse** | Trigger đặt `updated_at`; sổ cái `inventory_transactions` chỉ ghi thêm; giá bán và giá vốn được chụp vào dòng đơn. |
+| **Nhật ký truy cập** | Middleware ghi JSON theo hợp đồng `ecommerce.access` v1.0.0 ra stdout, che dữ liệu nhạy cảm, bỏ qua health check. |
+| **Lỗi** | Phản hồi lỗi chung dạng mã lỗi, thông điệp và `request_id`. |
+
+**Bảng 3.14. API quản trị quyền Lakehouse** (tiền tố `/api/v1/access`, chỉ admin bootstrap)
+
+| Endpoint | Chức năng | Audit |
+|---|---|---|
+| `POST /login`, `GET /me`, `POST /logout` | Phiên quản trị | — |
+| `GET /audit` | Xem nhật ký audit | — |
+| `GET /polaris` | Đọc principal, role, catalog role và quyền | — |
+| `POST /polaris/resources`, `PATCH /polaris/resources` | Tạo; sửa properties hoặc xoá đối tượng | Trước và sau |
+| `POST /polaris/bindings` | Gán, gỡ liên kết và quyền | Trước và sau |
+| `POST /polaris/credentials/{name}` | Đọc credential đã lưu của principal | Trước và sau |
+| `GET`, `POST /polaris/workload-credentials` | Xem; gắn principal cho workload qua credential-exporter | Trước và sau |
 
 ### **3.3.3. Kiến trúc nền tảng Data Lakehouse và phục vụ phân tích**
 
@@ -350,7 +547,7 @@ Lakehouse dùng một bucket MinIO (`MINIO_LAKEHOUSE_BUCKET`, mặc định `lak
 
 Tầng phục vụ là Trino đọc trực tiếp bảng Gold hiện tại qua Polaris; Superset kết nối Trino. MinIO chỉ có một tài khoản lưu trữ, của Polaris, do service `minio-init` tạo; các workload nhận credential tạm theo bảng.
 
-![Sơ đồ kiến trúc Lakehouse](../assets/report/lakehouse.svg)
+![Sơ đồ thành phần nền tảng Lakehouse](../assets/report/lakehouse.svg)
 
 ### **3.3.4. Mô hình tương tác giữa các luồng dữ liệu**
 
@@ -364,9 +561,9 @@ Tầng phục vụ là Trino đọc trực tiếp bảng Gold hiện tại qua P
 | **6. Access log hiện tại** | Middleware ghi JSON, `datagen logs` ghi tệp Parquet riêng | Mỗi request hợp lệ hoặc chạy tay generator | Request API hoặc đơn online mô phỏng | Stdout v1.0.0 hoặc tệp Parquet v1.1.0 |
 | **7. Phân tích access log (hướng phát triển)** | Nạp sự kiện thô → chuẩn hóa → tổng hợp phễu | Streaming và nạp file (đã thiết kế, chưa xây) | Sự kiện HTTP và tệp log lịch sử | `mart_web_funnel_daily` |
 
-![Sơ đồ luồng Batch](../assets/report/flow-batch.svg)
+![Sơ đồ hoạt động nạp hằng ngày](../assets/report/flow-batch.svg)
 
-![Thiết kế luồng Access Log vào Lakehouse](../assets/report/flow-access-log.svg)
+![Sơ đồ thành phần thiết kế nạp access log](../assets/report/flow-access-log.svg)
 
 ## **3.4. Thiết kế cơ sở dữ liệu giao dịch (OLTP)**
 
@@ -383,11 +580,11 @@ Cơ sở dữ liệu PostgreSQL chuẩn hóa mức 3NF, gồm các cụm thực 
 
 ### **3.4.2. Thiết kế sơ đồ quan hệ thực thể (ERD)**
 
-ERD thể hiện liên kết giữa các cụm: khách hàng – đơn hàng – dòng đơn – biến thể; đơn hàng – thanh toán – hoàn tiền; đơn hàng – vận đơn – lần giao; biến thể – tồn kho theo vị trí – sổ cái kho.
+ERD mức khái niệm được vẽ bằng class diagram UML: mỗi lớp là một bảng (chỉ ghi khóa chính và cột chính), bội số trên liên kết lấy từ khóa ngoại, NOT NULL và UNIQUE của lược đồ; quan hệ hợp thành (hình thoi đặc) dùng cho bảng con không tồn tại độc lập như dòng đơn, dòng phiếu nhập, lần giao. Hai sơ đồ thể hiện các liên kết khách hàng – đơn hàng – dòng đơn – biến thể; đơn hàng – thanh toán – hoàn tiền; đơn hàng – vận đơn – lần giao; biến thể – tồn kho theo vị trí – sổ cái kho.
 
-![Sơ đồ ERD Bán hàng](../assets/report/erd-conceptual-sales.svg)
+![Class diagram nguồn: bán hàng, thanh toán, giao vận, hậu mãi](../assets/report/erd-conceptual-sales.svg)
 
-![Sơ đồ ERD Tồn kho](../assets/report/erd-conceptual-stock.svg)
+![Class diagram nguồn: tồn kho và nhập hàng](../assets/report/erd-conceptual-stock.svg)
 
 ### **3.4.3. Thiết kế lược đồ cơ sở dữ liệu vật lý PostgreSQL (28 bảng)**
 
@@ -455,14 +652,14 @@ Các bảng không nạp không được bảng Gold nào dùng; `customer_crede
   2. **Dòng bị xoá** (nhóm `detect`, chạy sau). So toàn bộ khóa chính nguồn với khóa còn sống ở Bronze:
      * khóa mất ở nguồn: xoá mềm (`_is_deleted`, `_deleted_at`) qua Bronze, Silver và Gold; mart không tính;
      * khóa có lại ở nguồn: dòng sống lại.
-![Sơ đồ luồng đồng bộ nguồn](../assets/report/flow-sync.svg)
+![Sơ đồ hoạt động đồng bộ thay đổi nguồn](../assets/report/flow-sync.svg)
 
 * **Xoá cứng chủ động**: DAG chạy tay `lakehouse_oltp_purge` xoá hẳn các dòng đã xoá mềm, theo thứ tự Gold → Silver → Bronze.
 * **Access Log**: thiết kế ở mục 4.4.3.
 
 ### **3.5.3. Thiết kế các tầng dữ liệu Medallion**
 
-![Sơ đồ phân tầng Medallion](../assets/report/medallion.svg)
+![Sơ đồ hoạt động qua các tầng Medallion](../assets/report/medallion.svg)
 
 * **Staging**: bản trích xuất của lần chạy, kèm `_ingested_at`.
 * **Bronze**: lần nạp toàn bộ thay cả bảng trong một commit, giữ các dòng đã xoá mềm và đánh dấu xoá các dòng nguồn không còn; lần nạp gia tăng upsert theo khóa chính và không để dòng có cursor cũ hơn ghi đè bản mới.
@@ -480,7 +677,9 @@ Các bảng không nạp không được bảng Gold nào dùng; `customer_crede
   * `dim_customer`: khách hàng.
   * `dim_staff`: nhân viên giao hàng và nhân viên bán.
 
-![Sơ đồ Star Schema Bán hàng](../assets/report/gold-sales.svg)
+Star schema được vẽ bằng class diagram UML: stereotype «fact» và «dimension» phân loại bảng, bội số cho biết một dimension ứng với nhiều dòng fact; khóa ngoại nullable (khách, cửa hàng, nhân viên) có bội số `0..1`.
+
+![Class diagram star schema bán hàng](../assets/report/gold-sales.svg)
 
 * **6 bảng Fact**:
   * `fact_order`: một dòng mỗi đơn.
@@ -492,7 +691,7 @@ Các bảng không nạp không được bảng Gold nào dùng; `customer_crede
 
   Các model giao dịch giữ cờ `_is_deleted` để mart loại các dòng đã xóa mềm. Mart được dựng lại từ dữ liệu hiện tại, bao gồm cả các ngày mà giao dịch từng thuộc về trước khi đổi ngày.
 
-![Sơ đồ Star Schema Vận hành](../assets/report/gold-operations.svg)
+![Class diagram star schema vận hành](../assets/report/gold-operations.svg)
 
 * **14 Data Mart theo nhóm người xem**:
   1. *Kinh doanh*: `mart_orders_daily`, `mart_sales_daily`, `mart_product_sales_daily`, `mart_cancellations_daily`.
@@ -503,7 +702,9 @@ Các bảng không nạp không được bảng Gold nào dùng; `customer_crede
 
   Mart chỉ đọc dòng còn sống qua macro `live()`. Grain của từng mart nằm trong [DATA.md](DATA.md).
 
-![Sơ đồ Data Marts OLTP](../assets/report/gold-marts.svg)
+Package diagram gom mart theo nhóm người xem; phụ thuộc `<<use>>` chỉ fact mà nhóm mart đọc.
+
+![Package diagram 14 mart theo nhóm người xem](../assets/report/gold-marts.svg)
 
 ### **3.5.5. Thiết kế quy trình kiểm soát chất lượng dữ liệu và bảo mật thông tin**
 
@@ -519,7 +720,9 @@ Các bảng không nạp không được bảng Gold nào dùng; `customer_crede
   * Polaris cấp credential MinIO tạm cho đúng bảng được mở; MinIO chỉ có một tài khoản lưu trữ, của Polaris.
   * Trino xác thực bằng mật khẩu qua HTTPS: `analytics_reader` chỉ đọc catalog `lakehouse`, `dbt_writer` chỉ ghi schema `silver` và `gold` của `lakehouse_etl`.
 
-![Sơ đồ bảo mật RBAC](../assets/report/security-engines.svg)
+Object diagram thể hiện cấu hình quyền đang chạy: mỗi workload dùng một principal, principal nhận quyền qua principal role và catalog role.
+
+![Object diagram phân quyền Lakehouse theo workload](../assets/report/security-engines.svg)
 
 ## **3.6. Thiết kế giao diện người dùng và hệ thống Dashboard**
 
@@ -609,25 +812,20 @@ Dữ liệu danh mục gốc nạp bằng `make seed`; tồn đầu ghi thành g
 * Phiên đăng nhập bằng JWT trong cookie HttpOnly; yêu cầu ghi cần CSRF token.
 * Quyền kiểm tra qua Dependency Injection của FastAPI theo vai trò và cửa hàng của từng route; riêng quản trị quyền Lakehouse chỉ chấp nhận đúng tài khoản admin bootstrap.
 
-### **4.2.3. Triển khai các module quản lý sản phẩm, giỏ hàng và đơn hàng**
+### **4.2.3. Triển khai các module nghiệp vụ**
 
-* Danh mục và biến thể SKU, nạp kèm quan hệ để tránh truy vấn N+1.
-* Giỏ hàng và danh sách yêu thích theo khách hàng.
-* Checkout chạy trong một giao dịch: khóa dòng tồn kho (`FOR UPDATE`), kiểm tra coupon, tạo đơn, dòng đơn (chụp giá bán và giá vốn), thanh toán và lịch sử trạng thái, trừ tồn và ghi sổ cái; tự thử lại có giới hạn khi deadlock hoặc lỗi tuần tự hóa.
+Endpoint và bảng được ghi của từng nhóm nằm ở Bảng 3.12; bảng dưới chỉ ghi điểm triển khai chính.
 
-### **4.2.4. Triển khai module quản lý kho hàng, nhập kho và POS**
+| Module | Điểm triển khai |
+|---|---|
+| `catalog`, `cart`, `wishlist` | Nạp sản phẩm kèm biến thể bằng eager loading để tránh truy vấn N+1; giỏ hàng và yêu thích theo khách. |
+| `checkout`, `coupons` | Một giao dịch: khóa tồn `FOR UPDATE`, kiểm tra coupon, tạo đơn, dòng đơn (chụp giá bán và giá vốn), thanh toán, lịch sử trạng thái, trừ tồn và ghi sổ cái; thử lại có giới hạn khi deadlock. |
+| `inbound`, `admin` | Phiếu nhập và dòng phiếu ghi biến động vào `inventory_transactions`, khóa tồn theo thứ tự `variant_id`; tồn theo dõi theo kho tổng và từng cửa hàng. |
+| `pos`, `store` | Kiểm tra tồn đúng cửa hàng, hoàn tất đơn ngay; nhân viên chỉ thao tác đơn của cửa hàng mình. |
+| `orders`, `logistics` | VietQR, COD, thẻ và tiền mặt; COD chỉ ghi đã thu khi giao thành công; vận đơn ghi các lần giao và tiền thu hộ, giao thất bại hoàn tồn. |
+| `returns`, `reviews` | Đổi trả theo các bước yêu cầu → duyệt → nhận → kiểm định và xử lý, một hoàn tiền mỗi yêu cầu; đánh giá gắn dòng của đơn đã hoàn tất. |
 
-* Nhập hàng tạo phiếu nhập và dòng phiếu, ghi biến động vào sổ cái `inventory_transactions`.
-* POS bán tại quầy, kiểm tra tồn tại đúng cửa hàng và hoàn tất đơn ngay.
-* Tồn được theo dõi theo biến thể và vị trí (kho tổng và từng cửa hàng).
-
-### **4.2.5. Triển khai module thanh toán, vận chuyển và đổi trả hàng**
-
-* Thanh toán VietQR, COD, thẻ và tiền mặt tại quầy; COD chỉ ghi nhận đã thu khi giao thành công.
-* Vận đơn theo dõi các lần giao (`shipment_attempts`) và tiền thu hộ COD; giao thất bại có biến động kho tương ứng.
-* Đổi trả theo các bước: yêu cầu → duyệt → nhận và kiểm định hàng hoàn → nhập lại kho → hoàn tiền gắn với yêu cầu.
-
-### **4.2.6. Triển khai middleware ghi access log có cấu trúc**
+### **4.2.4. Triển khai middleware ghi access log có cấu trúc**
 
 Middleware trong `api/core/access_logging.py` ghi mọi request (trừ health check):
 * Theo hợp đồng `ecommerce.access` v1.0.0: `request.id` 32 ký tự hex do server tạo, thời gian UTC, method, route template (không dùng đường dẫn thô), mã trạng thái, thời gian xử lý, actor và hành động thương mại (ví dụ `product_detail`, `cart_item_set`, `checkout_submit`) kèm sản phẩm nếu route có.
