@@ -1,0 +1,28 @@
+@startuml uc-overview
+!include _style.iuml
+left to right direction
+title Sơ đồ use case tổng quát
+actor "Khách hàng" as KH
+actor "Nhân viên\ncửa hàng" as NV
+actor "Quản trị viên" as QT
+actor "Kỹ sư dữ liệu" as KS
+actor "Quản trị nền tảng" as QN
+actor "Người xem BI" as BI
+actor "Bộ lập lịch\nAirflow" as SCH <<system>>
+NV <|-- QT
+rectangle "Nền tảng dữ liệu D&K" {
+  usecase "Mua hàng online" as UC1
+  usecase "Bán hàng, vận hành\ncửa hàng và kho" as UC2
+  usecase "Mô phỏng nghiệp vụ\nqua API" as UC3
+  usecase "Nạp và xử lý dữ liệu\nLakehouse" as UC4
+  usecase "Quản trị quyền\nLakehouse" as UC5
+  usecase "Xem dashboard\nphân tích" as UC6
+}
+KH -- UC1
+NV -- UC2
+KS -- UC3
+KS -- UC4
+QN -- UC5
+BI -- UC6
+UC4 -- SCH
+@enduml

@@ -1,0 +1,28 @@
+@startuml seq-dashboard
+!include _style.iuml
+title Sơ đồ tuần tự: phục vụ dashboard
+autonumber
+actor "Người xem BI" as V
+participant "Superset" as SS
+participant "Trino\n(catalog lakehouse)" as TR
+participant "Apache Polaris" as POL
+participant "MinIO" as M
+V -> SS : mở dashboard
+activate SS
+SS -> SS : kiểm tra RBAC, thêm RLS store_key
+SS -> TR : SQL trên lakehouse.gold (analytics_reader)
+activate TR
+TR -> POL : tải metadata bảng (principal trino_reader)
+activate POL
+POL -> POL : kiểm tra quyền theo role
+POL -> M : STS AssumeRole cho thư mục bảng
+M --> POL : credential tạm
+POL --> TR : metadata + credential tạm
+deactivate POL
+TR -> M : đọc tệp Parquet của snapshot hiện tại
+M --> TR : dữ liệu
+TR --> SS : kết quả truy vấn
+deactivate TR
+SS --> V : vẽ biểu đồ
+deactivate SS
+@enduml

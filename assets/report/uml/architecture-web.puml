@@ -1,0 +1,31 @@
+@startuml architecture-web
+!include _style.iuml
+left to right direction
+title Sơ đồ thành phần ứng dụng nguồn (platform-app)
+component "Streamlit Console :8501" <<subsystem>> as console {
+  component "Mô phỏng kịch bản" as sim
+  component "Quản trị quyền" as accui
+}
+interface "REST /api/v1" as rest
+interface "REST /api/v1/access" as restacc
+component "FastAPI :8000" <<subsystem>> as api {
+  component "API bán hàng\n(auth, catalog, cart,\ncheckout, orders, reviews,\nreturns, wishlist, coupons)" as shop
+  component "API vận hành\n(admin, pos, store,\ninbound, logistics)" as ops
+  component "Quản trị quyền\n/api/v1/access" as access
+  component "Middleware\naccess log" as log
+}
+database "PostgreSQL\necommerce" as pg
+component "Apache Polaris" as pol
+component "credential-exporter" as exp
+artifact "stdout JSON\necommerce.access" as out
+sim --( rest
+accui --( restacc
+rest -- shop
+rest -- ops
+restacc -- access
+shop --> pg : SQLAlchemy
+ops --> pg : SQLAlchemy
+access --> pol : REST
+access --> exp : JWT ký
+log --> out
+@enduml

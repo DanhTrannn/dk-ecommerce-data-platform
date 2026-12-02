@@ -1,0 +1,54 @@
+@startuml erd-conceptual-stock
+!include _style.iuml
+hide methods
+hide circle
+hide empty members
+left to right direction
+title Class diagram nguồn: tồn kho và nhập hàng
+class product_variants {
+  variant_id : bigint <<PK>>
+  cost_price_vnd
+}
+class inventory {
+  variant_id : bigint <<PK>>
+  on_hand, opening_on_hand
+}
+class stores {
+  store_id : bigint <<PK>>
+}
+class store_inventory {
+  store_inventory_id : bigint <<PK>>
+  on_hand, opening_on_hand
+}
+class inventory_transactions {
+  transaction_id : bigint <<PK>>
+  location_type, movement_type
+  quantity_delta
+}
+class inbound_receipts {
+  receipt_id : bigint <<PK>>
+  receipt_code
+}
+class inbound_receipt_items {
+  item_id : bigint <<PK>>
+  quantity, unit_cost_vnd
+}
+class orders {
+  order_id : bigint <<PK>>
+}
+class return_requests {
+  return_id : bigint <<PK>>
+}
+product_variants "1" -- "0..1" inventory : tồn kho tổng
+product_variants "1" -- "0..*" store_inventory
+stores "1" -- "0..*" store_inventory
+product_variants "1" -- "0..*" inventory_transactions
+stores "0..1" -- "0..*" inventory_transactions
+orders "0..1" -- "0..*" inventory_transactions
+inbound_receipts "0..1" -- "0..*" inventory_transactions
+return_requests "0..1" -- "0..*" inventory_transactions
+inbound_receipts "1" *-- "1..*" inbound_receipt_items
+product_variants "1" -- "0..*" inbound_receipt_items
+note "Số dư inventory và store_inventory\nluôn bằng tổng quantity_delta của sổ cái" as N
+inventory_transactions .. N
+@enduml

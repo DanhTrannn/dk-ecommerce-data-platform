@@ -1,0 +1,105 @@
+@startuml erd-conceptual-sales
+!include _style.iuml
+hide methods
+hide circle
+hide empty members
+left to right direction
+title Class diagram nguồn: bán hàng, thanh toán, giao vận, hậu mãi
+class cities {
+  city_id : bigint <<PK>>
+  name, region
+}
+class stores {
+  store_id : bigint <<PK>>
+  city_id : bigint
+}
+class customers {
+  customer_id : bigint <<PK>>
+  role, status
+  city_id, store_id
+}
+class coupons {
+  coupon_id : bigint <<PK>>
+  code_normalized
+  discount_type, discount_value
+}
+class categories {
+  category_id : bigint <<PK>>
+  name
+}
+class products {
+  product_id : bigint <<PK>>
+  category_id : bigint
+}
+class product_variants {
+  variant_id : bigint <<PK>>
+  product_id : bigint
+  color, size, cost_price_vnd
+}
+class orders {
+  order_id : bigint <<PK>>
+  channel, status, payment_method
+  customer_id, store_id, coupon_id
+}
+class order_items {
+  order_item_id : bigint <<PK>>
+  unit_price_vnd, cost_price_vnd
+  quantity
+}
+class order_status_history {
+  from_status, to_status
+  transition_source
+}
+class payments {
+  payment_id : bigint <<PK>>
+  status, amount_vnd
+}
+class refunds {
+  refund_id : bigint <<PK>>
+  amount_vnd
+}
+class shipments {
+  shipment_id : bigint <<PK>>
+  status, cod_amount
+}
+class shipment_attempts {
+  attempt_id : bigint <<PK>>
+  result
+}
+class delivery_staff {
+  staff_id : bigint <<PK>>
+  full_name, phone
+}
+class return_requests {
+  return_id : bigint <<PK>>
+  action_type, status
+}
+class return_items {
+  return_item_id : bigint <<PK>>
+  quantity, exchange_variant_id
+}
+class product_reviews {
+  review_id : bigint <<PK>>
+  rating, status
+}
+cities "1" -- "0..*" stores
+cities "0..1" -- "0..*" customers
+customers "0..1" -- "0..*" orders
+stores "0..1" -- "0..*" orders : bán tại
+coupons "0..1" -- "0..*" orders
+categories "1" -- "0..*" products
+products "1" *-- "1..*" product_variants
+orders "1" *-- "1..*" order_items
+product_variants "1" -- "0..*" order_items
+orders "1" *-- "1..*" order_status_history
+orders "1" -- "0..*" payments
+payments "1" -- "0..*" refunds
+orders "1" -- "0..*" shipments
+delivery_staff "0..1" -- "0..*" shipments
+shipments "1" *-- "0..*" shipment_attempts
+orders "1" -- "0..*" return_requests
+return_requests "1" *-- "1..*" return_items
+order_items "1" -- "0..*" return_items
+return_requests "0..1" -- "0..*" refunds
+order_items "1" -- "0..1" product_reviews
+@enduml

@@ -1,0 +1,26 @@
+@startuml activity-init
+!include _style.iuml
+title Sơ đồ hoạt động: khởi tạo Lakehouse (lakehouse_oltp_init)
+start
+:Kỹ sư dữ liệu trigger DAG init
+(full daily và incremental đã tạm dừng);
+:Tạo namespace và bảng Iceberg;
+:Trích mọi dòng của 19 bảng tạo trước mốc chạy vào staging;
+:Đối soát staging với nguồn
+(số dòng, tổng tiền, số dư sổ kho);
+if (Đối soát đạt?) then (có)
+  :Thay cả bảng Bronze trong một commit;
+  :Dựng Silver (full refresh);
+  if (Silver khớp khóa với Bronze?) then (có)
+    :Dựng Gold (full refresh), chạy data test;
+    :Bảo trì Iceberg;
+    stop
+  else (không)
+    :Task Silver lỗi, Gold không chạy;
+    end
+  endif
+else (không)
+  :Task reconcile lỗi, Bronze giữ nguyên;
+  end
+endif
+@enduml

@@ -1,0 +1,32 @@
+@startuml flow-batch
+!include _style.iuml
+title Sơ đồ hoạt động: nạp hằng ngày lúc 03:00
+start
+:Bộ lập lịch kích hoạt hai DAG cho ngày D;
+fork
+  partition "lakehouse_oltp_full_daily" {
+    :Trích toàn bộ 7 bảng danh mục vào staging;
+    :Ghi đè Bronze;
+    :Dựng lại Silver;
+    :Dựng seed và 4 dimension danh mục;
+    :Bảo trì Iceberg;
+  }
+fork again
+  partition "lakehouse_oltp_incremental_daily" {
+    :Trích 12 bảng giao dịch trong data interval;
+    :Upsert Bronze theo khóa;
+    :Merge Silver;
+    :Chờ full daily của ngày D (wait_full_daily);
+  }
+end fork
+partition "lakehouse_oltp_incremental_daily" {
+  :Merge fact, dựng lại dimension và mart;
+  :Chạy data test Gold (cảnh báo);
+  :Bảo trì Iceberg;
+  :Phát Asset lakehouse_oltp_loaded;
+}
+partition "lakehouse_oltp_sync" {
+  :Đồng bộ thay đổi nguồn;
+}
+stop
+@enduml
