@@ -333,7 +333,7 @@ Container `platform-app` chạy FastAPI (cổng 8000) và Streamlit (cổng 8501
 * `inbound`: nhập hàng và sổ cái kho.
 * `logistics`: vận đơn, lần giao và COD.
 * `returns`, `reviews`: đổi trả – hoàn tiền và đánh giá.
-* `admin`, `analytics`: tác vụ quản trị và số liệu vận hành.
+* `admin`: tác vụ quản trị.
 * Middleware nhật ký truy cập (`api/core/access_logging.py`): ghi JSON theo hợp đồng `ecommerce.access` ra stdout, che dữ liệu nhạy cảm và bỏ qua health check.
 
 Ngoài API nghiệp vụ, router `/api/v1/access` phục vụ quản trị quyền Lakehouse, và service riêng `credential-exporter` ghi file credential vào volume của từng workload.
@@ -525,10 +525,10 @@ Các bảng không nạp không được bảng Gold nào dùng; `customer_crede
 
 ### **3.6.1. Thiết kế giao diện Console mô phỏng mua hàng**
 
-Màn hình **Mô phỏng API** của Streamlit chạy kịch bản mua hàng online qua API thật, thay cho thao tác tay trên storefront:
-* Người dùng chọn số lượt mua và cấu hình kịch bản; worker chạy nền thực hiện các bước như một khách thật: đăng nhập, xem sản phẩm, thêm giỏ, lấy báo giá, checkout VietQR hoặc COD.
-* Mỗi lượt được ghi vào journal; lượt chỉ được ghi thành công khi đọc lại đơn và giỏ thấy khớp (mã đơn, tổng tiền, SKU, số lượng, trạng thái thanh toán, giỏ rỗng).
-* Lượt không xác định được kết quả (lỗi mạng sau khi gửi) được đánh dấu riêng và không tự gửi lại.
+Màn hình **Mô phỏng API** của Streamlit chạy kịch bản nghiệp vụ qua API thật, thay cho thao tác tay trên storefront:
+* Người dùng chọn một trong 8 kịch bản (mua hàng, mua và giao thành công, giao thất bại, khách huỷ đơn, mua rồi đánh giá, đổi trả – hoàn tiền, mua có coupon, bán tại quầy), số lượt, số lượng mỗi lượt và khoảng nghỉ. Màn hình ghi rõ các bước và mart Gold sẽ đổi sau lần chạy pipeline kế tiếp.
+* Worker chạy nền gọi API như khách và admin thật; mỗi bước được xác minh lại trên API. Kết quả hiện ba chỉ số Đã xác minh, Thất bại, Chưa xác định và chỉ liệt kê lượt cần xem.
+* Lượt không xác định được kết quả (lỗi mạng sau khi gửi) được đánh dấu riêng và không tự gửi lại; journal giữ idempotency key để tra cứu.
 
 ![Sơ đồ giao diện Console](../assets/report/ui-console.svg)
 
@@ -638,7 +638,7 @@ Middleware trong `api/core/access_logging.py` ghi mọi request (trừ health ch
 
 ### **4.3.1. Giao diện Console mô phỏng mua hàng (Streamlit)**
 
-Màn hình **Mô phỏng API** (`ui/views/scenarios.py`, `ui/scenarios/`) chạy kịch bản mua online qua API thật bằng worker nền: tạo phiên khách, xem sản phẩm, thêm giỏ, báo giá, checkout. Journal ghi từng lượt (`succeeded`, `failed`, `unknown`) và hậu điều kiện kiểm tra sau checkout, nên dữ liệu sinh qua Console đi đúng đường của khách thật, khác với dữ liệu lịch sử do `datagen` ghi thẳng.
+Màn hình **Mô phỏng API** (`ui/views/scenarios.py`, `ui/scenarios/`) chạy 8 kịch bản nghiệp vụ qua API thật bằng worker nền, từ mua hàng, giao hàng, huỷ đơn, đánh giá, đổi trả đến coupon và bán tại quầy. Journal ghi từng lượt (`succeeded`, `failed`, `unknown`) và hậu điều kiện kiểm tra sau mỗi bước, nên dữ liệu sinh qua Console đi đúng đường của khách thật, khác với dữ liệu lịch sử do `datagen` ghi thẳng.
 
 ### **4.3.2. Giao diện quản trị quyền Lakehouse (Streamlit)**
 
