@@ -23,6 +23,14 @@ def resources(state):
     }
 
 
+def grant_label(grant):
+    """Return a grant as text, e.g. ``TABLE_READ_DATA`` or ``TABLE_READ_DATA @ gold.dim_date``."""
+    if grant.get("type", "catalog") == "catalog":
+        return grant["privilege"]
+    path = [*grant.get("namespace", []), *([grant["tableName"]] if grant.get("tableName") else [])]
+    return f"{grant['privilege']} @ {'.'.join(path)}"
+
+
 def overview(state):
     groups = resources(state)
     columns = st.columns(len(groups))
@@ -30,6 +38,9 @@ def overview(state):
         column.metric(LABELS[kind], len(rows))
     for kind, rows in groups.items():
         st.write(f"**{LABELS[kind]}**")
+        if kind == "catalog_role":
+            # Dataframe list cells render dicts as [object Object].
+            rows = [{**row, "grants": [grant_label(grant) for grant in row["grants"]]} for row in rows]
         if rows:
             st.dataframe(rows, hide_index=True, width="stretch")
         else:
