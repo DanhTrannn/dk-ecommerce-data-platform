@@ -33,13 +33,18 @@ FEATURE_FLAGS = {
 }
 CACHE_CONFIG = {"CACHE_TYPE": "NullCache"}
 DATA_CACHE_CONFIG = {"CACHE_TYPE": "NullCache"}
-APP_NAME = "Retail Lakehouse BI"
+APP_NAME = "D&K Analytics"
 ROW_LIMIT = 10000
 SQL_MAX_ROW = 10000
 SUPERSET_WEBSERVER_TIMEOUT = 120
 THEME_DEFAULT = {
     "token": {
         "brandAppName": "D&K Analytics",
+        "brandLogoUrl": "/static/assets/images/dk-logo.svg",
+        "brandLogoHref": "/",
+        "brandLogoAlt": "D&K Analytics",
+        "brandLogoHeight": "32px",
+        "brandLogoMargin": "12px 0",
         "colorPrimary": "#007FA8",
         "colorInfo": "#007FA8",
         "colorSuccess": "#16852D",
@@ -84,9 +89,9 @@ EXTRA_CATEGORICAL_COLOR_SCHEMES = [
         "label": "D&K — Coupler",
         "isDefault": False,
         "colors": [
+            "#007FA8",
             "#E5AA16",
             "#8B397C",
-            "#007FA8",
             "#16852D",
             "#14B8A6",
             "#DC2626",

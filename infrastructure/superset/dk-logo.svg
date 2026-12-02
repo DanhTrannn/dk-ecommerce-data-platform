@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="196" height="40" viewBox="0 0 196 40" role="img" aria-label="D&amp;K Analytics">
+  <rect x="0" y="2" width="36" height="36" rx="9" fill="#007FA8"/>
+  <rect x="8" y="22" width="5" height="9" rx="1.5" fill="#FFFFFF" opacity="0.7"/>
+  <rect x="15.5" y="16" width="5" height="15" rx="1.5" fill="#FFFFFF" opacity="0.85"/>
+  <rect x="23" y="10" width="5" height="21" rx="1.5" fill="#FFFFFF"/>
+  <text x="46" y="27" font-family="Inter, system-ui, sans-serif" font-size="19" font-weight="700" fill="#101828">D&amp;K</text>
+  <text x="93" y="27" font-family="Inter, system-ui, sans-serif" font-size="19" font-weight="400" fill="#475467">Analytics</text>
+</svg>
