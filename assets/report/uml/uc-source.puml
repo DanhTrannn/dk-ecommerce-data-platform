@@ -1,0 +1,44 @@
+@startuml uc-source
+!include _style.iuml
+left to right direction
+title Use case phân hệ nguồn giao dịch (API)
+actor "Khách hàng" as KH
+actor "Nhân viên\ncửa hàng" as NV
+actor "Quản lý kho" as QK
+actor "Quản trị viên" as QT
+actor "Kỹ sư dữ liệu" as KS
+NV <|-- QT
+QK <|-- QT
+rectangle "Phân hệ nguồn giao dịch (FastAPI + PostgreSQL)" {
+  usecase "Đăng ký, đăng nhập" as U0
+  usecase "Duyệt sản phẩm,\nquản lý giỏ hàng" as U1
+  usecase "Đặt hàng online" as U2
+  usecase "Thanh toán\nVietQR hoặc COD" as U3
+  usecase "Áp mã giảm giá" as U4
+  usecase "Huỷ đơn" as U5
+  usecase "Xác nhận nhận hàng" as U6
+  usecase "Đánh giá sản phẩm" as U7
+  usecase "Yêu cầu đổi trả" as U8
+  usecase "Bán tại quầy (POS)" as U9
+  usecase "Nhập hàng" as U10
+  usecase "Giao hàng,\ncập nhật vận đơn" as U11
+  usecase "Duyệt đổi trả,\nhoàn tiền" as U12
+  usecase "Quản lý sản phẩm,\ncoupon" as U13
+  usecase "Chạy kịch bản\nmô phỏng" as U14
+}
+KH -- U0
+KH -- U1
+KH -- U2
+KH -- U5
+KH -- U6
+KH -- U7
+KH -- U8
+NV -- U9
+QK -- U10
+QT -- U11
+QT -- U12
+QT -- U13
+KS -- U14
+U2 ..> U3 : <<include>>
+U2 <.. U4 : <<extend>>
+@enduml

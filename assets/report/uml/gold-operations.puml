@@ -1,0 +1,55 @@
+@startuml gold-operations
+!include _style.iuml
+hide methods
+hide circle
+hide empty members
+title Class diagram Gold: star schema vận hành
+class fact_shipment <<fact>> {
+  shipment_id
+  end_date, is_on_time
+  cod_collected_vnd
+}
+class fact_return <<fact>> {
+  return_item_id
+  request_date
+  refund_paid_vnd
+}
+class fact_inventory_daily <<fact>> {
+  position_key, inventory_date
+  closing_qty, closing_value_vnd
+}
+class fact_review <<fact>> {
+  review_id
+  review_date, is_on_time
+}
+class dim_date <<dimension>> {
+  date_day
+}
+class dim_city <<dimension>> {
+  city_key, sla_days
+}
+class dim_staff <<dimension>> {
+  staff_key
+}
+class dim_store <<dimension>> {
+  store_key
+}
+class dim_variant <<dimension>> {
+  variant_key
+}
+class dim_product <<dimension>> {
+  product_key
+}
+fact_shipment "0..*" -- "1" dim_date
+fact_shipment "0..*" -- "0..1" dim_city
+fact_shipment "0..*" -- "0..1" dim_staff : delivery_staff
+fact_return "0..*" -- "1" dim_date
+fact_return "0..*" -- "1" dim_variant
+fact_return "0..*" -- "0..1" dim_variant : exchange_variant
+fact_inventory_daily "0..*" -- "1" dim_date
+fact_inventory_daily "0..*" -- "0..1" dim_store
+fact_inventory_daily "0..*" -- "1" dim_variant
+fact_review "0..*" -- "1" dim_date
+fact_review "0..*" -- "1" dim_product
+dim_variant "1..*" -- "1" dim_product
+@enduml

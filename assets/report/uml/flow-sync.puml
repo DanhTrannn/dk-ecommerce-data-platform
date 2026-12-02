@@ -1,0 +1,30 @@
+@startuml flow-sync
+!include _style.iuml
+title Sơ đồ hoạt động: đồng bộ thay đổi nguồn (lakehouse_oltp_sync)
+start
+:Nhận Asset lakehouse_oltp_loaded hoặc trigger tay;
+partition "schema (19 bảng)" {
+  :So cột nguồn với sources.py và Bronze;
+  if (Thay đổi cột?) then (cột mới chưa duyệt)
+    :Báo lỗi, chờ kỹ sư duyệt;
+    end
+  elseif () then (cột đã duyệt)
+    :Thêm cột vào staging, Bronze;
+    :Bật cờ reload-pending;
+  elseif () then (kiểu được nới)
+    :Nới kiểu ở staging, Bronze;
+  elseif () then (cột bị bỏ, đổi loại)
+    :Dừng kèm hướng xử lý;
+    end
+  else (không đổi)
+  endif
+}
+partition "detect (12 bảng giao dịch)" {
+  :So toàn bộ khóa nguồn với khóa sống ở Bronze;
+  :Đánh dấu _is_deleted cho khóa mất;
+  :Đưa khóa có lại và bảng reload-pending vào staging;
+}
+:Cập nhật Bronze, Silver, Gold;
+:Bảo trì Iceberg;
+stop
+@enduml

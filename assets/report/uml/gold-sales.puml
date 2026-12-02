@@ -1,0 +1,55 @@
+@startuml gold-sales
+!include _style.iuml
+hide methods
+hide circle
+hide empty members
+title Class diagram Gold: star schema bán hàng
+class fact_order <<fact>> {
+  order_id
+  order_date, revenue_date
+  status_group
+  discount_vnd, refunded_vnd
+}
+class fact_order_item <<fact>> {
+  order_item_id
+  revenue_vnd, allocated_discount_vnd
+  cost_vnd
+}
+class dim_date <<dimension>> {
+  date_day
+  ngày lễ, ngày sale
+}
+class dim_customer <<dimension>> {
+  customer_key
+  thành phố, vai trò
+}
+class dim_store <<dimension>> {
+  store_key
+  thành phố
+}
+class dim_city <<dimension>> {
+  city_key
+  vùng, sla_days
+}
+class dim_staff <<dimension>> {
+  staff_key
+  nhân viên bán, giao
+}
+class dim_product <<dimension>> {
+  product_key
+  danh mục
+}
+class dim_variant <<dimension>> {
+  variant_key
+  màu, size, giá vốn
+}
+fact_order "1" *-- "1..*" fact_order_item
+fact_order "0..*" -up- "1" dim_date : order_date
+fact_order "0..*" -up- "0..1" dim_customer
+fact_order "0..*" -up- "0..1" dim_store
+fact_order "0..*" -left- "0..1" dim_city
+fact_order "0..*" -left- "0..1" dim_staff : sales_staff
+fact_order_item "0..*" -- "1" dim_product
+fact_order_item "0..*" -- "1" dim_variant
+fact_order_item "0..*" -right- "1" dim_date : revenue_date
+@enduml

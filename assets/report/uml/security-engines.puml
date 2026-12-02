@@ -1,0 +1,33 @@
+@startuml security-engines
+!include _style.iuml
+left to right direction
+title Object diagram: phân quyền Lakehouse theo workload
+object "Airflow (PyIceberg)" as W1 <<workload>>
+object "Trino lakehouse_etl\n(dbt, bảo trì)" as W2 <<workload>>
+object "Trino catalog lakehouse\n(Superset)" as W3 <<workload>>
+object "batch_airflow : Principal" as P1
+object "trino_writer : Principal" as P2
+object "trino_reader : Principal" as P3
+object "pipeline_writer : PrincipalRole" as R1
+object "pipeline_reader : PrincipalRole" as R2
+object "lakehouse_writer : CatalogRole" as C1 {
+  CATALOG_MANAGE_CONTENT
+}
+object "lakehouse_reader : CatalogRole" as C2 {
+  CATALOG_READ_PROPERTIES
+  NAMESPACE_LIST, NAMESPACE_READ_PROPERTIES
+  TABLE_LIST, TABLE_READ_PROPERTIES, TABLE_READ_DATA
+  VIEW_LIST, VIEW_READ_PROPERTIES
+}
+object "lakehouse : Catalog" as CAT
+W1 -- P1 : clients.env
+W2 -- P2 : clients.env
+W3 -- P3 : clients.env
+P1 -- R1
+P2 -- R1
+P3 -- R2
+R1 -- C1
+R2 -- C2
+C1 -- CAT
+C2 -- CAT
+@enduml

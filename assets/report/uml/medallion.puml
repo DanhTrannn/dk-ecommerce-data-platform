@@ -1,0 +1,19 @@
+@startuml medallion
+!include _style.iuml
+title Sơ đồ hoạt động: dữ liệu đi qua các tầng Medallion
+start
+:Trích dòng nguồn theo sources.py (PyIceberg);
+:staging: bản trích xuất mới nhất, _ingested_at]
+:Ghi Bronze: thay cả bảng (init), ghi đè (danh mục), upsert theo khóa (giao dịch);
+:bronze: kiểu nguồn, dòng hiện tại, _is_deleted, _deleted_at]
+:Chuẩn hóa kiểu (dbt);
+:silver: UUID 16 byte, timestamptz]
+if (matches_bronze đạt?) then (có)
+  :Mô hình hóa (dbt);
+  :gold: 7 dimension, 6 fact, 14 mart, 2 seed]
+  stop
+else (không)
+  :Chặn trước Gold;
+  end
+endif
+@enduml

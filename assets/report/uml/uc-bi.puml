@@ -1,0 +1,28 @@
+@startuml uc-bi
+!include _style.iuml
+left to right direction
+title Use case phân hệ BI (Superset)
+actor "Người xem BI" as V
+actor "Quản lý cửa hàng" as V6
+actor "Quản trị hệ thống" as V7
+actor "Kỹ sư dữ liệu" as KS
+actor "Trino" as TR <<system>>
+V6 --|> V
+V7 --|> V
+rectangle "Phân hệ BI" {
+  usecase "Xem dashboard\ntheo vai trò" as B1
+  usecase "Lọc theo ngày,\nkênh, điểm bán" as B2
+  usecase "Xem dashboard\nchi nhánh mình" as B3
+  usecase "Theo dõi nền tảng\ndữ liệu" as B4
+  usecase "Đồng bộ dashboard\n(make superset-sync)" as B5
+}
+V -- B1
+V6 -- B3
+V7 -- B4
+KS -- B5
+B1 <.. B2 : <<extend>>
+B3 --|> B1
+B1 -- TR
+note "Người xem BI gồm Ban điều hành,\nquản lý kinh doanh, vận hành, kho,\nmarketing, cửa hàng và quản trị hệ thống;\nmỗi vai trò chỉ thấy dashboard của mình." as N1
+V .. N1
+@enduml

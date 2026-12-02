@@ -1,0 +1,50 @@
+@startuml gold-marts
+!include _style.iuml
+hide methods
+hide circle
+left to right direction
+hide empty members
+title Package diagram: 14 mart theo nhóm người xem
+package "Fact" {
+  class fact_order <<fact>>
+  class fact_order_item <<fact>>
+  class fact_shipment <<fact>>
+  class fact_return <<fact>>
+  class fact_inventory_daily <<fact>>
+  class fact_review <<fact>>
+}
+package "Kinh doanh" as KD {
+  class mart_orders_daily
+  class mart_sales_daily
+  class mart_product_sales_daily
+  class mart_cancellations_daily
+}
+package "Cửa hàng" as CH {
+  class mart_pos_hourly
+}
+package "Giao vận và đổi trả" as GV {
+  class mart_delivery_daily
+  class mart_fulfilment_backlog_daily
+  class mart_returns_daily
+}
+package "Tồn kho" as TK {
+  class mart_inventory_current
+  class mart_inventory_health_daily
+}
+package "Khách hàng và marketing" as KM {
+  class mart_coupon_daily
+  class mart_reviews_daily
+  class mart_customer_value
+  class mart_customer_cohort_monthly
+}
+KD ..> fact_order : <<use>>
+KD ..> fact_order_item : <<use>>
+KD ..> fact_return : <<use>>
+CH ..> fact_order : <<use>>
+GV ..> fact_shipment : <<use>>
+GV ..> fact_order : <<use>>
+GV ..> fact_return : <<use>>
+TK ..> fact_inventory_daily : <<use>>
+KM ..> fact_order : <<use>>
+KM ..> fact_review : <<use>>
+@enduml
