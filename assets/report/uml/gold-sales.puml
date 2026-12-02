@@ -1,55 +1,79 @@
 @startuml gold-sales
 !include _style.iuml
-hide methods
 hide circle
-hide empty members
-title Class diagram Gold: star schema bán hàng
-class fact_order <<fact>> {
-  order_id
-  order_date, revenue_date
-  status_group
-  discount_vnd, refunded_vnd
+title ERD Gold: star schema bán hàng (ký hiệu crow's foot)
+entity "dim_date" as dd {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | date_day |
+  |   | holiday_name |
+  |   | sale_event |
 }
-class fact_order_item <<fact>> {
-  order_item_id
-  revenue_vnd, allocated_discount_vnd
-  cost_vnd
+entity "dim_customer" as dcu {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | customer_key |
+  |   | city_key |
 }
-class dim_date <<dimension>> {
-  date_day
-  ngày lễ, ngày sale
+entity "dim_store" as ds {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | store_key |
+  |   | city_key |
 }
-class dim_customer <<dimension>> {
-  customer_key
-  thành phố, vai trò
+entity "dim_city" as dc {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | city_key |
+  |   | delivery_zone |
+  |   | sla_days |
 }
-class dim_store <<dimension>> {
-  store_key
-  thành phố
+entity "dim_staff" as dst {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | staff_key |
+  |   | staff_role |
 }
-class dim_city <<dimension>> {
-  city_key
-  vùng, sla_days
+entity "dim_product" as dp {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | product_key |
+  |   | category_key |
 }
-class dim_staff <<dimension>> {
-  staff_key
-  nhân viên bán, giao
+entity "dim_variant" as dv {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | variant_key |
+  | <b>FK</b> | product_key |
+  |   | color_code |
+  |   | size_code |
 }
-class dim_product <<dimension>> {
-  product_key
-  danh mục
+entity "fact_order" as fo {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | order_id |
+  | <b>FK</b> | order_date |
+  | <b>FK</b> | revenue_date |
+  | <b>FK</b> | customer_key |
+  | <b>FK</b> | store_key |
+  | <b>FK</b> | city_key |
+  | <b>FK</b> | sales_staff_key |
+  |   | status_group |
+  |   | total_vnd |
+  |   | discount_vnd |
+  |   | refunded_vnd |
 }
-class dim_variant <<dimension>> {
-  variant_key
-  màu, size, giá vốn
+entity "fact_order_item" as foi {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | order_item_id |
+  | <b>FK</b> | order_id |
+  | <b>FK</b> | product_key |
+  | <b>FK</b> | variant_key |
+  | <b>FK</b> | revenue_date |
+  |   | revenue_vnd |
+  |   | allocated_discount_vnd |
+  |   | cost_vnd |
 }
-fact_order "1" *-- "1..*" fact_order_item
-fact_order "0..*" -up- "1" dim_date : order_date
-fact_order "0..*" -up- "0..1" dim_customer
-fact_order "0..*" -up- "0..1" dim_store
-fact_order "0..*" -left- "0..1" dim_city
-fact_order "0..*" -left- "0..1" dim_staff : sales_staff
-fact_order_item "0..*" -- "1" dim_product
-fact_order_item "0..*" -- "1" dim_variant
-fact_order_item "0..*" -right- "1" dim_date : revenue_date
+dd ||--o{ fo
+dcu |o--o{ fo
+ds |o--o{ fo
+dc |o--o{ fo
+dst |o--o{ fo
+fo ||--|{ foi
+dp ||--o{ foi
+dv ||--o{ foi
+dd |o--o{ foi
+dp ||--|{ dv
 @enduml

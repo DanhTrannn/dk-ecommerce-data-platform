@@ -1,105 +1,166 @@
 @startuml erd-conceptual-sales
 !include _style.iuml
-hide methods
 hide circle
-hide empty members
+skinparam linetype ortho
 left to right direction
-title Class diagram nguồn: bán hàng, thanh toán, giao vận, hậu mãi
-class cities {
-  city_id : bigint <<PK>>
-  name, region
+title ERD nguồn: bán hàng, thanh toán, giao vận, hậu mãi (ký hiệu crow's foot)
+entity cities {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | city_id |
+  |   | code |
+  |   | name |
 }
-class stores {
-  store_id : bigint <<PK>>
-  city_id : bigint
+entity stores {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | store_id |
+  | <b>FK</b> | city_id |
+  |   | name |
 }
-class customers {
-  customer_id : bigint <<PK>>
-  role, status
-  city_id, store_id
+entity customers {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | customer_id |
+  | <b>FK</b> | city_id |
+  | <b>FK</b> | store_id |
+  |   | role |
+  |   | status |
 }
-class coupons {
-  coupon_id : bigint <<PK>>
-  code_normalized
-  discount_type, discount_value
+entity coupons {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | coupon_id |
+  |   | code_normalized |
+  |   | discount_type |
+  |   | discount_value |
 }
-class categories {
-  category_id : bigint <<PK>>
-  name
+entity categories {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | category_id |
+  | <b>FK</b> | parent_category_id |
+  |   | name |
 }
-class products {
-  product_id : bigint <<PK>>
-  category_id : bigint
+entity products {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | product_id |
+  | <b>FK</b> | category_id |
+  |   | name |
 }
-class product_variants {
-  variant_id : bigint <<PK>>
-  product_id : bigint
-  color, size, cost_price_vnd
+entity product_variants {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | variant_id |
+  | <b>FK</b> | product_id |
+  |   | sku |
+  |   | color_code |
+  |   | size_code |
+  |   | price_vnd |
+  |   | cost_price_vnd |
 }
-class orders {
-  order_id : bigint <<PK>>
-  channel, status, payment_method
-  customer_id, store_id, coupon_id
+entity orders {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | order_id |
+  | <b>FK</b> | customer_id |
+  | <b>FK</b> | store_id |
+  | <b>FK</b> | coupon_id |
+  | <b>FK</b> | shipping_city_id |
+  | <b>FK</b> | staff_id |
+  |   | order_number |
+  |   | channel |
+  |   | status |
+  |   | payment_method |
+  |   | total_vnd |
 }
-class order_items {
-  order_item_id : bigint <<PK>>
-  unit_price_vnd, cost_price_vnd
-  quantity
+entity order_items {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | order_item_id |
+  | <b>FK</b> | order_id |
+  | <b>FK</b> | variant_id |
+  |   | quantity |
+  |   | unit_price_vnd |
+  |   | cost_price_vnd |
 }
-class order_status_history {
-  from_status, to_status
-  transition_source
+entity order_status_history {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | order_status_history_id |
+  | <b>FK</b> | order_id |
+  |   | from_status |
+  |   | to_status |
 }
-class payments {
-  payment_id : bigint <<PK>>
-  status, amount_vnd
+entity payments {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | payment_id |
+  | <b>FK, UQ</b> | order_id |
+  |   | status |
+  |   | amount_vnd |
 }
-class refunds {
-  refund_id : bigint <<PK>>
-  amount_vnd
+entity refunds {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | refund_id |
+  | <b>FK</b> | payment_id |
+  | <b>FK, UQ</b> | return_id |
+  |   | amount_vnd |
 }
-class shipments {
-  shipment_id : bigint <<PK>>
-  status, cod_amount
+entity shipments {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | shipment_id |
+  | <b>FK</b> | order_id |
+  | <b>FK</b> | delivery_staff_id |
+  |   | status |
+  |   | cod_amount_vnd |
 }
-class shipment_attempts {
-  attempt_id : bigint <<PK>>
-  result
+entity shipment_attempts {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | attempt_id |
+  | <b>FK</b> | shipment_id |
+  |   | attempt_number |
+  |   | status |
 }
-class delivery_staff {
-  staff_id : bigint <<PK>>
-  full_name, phone
+entity delivery_staff {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | staff_id |
+  |   | full_name |
+  | <b>UQ</b> | phone |
 }
-class return_requests {
-  return_id : bigint <<PK>>
-  action_type, status
+entity return_requests {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | return_id |
+  | <b>FK</b> | order_id |
+  | <b>FK</b> | customer_id |
+  |   | action_type |
+  |   | status |
 }
-class return_items {
-  return_item_id : bigint <<PK>>
-  quantity, exchange_variant_id
+entity return_items {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | return_item_id |
+  | <b>FK</b> | return_id |
+  | <b>FK</b> | order_item_id |
+  | <b>FK</b> | exchange_variant_id |
+  |   | quantity |
 }
-class product_reviews {
-  review_id : bigint <<PK>>
-  rating, status
+entity product_reviews {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | review_id |
+  | <b>FK, UQ</b> | order_item_id |
+  | <b>FK</b> | product_id |
+  |   | rating |
+  |   | status |
 }
-cities "1" -- "0..*" stores
-cities "0..1" -- "0..*" customers
-customers "0..1" -- "0..*" orders
-stores "0..1" -- "0..*" orders : bán tại
-coupons "0..1" -- "0..*" orders
-categories "1" -- "0..*" products
-products "1" *-- "1..*" product_variants
-orders "1" *-- "1..*" order_items
-product_variants "1" -- "0..*" order_items
-orders "1" *-- "1..*" order_status_history
-orders "1" -- "0..*" payments
-payments "1" -- "0..*" refunds
-orders "1" -- "0..*" shipments
-delivery_staff "0..1" -- "0..*" shipments
-shipments "1" *-- "0..*" shipment_attempts
-orders "1" -- "0..*" return_requests
-return_requests "1" *-- "1..*" return_items
-order_items "1" -- "0..*" return_items
-return_requests "0..1" -- "0..*" refunds
-order_items "1" -- "0..1" product_reviews
+cities ||--o{ stores
+cities |o--o{ customers
+stores |o--o{ customers
+customers |o--o{ orders
+stores |o--o{ orders
+coupons |o--o{ orders
+categories ||--o{ products
+products ||--|{ product_variants
+orders ||--|{ order_items
+product_variants ||--o{ order_items
+orders ||--|{ order_status_history
+orders ||--o| payments
+payments ||--o{ refunds
+orders ||--o{ shipments
+delivery_staff |o--o{ shipments
+shipments ||--o{ shipment_attempts
+orders ||--o{ return_requests
+return_requests ||--|{ return_items
+order_items ||--o{ return_items
+return_requests |o--o| refunds
+order_items ||--o| product_reviews
 @enduml

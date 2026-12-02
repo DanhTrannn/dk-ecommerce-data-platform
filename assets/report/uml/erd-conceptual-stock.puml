@@ -1,54 +1,74 @@
 @startuml erd-conceptual-stock
 !include _style.iuml
-hide methods
 hide circle
-hide empty members
+skinparam linetype ortho
 left to right direction
-title Class diagram nguồn: tồn kho và nhập hàng
-class product_variants {
-  variant_id : bigint <<PK>>
-  cost_price_vnd
+title ERD nguồn: tồn kho và nhập hàng (ký hiệu crow's foot)
+entity product_variants {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | variant_id |
+  |   | cost_price_vnd |
 }
-class inventory {
-  variant_id : bigint <<PK>>
-  on_hand, opening_on_hand
+entity inventory {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK, FK</b> | variant_id |
+  |   | on_hand |
+  |   | opening_on_hand |
 }
-class stores {
-  store_id : bigint <<PK>>
+entity stores {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | store_id |
 }
-class store_inventory {
-  store_inventory_id : bigint <<PK>>
-  on_hand, opening_on_hand
+entity store_inventory {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | store_inventory_id |
+  | <b>FK</b> | store_id |
+  | <b>FK</b> | variant_id |
+  |   | on_hand |
+  |   | opening_on_hand |
 }
-class inventory_transactions {
-  transaction_id : bigint <<PK>>
-  location_type, movement_type
-  quantity_delta
+entity inventory_transactions {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | transaction_id |
+  | <b>FK</b> | variant_id |
+  | <b>FK</b> | store_id |
+  | <b>FK</b> | order_id |
+  | <b>FK</b> | receipt_id |
+  | <b>FK</b> | return_id |
+  |   | location_type |
+  |   | movement_type |
+  |   | quantity_delta |
 }
-class inbound_receipts {
-  receipt_id : bigint <<PK>>
-  receipt_code
+entity inbound_receipts {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | receipt_id |
+  | <b>FK</b> | created_by_customer_id |
+  |   | receipt_code |
 }
-class inbound_receipt_items {
-  item_id : bigint <<PK>>
-  quantity, unit_cost_vnd
+entity inbound_receipt_items {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | item_id |
+  | <b>FK</b> | receipt_id |
+  | <b>FK</b> | variant_id |
+  |   | quantity |
+  |   | unit_cost_vnd |
 }
-class orders {
-  order_id : bigint <<PK>>
+entity orders {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | order_id |
 }
-class return_requests {
-  return_id : bigint <<PK>>
+entity return_requests {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | return_id |
 }
-product_variants "1" -- "0..1" inventory : tồn kho tổng
-product_variants "1" -- "0..*" store_inventory
-stores "1" -- "0..*" store_inventory
-product_variants "1" -- "0..*" inventory_transactions
-stores "0..1" -- "0..*" inventory_transactions
-orders "0..1" -- "0..*" inventory_transactions
-inbound_receipts "0..1" -- "0..*" inventory_transactions
-return_requests "0..1" -- "0..*" inventory_transactions
-inbound_receipts "1" *-- "1..*" inbound_receipt_items
-product_variants "1" -- "0..*" inbound_receipt_items
-note "Số dư inventory và store_inventory\nluôn bằng tổng quantity_delta của sổ cái" as N
-inventory_transactions .. N
+product_variants ||--o| inventory
+product_variants ||--o{ store_inventory
+stores ||--o{ store_inventory
+product_variants ||--o{ inventory_transactions
+stores |o--o{ inventory_transactions
+orders |o--o{ inventory_transactions
+inbound_receipts |o--o{ inventory_transactions
+return_requests |o--o{ inventory_transactions
+inbound_receipts ||--|{ inbound_receipt_items
+product_variants ||--o{ inbound_receipt_items
 @enduml
