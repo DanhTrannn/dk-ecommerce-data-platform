@@ -15,10 +15,10 @@ TABLES = {
 DATE_COLUMNS = {"orders": "order_date", "sales": "revenue_date", "products": "revenue_date"}
 METRICS = {
     "orders": ("Số đơn đặt", "SUM(orders)", ",.0f"),
-    "order_value_vnd": ("Giá trị đặt hàng (VND)", "SUM(order_value_vnd)", ",.0f"),
-    "net_revenue_vnd": ("Doanh thu thuần (VND)", "SUM(net_revenue_vnd)", ",.0f"),
-    "gross_profit_vnd": ("Lợi nhuận gộp (VND)", "SUM(gross_profit_vnd)", ",.0f"),
-    "revenue_vnd": ("Doanh thu sau giảm giá (VND)", "SUM(revenue_vnd)", ",.0f"),
+    "order_value_vnd": ("Giá trị đặt hàng (triệu VND)", "SUM(order_value_vnd)", ",.0f"),
+    "net_revenue_vnd": ("Doanh thu thuần (triệu VND)", "SUM(net_revenue_vnd)", ",.0f"),
+    "gross_profit_vnd": ("Lợi nhuận gộp (triệu VND)", "SUM(gross_profit_vnd)", ",.0f"),
+    "revenue_vnd": ("Doanh thu sau giảm giá (triệu VND)", "SUM(revenue_vnd)", ",.0f"),
 }
 COLUMNS = {
     "orders": {
@@ -49,32 +49,39 @@ COLUMNS = {
 }
 # Online orders belong to no store; label them instead of showing an empty group.
 ONLINE_STORE = "Online"
+POS_CHANNEL = "Tại cửa hàng"
+
+
+def channel_sql(column="channel"):
+    return f"CASE {column} WHEN 'pos' THEN '{POS_CHANNEL}' WHEN 'online' THEN '{ONLINE_STORE}' ELSE {column} END"
 
 
 def dataset_sql(name):
-    columns = [
-        f"coalesce(store_name, '{ONLINE_STORE}') AS store_name" if column == "store_name" else column
-        for column in COLUMNS[name]
-    ]
+    expressions = {
+        "store_name": f"coalesce(store_name, '{ONLINE_STORE}') AS store_name",
+        "channel": channel_sql() + " AS channel",
+    }
+    columns = [expressions.get(column, column) for column in COLUMNS[name]]
     return "SELECT " + ", ".join(columns) + " FROM " + TABLES[name]
 
 
 def chart_specs():
     specs = [
         dict(key="orders", title="Số đơn đặt", dataset="orders", viz="big_number_total", metric="orders"),
-        dict(key="order_value", title="Giá trị đặt hàng (VND)", dataset="orders", viz="big_number_total", metric="order_value_vnd"),
-        dict(key="net_revenue", title="Doanh thu thuần (VND)", dataset="sales", viz="big_number_total", metric="net_revenue_vnd"),
-        dict(key="gross_profit", title="Lợi nhuận gộp (VND)", dataset="sales", viz="big_number_total", metric="gross_profit_vnd"),
+        dict(key="order_value", title="Giá trị đặt hàng (triệu VND)", dataset="orders", viz="big_number_total", metric="order_value_vnd"),
+        dict(key="net_revenue", title="Doanh thu thuần (triệu VND)", dataset="sales", viz="big_number_total", metric="net_revenue_vnd"),
+        dict(key="gross_profit", title="Lợi nhuận gộp (triệu VND)", dataset="sales", viz="big_number_total", metric="gross_profit_vnd"),
         dict(
             key="trend",
-            title="Doanh thu thuần và lợi nhuận gộp theo ngày ghi nhận (VND)",
+            title="Doanh thu thuần và lợi nhuận gộp theo tuần ghi nhận (triệu VND)",
             dataset="sales",
             viz="echarts_timeseries_line",
             metrics=["net_revenue_vnd", "gross_profit_vnd"],
+            time_grain="P1W",
         ),
         dict(
             key="channel",
-            title="Doanh thu thuần theo kênh (VND)",
+            title="Doanh thu thuần theo kênh (triệu VND)",
             dataset="sales",
             viz="echarts_timeseries_bar",
             groupby=["channel"],
@@ -82,7 +89,7 @@ def chart_specs():
         ),
         dict(
             key="store",
-            title="Doanh thu thuần theo điểm bán (VND)",
+            title="Doanh thu thuần theo điểm bán (triệu VND)",
             dataset="sales",
             viz="echarts_timeseries_bar",
             groupby=["store_name"],
@@ -90,11 +97,12 @@ def chart_specs():
         ),
         dict(
             key="product",
-            title="Top 10 sản phẩm theo doanh thu sau giảm giá (VND)",
+            title="Top 10 sản phẩm theo doanh thu sau giảm giá (triệu VND)",
             dataset="products",
             viz="echarts_timeseries_bar",
             groupby=["product_name"],
             metrics=["revenue_vnd"],
+            orientation="horizontal",
         ),
     ]
     for spec in specs:

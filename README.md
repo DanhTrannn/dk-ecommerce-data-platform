@@ -62,7 +62,7 @@
 | Console | Streamlit: eight API scenarios (purchase, delivery, failed delivery, cancellation, review, return, coupon, POS) and Polaris access administration |
 | OLTP pipeline | Airflow: PostgreSQL → staging → Bronze (PyIceberg) → Silver → Gold (dbt on Trino); see [airflow/README.md](airflow/README.md) |
 | Access governance | Polaris principals and roles per workload, per-table storage credentials vended by Polaris (one MinIO account, Polaris's), Trino SQL access rules |
-| BI | Eight Superset dashboards (66 charts, 29 datasets, D&K Preset Teal, tab layout, native filters, role-based access and store-level RLS) reading all 14 OLTP Gold marts and Lakehouse/Bronze ops views. |
+| BI | Eight Superset dashboards (67 charts, 24 datasets, D&K Preset Teal, tab layout, native filters, role-based access and store-level RLS) reading all 14 OLTP Gold marts and Lakehouse/Bronze ops views. |
 
 FastAPI writes structured access logs to stdout, and the generator can write synthetic access logs to Parquet. Streaming and file ingestion of these logs into the lakehouse is future work of the thesis; its approved design is kept in [the access-log design](docs/ACCESS_LOG_DESIGN.md).
 
@@ -171,7 +171,7 @@ The first start provisions access in Streamlit, then the full stack runs with `m
 
 Console scenarios drive the source through the public API; each one feeds a Gold mart after the next pipeline run. [Scenario list](services/platform-app/README.md#kịch-bản-mô-phỏng-qua-api)
 
-`lakehouse_oltp_full_daily` (reference tables) and `lakehouse_oltp_incremental_daily` (transactional tables) run daily at 03:00, and `lakehouse_oltp_sync` follows incremental; existing dashboards read the current Gold tables as the pipeline updates them. Running DAGs by hand, Trino checks and recovery are in [docs/OPERATIONS.md](docs/OPERATIONS.md).
+`lakehouse_oltp_full_daily` (reference tables) and `lakehouse_oltp_incremental_daily` (transactional tables) run daily at 03:00, and `lakehouse_oltp_sync` follows incremental; existing dashboards read the current Gold tables as the pipeline updates them. Business dashboards stop at `SUPERSET_HISTORY_END`, the last day of the generated history, so scenario runs after it show in Gold but not on them. [History cut-off](docs/SETUP.md#mốc-lịch-sử) Running DAGs by hand, Trino checks and recovery are in [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 Development commands:
 
@@ -236,9 +236,9 @@ Components: [platform-app](services/platform-app/README.md), [API](services/plat
 - [x] OLTP pipeline: staging → Bronze → Silver → Gold, idempotent at every layer
 - [x] Soft-delete sync and approved source column changes
 - [x] Polaris access administration and per-workload credential vending
-- [x] Eight Superset dashboards (66 charts, 29 datasets) over the 14 OLTP Gold marts and Lakehouse/Bronze ops views, with role-based access and store-level RLS
+- [x] Eight Superset dashboards (67 charts, 24 datasets) over the 14 OLTP Gold marts and Lakehouse/Bronze ops views, with role-based access and store-level RLS
 - [x] Eight console scenarios through the public API (delivery, cancellation, review, return, coupon, POS)
-- [x] Platform Ops dashboard (`bi_admin`, `bi_system_admin`) and equal-length 28-day period-over-period KPI comparison on Executive
+- [x] Platform Ops dashboard (`bi_admin`, `bi_system_admin`) and one-screen Executive with month-over-month KPI cards and trend lines
 - [ ] Future work: streaming access-log ingestion and session funnel ([design](docs/ACCESS_LOG_DESIGN.md))
 - [ ] HA, backup/restore and hardening for public deployment
 

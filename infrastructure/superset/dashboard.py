@@ -13,26 +13,30 @@ def chart_payload(spec, dataset_id):
     row_limit = spec.get("row_limit", 10 if spec.get("groupby") else 10000)
     filters = spec.get("filters", [])
     metrics = [spec["metric"]] if "metric" in spec else spec.get("metrics", [])
-    money_axis = spec["viz"].startswith("echarts_timeseries_") and all(name.endswith("_vnd") for name in metrics)
+    # A bar chart's groupby is its category axis; only a trend's groupby splits it into series.
+    series = spec.get("groupby", []) if spec.get("x_axis") else []
     params = dict(
         datasource=f"{dataset_id}__table",
         viz_type=spec["viz"],
         time_range="No filter",
         granularity_sqla=date_column,
         adhoc_filters=[
-            dict(clause="WHERE", expressionType="SIMPLE", subject=f["col"], operator=f["op"], comparator=f["val"])
+            dict(clause="WHERE", expressionType="SQL", sqlExpression=f["sql"]) if "sql" in f
+            else dict(clause="WHERE", expressionType="SIMPLE", subject=f["col"], operator=f["op"], comparator=f.get("val"))
             for f in filters
         ],
         row_limit=row_limit,
         color_scheme="dk_coupler",
-        y_axis_format=spec.get("value_format", ".3s" if money_axis else ",.0f"),
-        show_legend=len(metrics) > 1 or bool(spec.get("groupby")),
+        y_axis_format=spec.get("value_format", ",.0f"),
+        show_legend=len(metrics) > 1 or bool(series),
     )
+    if "y_bounds" in spec:
+        params.update(truncateYAxis=True, y_axis_bounds=list(spec["y_bounds"]))
     query = dict(
         time_range="No filter",
         granularity=date_column,
-        filters=filters,
-        extras={"having": "", "where": ""},
+        filters=[f for f in filters if "sql" not in f],
+        extras={"having": "", "where": " AND ".join(f"({f['sql']})" for f in filters if "sql" in f)},
         row_limit=row_limit,
     )
     if spec["viz"] == "table":
@@ -47,8 +51,8 @@ def chart_payload(spec, dataset_id):
                 timeseries_limit_metric=sort_metric,
                 order_desc=not sort_asc,
                 page_length=spec.get("page_length", 25),
-                show_cell_bars=False,
-                table_timestamp_format="smart_date",
+                show_cell_bars=spec.get("cell_bars", False),
+                table_timestamp_format="%d/%m/%Y",
             )
             query.update(columns=groupby, metrics=metrics, orderby=[[sort_metric, sort_asc]], is_timeseries=False)
         else:
@@ -61,7 +65,7 @@ def chart_payload(spec, dataset_id):
                 page_length=spec.get("page_length", 25),
                 include_search=spec.get("include_search", True),
                 show_cell_bars=False,
-                table_timestamp_format="smart_date",
+                table_timestamp_format="%d/%m/%Y",
             )
             query.update(columns=columns, orderby=order, is_timeseries=False)
     elif spec["viz"] == "pivot_table_v2":
@@ -106,6 +110,8 @@ def chart_payload(spec, dataset_id):
         x, y, metric = spec["x_axis"], spec["y_axis"], spec["metric"]
         params.update(
             x_axis=x, groupby=y, metric=metric, linear_color_scheme="retailBlues",
+            normalize_across=spec.get("normalize_across", "heatmap"),
+            normalized="normalize_across" in spec,
             sort_x_axis="alpha_asc", sort_y_axis="alpha_asc", x_axis_time_format="%Y-%m",
             show_values=spec.get("show_values", True),
             bottom_margin="auto",
@@ -117,9 +123,28 @@ def chart_payload(spec, dataset_id):
         axis, metric = spec["x_axis"], spec["metric"]
         params.update(
             x_axis=axis, metric=metric, groupby=[], show_total=True, total_label="Lợi nhuận gộp",
-            increase_label="Tăng", decrease_label="Giảm",
+            increase_label="Tăng", decrease_label="Giảm", x_ticks_layout=spec.get("x_ticks_layout", "auto"),
         )
         query.update(columns=[axis], metrics=[metric], orderby=[[axis, True]], is_timeseries=False)
+    elif spec["viz"] == "big_number":
+        # The headline is the last period, compared with the one before it, over a trend of every period.
+        grain = spec.get("time_grain", "P1M")
+        params.update(
+            metric=spec["metric"], x_axis=date_column, time_grain_sqla=grain,
+            compare_lag=1, compare_suffix=spec.get("compare_suffix", "so với tháng trước"),
+            show_trend_line=True, start_y_axis_at_zero=True, show_timestamp=True,
+            time_format=spec.get("time_format", "%m/%Y"),
+            header_font_size=spec.get("header_font_size", 0.3), subheader_font_size=0.13,
+        )
+        query.update(
+            metrics=[spec["metric"]],
+            columns=[{
+                "columnType": "BASE_AXIS", "sqlExpression": date_column, "label": date_column,
+                "expressionType": "SQL", "timeGrain": grain,
+            }],
+            orderby=[[date_column, True]],
+            is_timeseries=False,
+        )
     elif "metric" in spec:
         params.update(
             metric=spec["metric"],
@@ -129,7 +154,7 @@ def chart_payload(spec, dataset_id):
         )
         query.update(metrics=[spec["metric"]], columns=[], is_timeseries=False)
     else:
-        params.update(metrics=spec["metrics"], groupby=[], show_value=False)
+        params.update(metrics=spec["metrics"], groupby=[], show_value=spec.get("show_value", False))
         if spec.get("stack"):
             params["stack"] = "Stack"
         query.update(metrics=spec["metrics"])
@@ -158,11 +183,15 @@ def chart_payload(spec, dataset_id):
             )
             if orientation == "vertical":
                 params["xAxisLabelRotation"] = spec.get("x_axis_label_rotation", 35)
-            if len(spec["metrics"]) == 1:
-                params.update(x_axis_sort=metric, x_axis_sort_asc=False)
+            if spec.get("sort_by_axis"):
+                params.update(x_axis_sort=column, x_axis_sort_asc=True)
+            else:
+                # Horizontal bars draw the first category at the bottom, so ascending puts the largest on top.
+                params.update(x_axis_sort=metric, x_axis_sort_asc=orientation == "horizontal")
             query.update(columns=[column], is_timeseries=False, orderby=[[metric, False]])
         else:
-            params.update(x_axis=date_column, time_grain_sqla="P1D", rich_tooltip=True, markerEnabled=False)
+            grain = spec.get("time_grain", "P1D")
+            params.update(x_axis=date_column, time_grain_sqla=grain, rich_tooltip=True, markerEnabled=False)
             query.update(
                 columns=[
                     {
@@ -170,14 +199,16 @@ def chart_payload(spec, dataset_id):
                         "sqlExpression": date_column,
                         "label": date_column,
                         "expressionType": "SQL",
-                        "timeGrain": "P1D",
+                        "timeGrain": grain,
                     }
                 ],
                 granularity=date_column,
                 is_timeseries=False,
                 orderby=[[date_column, True]],
-                time_grain_sqla="P1D",
+                time_grain_sqla=grain,
             )
+        if spec.get("series_order") == "name":
+            params.update(sort_series_type="name", sort_series_ascending=True)
     context = dict(
         datasource={"id": dataset_id, "type": "table"},
         force=False,
@@ -197,6 +228,8 @@ def _place_rows(position, parent_id, parents, rows, charts, offset):
         offset += len(row)
         if all(chart.viz_type == "big_number_total" for chart in items):
             default_height = 16
+        elif all(chart.viz_type == "big_number" for chart in items):
+            default_height = 26
         elif all(chart.viz_type == "table" for chart in items):
             default_height = 76
         else:
@@ -235,7 +268,7 @@ def _place_rows(position, parent_id, parents, rows, charts, offset):
 
 def layout(
     charts, *, title="Doanh thu bán lẻ",
-    description="Đơn đặt theo ngày đặt. Doanh thu theo ngày ghi nhận. Đơn vị tiền tệ là VND.",
+    description="Đơn đặt theo ngày đặt. Doanh thu theo ngày ghi nhận. Tiền tính bằng triệu VND.",
     rows=None, tabs=None,
 ):
     position = {

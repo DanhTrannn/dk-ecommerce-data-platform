@@ -13,7 +13,7 @@ Cấu trúc dữ liệu và KPI ở [DATA.md](DATA.md), cài đặt ở [SETUP.m
 | Console | Streamlit: 8 kịch bản qua API (mua, giao, giao thất bại, huỷ, đánh giá, đổi trả, coupon, POS), quản trị quyền Polaris |
 | Pipeline OLTP | Airflow: staging → Bronze → Silver → Gold, 19 bảng nguồn, 27 model Gold; đồng bộ dòng bị xoá bằng xoá mềm và thay đổi cột đã duyệt |
 | Access log | API ghi JSON ra stdout. Generator sinh log lịch sử dạng Parquet. Nạp vào lakehouse là hướng phát triển |
-| BI | 8 dashboard Superset (66 biểu đồ, 29 dataset), giao diện D&K Preset Teal, bố cục theo tab và bộ lọc tích hợp, phân quyền theo vai trò và RLS theo cửa hàng, đọc 14 mart OLTP Gold và lớp Lakehouse/Bronze qua Trino |
+| BI | 8 dashboard Superset (67 biểu đồ, 24 dataset), giao diện D&K Preset Teal, bố cục theo tab và bộ lọc tích hợp, phân quyền theo vai trò và RLS theo cửa hàng, đọc 14 mart OLTP Gold và lớp Lakehouse/Bronze qua Trino |
 
 Không dùng Spark, Debezium hay CDC.
 
@@ -52,7 +52,7 @@ API / datagen ──► PostgreSQL ──► staging ──► [reconcile] ─�
 
 ### Dashboard BI
 
-Dashboard nghiệp vụ đọc 14 mart OLTP Gold qua catalog `lakehouse` bằng tài khoản `analytics_reader`. Dashboard Vận hành nền tảng dữ liệu đọc số liệu Bronze và dùng `lakehouse.information_schema.tables` để thống kê số bảng theo tầng và liệt kê các mart Gold. `make superset-sync` quản lý 8 dashboard, 66 biểu đồ, 29 dataset gắn với biểu đồ và phân quyền RBAC/RLS từ mã Python. Giao diện dùng theme D&K Preset Teal, bố cục theo tab và bộ lọc tích hợp. [Thiết lập và danh sách dashboard](SETUP.md#6-dashboard-superset)
+Dashboard nghiệp vụ đọc 14 mart OLTP Gold qua catalog `lakehouse` bằng tài khoản `analytics_reader`. Dashboard Vận hành nền tảng dữ liệu đọc số liệu Bronze và dùng `lakehouse.information_schema.tables` để thống kê số bảng theo tầng và liệt kê các mart Gold. `make superset-sync` quản lý 8 dashboard, 67 biểu đồ, 24 dataset gắn với biểu đồ và phân quyền RBAC/RLS từ mã Python. Dashboard nghiệp vụ dừng ở mốc `SUPERSET_HISTORY_END`. [Mốc lịch sử](SETUP.md#mốc-lịch-sử) Giao diện dùng theme D&K Preset Teal, bố cục theo tab và bộ lọc tích hợp. [Thiết lập và danh sách dashboard](SETUP.md#6-dashboard-superset)
 
 ### Access log
 
