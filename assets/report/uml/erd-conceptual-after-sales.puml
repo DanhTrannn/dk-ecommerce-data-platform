@@ -1,0 +1,101 @@
+@startuml erd-conceptual-after-sales
+!include _style.iuml
+hide circle
+left to right direction
+skinparam nodesep 18
+skinparam ranksep 46
+entity orders {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | order_id |
+}
+entity customers {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | customer_id |
+}
+entity payments {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | payment_id |
+}
+entity products {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | product_id |
+}
+entity product_variants {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | variant_id |
+}
+entity order_items {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | order_item_id |
+}
+entity delivery_staff {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | staff_id |
+  |   | full_name |
+  | <b>UQ</b> | phone |
+}
+entity shipments {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | shipment_id |
+  | <b>FK</b> | order_id |
+  | <b>FK</b> | delivery_staff_id |
+  |   | status |
+  |   | cod_amount_vnd |
+}
+entity shipment_attempts {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | attempt_id |
+  | <b>FK</b> | shipment_id |
+  | <b>FK</b> | delivery_staff_id |
+  |   | attempt_number |
+  |   | status |
+}
+entity return_requests {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | return_id |
+  | <b>FK</b> | order_id |
+  | <b>FK</b> | customer_id |
+  |   | action_type |
+  |   | status |
+}
+entity return_items {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | return_item_id |
+  | <b>FK</b> | return_id |
+  | <b>FK</b> | order_item_id |
+  | <b>FK</b> | variant_id |
+  | <b>FK</b> | exchange_variant_id |
+  |   | quantity |
+}
+entity refunds {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | refund_id |
+  | <b>FK</b> | payment_id |
+  | <b>FK, UQ</b> | return_id |
+  |   | amount_vnd |
+}
+entity product_reviews {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | review_id |
+  | <b>FK, UQ</b> | order_item_id |
+  | <b>FK</b> | product_id |
+  | <b>FK</b> | customer_id |
+  |   | rating |
+  |   | status |
+}
+orders ||--o{ shipments
+delivery_staff |o--o{ shipments
+shipments ||--o{ shipment_attempts
+delivery_staff |o--o{ shipment_attempts
+orders ||--o{ return_requests
+customers ||--o{ return_requests
+return_requests ||--o{ return_items
+order_items ||--o{ return_items
+product_variants ||--o{ return_items : variant_id
+product_variants |o--o{ return_items : exchange_variant_id
+payments ||--o{ refunds
+return_requests |o--o| refunds
+order_items ||--o| product_reviews
+products ||--o{ product_reviews
+customers ||--o{ product_reviews
+@enduml

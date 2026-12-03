@@ -1,37 +1,30 @@
 @startuml seq-end-to-end
 !include _style.iuml
-title Sơ đồ tuần tự: từ thao tác nghiệp vụ tới dashboard
-autonumber
-actor "Kỹ sư dữ liệu" as KS
-participant "Streamlit Console" as C
+skinparam ParticipantPadding 5
+skinparam BoxPadding 6
+hide footbox
+actor "Kỹ sư\ndữ liệu" as KS
+participant "Console" as C
 participant "FastAPI" as API
 database "PostgreSQL" as PG
 participant "Airflow" as AF
-participant "Lakehouse\n(Polaris, MinIO, Trino)" as LH
+participant "Lakehouse" as LH
 participant "Superset" as SS
-actor "Người xem BI" as V
-KS -> C : chọn kịch bản, bắt đầu
-activate C
-loop mỗi lượt
-  C -> API : gọi API như khách, admin
-  activate API
-  API -> PG : giao dịch ACID
-  API --> C : kết quả
-  deactivate API
-  C -> API : đọc lại để xác minh
+actor "Người xem\nBI" as V
+KS -> C : Chạy kịch bản
+loop Mỗi lượt
+  C -> API : Gọi API
+  API -> PG : Ghi giao dịch\nnguồn
+  API --> C : Kết quả
+  C -> API : Đọc lại để\nxác minh
 end
-C --> KS : đã xác minh, thất bại, chưa xác định
-deactivate C
+C --> KS : Kết quả\nmô phỏng
 ... 03:00 hằng ngày ...
-AF -> PG : trích dòng thay đổi trong data interval
-activate AF
-AF -> LH : staging, Bronze (PyIceberg)
-AF -> LH : Silver, Gold (dbt trên Trino)
-deactivate AF
-V -> SS : mở dashboard
-activate SS
-SS -> LH : SQL trên Gold
-LH --> SS : kết quả
-SS --> V : biểu đồ
-deactivate SS
+AF -> PG : Trích dòng theo\nkhoảng kỳ chạy
+AF -> LH : Staging, Bronze\n(PyIceberg)
+AF -> LH : Silver, Gold\n(dbt trên Trino)
+V -> SS : Mở báo cáo
+SS -> LH : SQL qua Trino
+LH --> SS : Dữ liệu Gold
+SS --> V : Biểu đồ
 @enduml

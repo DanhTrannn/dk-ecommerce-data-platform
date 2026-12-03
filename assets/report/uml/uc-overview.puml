@@ -1,28 +1,36 @@
 @startuml uc-overview
 !include _style.iuml
 left to right direction
-title Sơ đồ use case tổng quát
+skinparam nodesep 17
+skinparam defaultFontSize 15
 actor "Khách hàng" as KH
-actor "Nhân viên\ncửa hàng" as NV
-actor "Quản trị viên" as QT
+actor "Quản lý\ncửa hàng" as NV
+actor "Quản lý kho" as QK
+actor "Quản trị viên\nnghiệp vụ" as QT
 actor "Kỹ sư dữ liệu" as KS
 actor "Quản trị nền tảng" as QN
 actor "Người xem BI" as BI
-actor "Bộ lập lịch\nAirflow" as SCH <<system>>
-NV <|-- QT
-rectangle "Nền tảng dữ liệu D&K" {
-  usecase "Mua hàng online" as UC1
-  usecase "Bán hàng, vận hành\ncửa hàng và kho" as UC2
-  usecase "Mô phỏng nghiệp vụ\nqua API" as UC3
-  usecase "Nạp và xử lý dữ liệu\nLakehouse" as UC4
-  usecase "Quản trị quyền\nLakehouse" as UC5
-  usecase "Xem dashboard\nphân tích" as UC6
+rectangle "Hệ thống thương mại điện tử\nvà nền tảng dữ liệu D&K" {
+  usecase "Mua hàng trực tuyến" as BUY
+  usecase "Bán hàng tại quầy" as POS
+  usecase "Quản lý tồn kho" as STOCK
+  usecase "Xử lý đơn hàng\nvà đổi trả" as ORDERS
+  usecase "Quản lý tài khoản\nkhách hàng" as ACCOUNT
+  usecase "Mô phỏng giao dịch\nnghiệp vụ" as SIM
+  usecase "Nạp và xử lý dữ liệu" as LOAD
+  usecase "Quản lý quyền\ntruy cập dữ liệu" as ACCESS
+  usecase "Xem báo cáo phân tích" as REPORT
 }
-KH -- UC1
-NV -- UC2
-KS -- UC3
-KS -- UC4
-QN -- UC5
-BI -- UC6
-UC4 -- SCH
+KH -- BUY
+NV -- POS
+NV -- STOCK
+QK -- STOCK
+POS -- QT
+STOCK -- QT
+ORDERS -- QT
+ACCOUNT -- QT
+KS -- SIM
+KS -- LOAD
+ACCESS -- QN
+REPORT -- BI
 @enduml

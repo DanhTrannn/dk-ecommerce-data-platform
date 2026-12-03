@@ -1,44 +1,46 @@
 @startuml uc-source
 !include _style.iuml
 left to right direction
-title Use case phân hệ nguồn giao dịch (API)
+skinparam nodesep 17
 actor "Khách hàng" as KH
-actor "Nhân viên\ncửa hàng" as NV
+actor "Quản lý\ncửa hàng" as NV
 actor "Quản lý kho" as QK
-actor "Quản trị viên" as QT
+actor "Quản trị viên\nnghiệp vụ" as QT
 actor "Kỹ sư dữ liệu" as KS
-NV <|-- QT
-QK <|-- QT
-rectangle "Phân hệ nguồn giao dịch (FastAPI + PostgreSQL)" {
+rectangle "Phân hệ nguồn giao dịch và mô phỏng" {
   usecase "Đăng ký, đăng nhập" as U0
   usecase "Duyệt sản phẩm,\nquản lý giỏ hàng" as U1
-  usecase "Đặt hàng online" as U2
-  usecase "Thanh toán\nVietQR hoặc COD" as U3
-  usecase "Áp mã giảm giá" as U4
-  usecase "Huỷ đơn" as U5
-  usecase "Xác nhận nhận hàng" as U6
+  usecase "Đặt hàng trực tuyến" as U2
+  usecase "Theo dõi và quản lý\nđơn đã đặt" as U5
   usecase "Đánh giá sản phẩm" as U7
   usecase "Yêu cầu đổi trả" as U8
-  usecase "Bán tại quầy (POS)" as U9
+  usecase "Bán hàng tại quầy" as U9
   usecase "Nhập hàng" as U10
-  usecase "Giao hàng,\ncập nhật vận đơn" as U11
+  usecase "Xử lý đơn hàng\nvà cập nhật vận đơn" as U11
   usecase "Duyệt đổi trả,\nhoàn tiền" as U12
-  usecase "Quản lý sản phẩm,\ncoupon" as U13
-  usecase "Chạy kịch bản\nmô phỏng" as U14
+  usecase "Quản lý sản phẩm" as U13
+  usecase "Mô phỏng giao dịch\nnghiệp vụ" as U14
+  usecase "Quản lý tài khoản\nkhách hàng" as U15
+  usecase "Quản lý mã giảm giá" as U16
+  usecase "Điều chỉnh tồn kho\ncửa hàng" as U17
 }
 KH -- U0
 KH -- U1
 KH -- U2
 KH -- U5
-KH -- U6
 KH -- U7
 KH -- U8
 NV -- U9
+NV -- U17
 QK -- U10
-QT -- U11
-QT -- U12
-QT -- U13
+QK -- U13
+U9 -- QT
+U10 -- QT
+U11 -- QT
+U12 -- QT
+U13 -- QT
+U15 -- QT
+U16 -- QT
+U17 -- QT
 KS -- U14
-U2 ..> U3 : <<include>>
-U2 <.. U4 : <<extend>>
 @enduml

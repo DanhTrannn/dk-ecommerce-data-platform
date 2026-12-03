@@ -1,7 +1,9 @@
 @startuml gold-operations
 !include _style.iuml
 hide circle
-title ERD Gold: star schema vận hành (ký hiệu crow's foot)
+left to right direction
+skinparam nodesep 17
+skinparam ranksep 42
 entity "fact_shipment" as fs {
   <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
   | <b>PK</b> | shipment_id |
@@ -23,7 +25,7 @@ entity "fact_return" as fr {
 entity "fact_inventory_daily" as fi {
   <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
   | <b>PK</b> | position_key |
-  | <b>PK</b> | inventory_date |
+  | <b>PK, FK</b> | inventory_date |
   | <b>FK</b> | store_key |
   | <b>FK</b> | variant_key |
   |   | closing_qty |
@@ -66,13 +68,13 @@ fs }o--o| dd
 fs }o--o| dc
 fs }o--o| dst
 fr }o--|| dd
-fr }o--|| dv
-fr }o--o| dv
-fr }o--|| dp
+fr }o--|| dv : variant_key
+fr }o--o| dv : exchange_variant_key
+fr }o--o| dp
 fi }o--|| dd
 fi }o--o| ds
 fi }o--|| dv
 fv }o--|| dd
 fv }o--|| dp
-dv }|--|| dp
+dv }o--|| dp
 @enduml

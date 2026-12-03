@@ -1,9 +1,9 @@
 @startuml erd-conceptual-stock
 !include _style.iuml
 hide circle
-skinparam linetype ortho
+skinparam nodesep 18
+skinparam ranksep 40
 left to right direction
-title ERD nguồn: tồn kho và nhập hàng (ký hiệu crow's foot)
 entity product_variants {
   <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
   | <b>PK</b> | variant_id |
@@ -21,9 +21,9 @@ entity stores {
 }
 entity store_inventory {
   <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
-  | <b>PK</b> | store_inventory_id |
-  | <b>FK</b> | store_id |
-  | <b>FK</b> | variant_id |
+  | <b>PK, FK</b> | store_id |
+  | <b>PK, FK</b> | variant_id |
+  | <b>UQ</b> | store_inventory_id |
   |   | on_hand |
   |   | opening_on_hand |
 }
@@ -39,11 +39,15 @@ entity inventory_transactions {
   |   | movement_type |
   |   | quantity_delta |
 }
+entity customers {
+  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
+  | <b>PK</b> | customer_id |
+}
 entity inbound_receipts {
   <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
   | <b>PK</b> | receipt_id |
   | <b>FK</b> | created_by_customer_id |
-  |   | receipt_code |
+  | <b>UQ</b> | receipt_code |
 }
 entity inbound_receipt_items {
   <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
@@ -69,6 +73,7 @@ stores |o--o{ inventory_transactions
 orders |o--o{ inventory_transactions
 inbound_receipts |o--o{ inventory_transactions
 return_requests |o--o{ inventory_transactions
-inbound_receipts ||--|{ inbound_receipt_items
+customers ||--o{ inbound_receipts
+inbound_receipts ||--o{ inbound_receipt_items
 product_variants ||--o{ inbound_receipt_items
 @enduml

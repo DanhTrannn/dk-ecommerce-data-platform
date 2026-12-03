@@ -1,0 +1,79 @@
+@startuml class-domain-operations
+!include _style.iuml
+hide circle
+left to right direction
+skinparam nodesep 18
+skinparam ranksep 66
+!define HEAD <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Thuộc tính : kiểu** |
+class Order {
+  HEAD
+  | **PK** | order_id : int |
+}
+class OrderItem {
+  HEAD
+  | **PK** | order_item_id : int |
+}
+class ProductVariant {
+  HEAD
+  | **PK** | variant_id : int |
+}
+class Payment {
+  HEAD
+  | **PK** | payment_id : int |
+}
+class Shipment {
+  HEAD
+  | **PK** | shipment_id : int |
+  | **FK** | order_id : int |
+  |   | status : str |
+}
+class ReturnRequest {
+  HEAD
+  | **PK** | return_id : int |
+  | **FK** | order_id : int |
+  |   | status : str |
+}
+class ReturnItem {
+  HEAD
+  | **PK** | return_item_id : int |
+  | **FK** | return_id : int |
+  | **FK** | order_item_id : int |
+  |   | quantity : int |
+}
+class Refund {
+  HEAD
+  | **PK** | refund_id : int |
+  | **FK** | payment_id : int |
+  | **FK** | return_id : int? |
+  |   | amount_vnd : int |
+}
+class ProductReview {
+  HEAD
+  | **PK** | review_id : int |
+  | **FK** | order_item_id : int |
+  |   | rating : int |
+}
+class InboundReceipt {
+  HEAD
+  | **PK** | receipt_id : int |
+  |   | receipt_code : str |
+}
+class InventoryTransaction {
+  HEAD
+  | **PK** | transaction_id : int |
+  | **FK** | variant_id : int |
+  | **FK** | order_id : int? |
+  | **FK** | receipt_id : int? |
+  |   | quantity_delta : int |
+}
+Order "1" -- "0..*" Shipment
+Order "1" -- "0..*" ReturnRequest
+ReturnRequest "1" *-- "0..*" ReturnItem
+OrderItem "1" -- "0..*" ReturnItem
+ReturnRequest "0..1" -- "0..1" Refund
+Payment "1" -- "0..*" Refund
+OrderItem "1" -- "0..1" ProductReview
+ProductVariant "1" -- "0..*" InventoryTransaction
+InboundReceipt "0..1" -- "0..*" InventoryTransaction
+Order "0..1" -- "0..*" InventoryTransaction
+@enduml

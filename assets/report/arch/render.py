@@ -52,34 +52,30 @@ def inline_images(name):
 
 
 def overview():
-    with diagram("architecture-overview", "Kiến trúc tổng thể nền tảng dữ liệu D&K"):
+    with diagram("architecture-overview", "", direction="TB") as view:
+        view.dot.attr(nodesep="0.35", ranksep="0.63")
         engineer = User("Kỹ sư dữ liệu")
+        app = logo("streamlit", "Platform Console\nFastAPI")
+        source = Postgresql("PostgreSQL\nNguồn giao dịch")
+        airflow = Airflow("Airflow\nPyIceberg và dbt")
+        trino = Trino("Trino")
+        superset = Superset("Superset\n8 dashboard")
         viewers = Users("Người xem BI")
-        with cluster("Nguồn giao dịch (OLTP)", "#EEF4FB"):
-            console = logo("streamlit", "Streamlit Console\n:8501")
-            api = Fastapi("FastAPI\n:8000")
-            source = Postgresql("PostgreSQL\necommerce")
-        with cluster("Điều phối và xử lý", "#F3F8EE"):
-            airflow = Airflow("Airflow 3\n5 DAG OLTP")
-            pyiceberg = Python("PyIceberg\nstaging, bronze")
-            dbt = Dbt("dbt\nsilver, gold")
-        with cluster("Lakehouse", "#FDF5EC"):
-            polaris = logo("polaris", "Apache Polaris\nREST catalog")
-            iceberg = logo("iceberg", "Bảng Iceberg\nstaging → gold")
-            minio = logo("minio", "MinIO\nbucket lakehouse")
-        with cluster("Truy vấn và BI", "#F6F0FA"):
-            trino = Trino("Trino")
-            superset = Superset("Superset\n8 dashboard")
-        engineer >> console >> Edge(label="REST") >> api >> Edge(label="SQL") >> source
-        source >> Edge(label="SELECT chỉ đọc") >> airflow
-        airflow >> pyiceberg
-        airflow >> dbt >> Edge(label="SQL") >> trino
-        pyiceberg >> Edge(label="Iceberg REST") >> polaris
-        trino >> Edge(label="Iceberg REST") >> polaris
-        polaris - Edge(label="metadata") - iceberg
-        iceberg - Edge(label="Parquet") - minio
-        polaris >> Edge(label="credential tạm (STS)", style="dashed") >> minio
-        api >> Edge(label="quản trị quyền", style="dashed") >> polaris
+        polaris = logo("polaris", "Apache Polaris\nREST catalog")
+        iceberg = logo("iceberg", "Bảng Iceberg\nStaging đến Gold")
+        minio = logo("minio", "MinIO\nParquet")
+        for nodes in ((engineer, app, source), (airflow, trino, superset, viewers), (polaris, iceberg, minio)):
+            with view.dot.subgraph() as row:
+                row.attr(rank="same")
+                for node in nodes:
+                    row.node(node.nodeid)
+        engineer >> app >> Edge(label="Giao dịch") >> source
+        source >> Edge(label="Trích xuất") >> airflow
+        airflow >> Edge(label="PyIceberg") >> iceberg
+        airflow >> Edge(label="dbt") >> trino
+        trino >> Edge(label="Iceberg SQL") >> iceberg
+        polaris - Edge(label="Catalog") - iceberg
+        iceberg - Edge(label="Lưu trữ") - minio
         viewers >> superset >> Edge(label="SQL") >> trino
     inline_images("architecture-overview")
 

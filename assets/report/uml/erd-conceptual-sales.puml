@@ -1,9 +1,8 @@
 @startuml erd-conceptual-sales
 !include _style.iuml
 hide circle
-skinparam linetype ortho
-left to right direction
-title ERD nguồn: bán hàng, thanh toán, giao vận, hậu mãi (ký hiệu crow's foot)
+skinparam nodesep 18
+skinparam ranksep 46
 entity cities {
   <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
   | <b>PK</b> | city_id |
@@ -27,7 +26,7 @@ entity customers {
 entity coupons {
   <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
   | <b>PK</b> | coupon_id |
-  |   | code_normalized |
+  | <b>UQ</b> | code_normalized |
   |   | discount_type |
   |   | discount_value |
 }
@@ -61,7 +60,7 @@ entity orders {
   | <b>FK</b> | coupon_id |
   | <b>FK</b> | shipping_city_id |
   | <b>FK</b> | staff_id |
-  |   | order_number |
+  | <b>UQ</b> | order_number |
   |   | channel |
   |   | status |
   |   | payment_method |
@@ -90,77 +89,19 @@ entity payments {
   |   | status |
   |   | amount_vnd |
 }
-entity refunds {
-  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
-  | <b>PK</b> | refund_id |
-  | <b>FK</b> | payment_id |
-  | <b>FK, UQ</b> | return_id |
-  |   | amount_vnd |
-}
-entity shipments {
-  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
-  | <b>PK</b> | shipment_id |
-  | <b>FK</b> | order_id |
-  | <b>FK</b> | delivery_staff_id |
-  |   | status |
-  |   | cod_amount_vnd |
-}
-entity shipment_attempts {
-  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
-  | <b>PK</b> | attempt_id |
-  | <b>FK</b> | shipment_id |
-  |   | attempt_number |
-  |   | status |
-}
-entity delivery_staff {
-  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
-  | <b>PK</b> | staff_id |
-  |   | full_name |
-  | <b>UQ</b> | phone |
-}
-entity return_requests {
-  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
-  | <b>PK</b> | return_id |
-  | <b>FK</b> | order_id |
-  | <b>FK</b> | customer_id |
-  |   | action_type |
-  |   | status |
-}
-entity return_items {
-  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
-  | <b>PK</b> | return_item_id |
-  | <b>FK</b> | return_id |
-  | <b>FK</b> | order_item_id |
-  | <b>FK</b> | exchange_variant_id |
-  |   | quantity |
-}
-entity product_reviews {
-  <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
-  | <b>PK</b> | review_id |
-  | <b>FK, UQ</b> | order_item_id |
-  | <b>FK</b> | product_id |
-  |   | rating |
-  |   | status |
-}
 cities ||--o{ stores
 cities |o--o{ customers
 stores |o--o{ customers
-customers |o--o{ orders
+cities |o--o{ orders : shipping_city_id
+customers |o--o{ orders : customer_id
+customers |o--o{ orders : staff_id
 stores |o--o{ orders
 coupons |o--o{ orders
+categories |o--o{ categories
 categories ||--o{ products
-products ||--|{ product_variants
-orders ||--|{ order_items
+products ||--o{ product_variants
+orders ||--o{ order_items
 product_variants ||--o{ order_items
-orders ||--|{ order_status_history
+orders ||--o{ order_status_history
 orders ||--o| payments
-payments ||--o{ refunds
-orders ||--o{ shipments
-delivery_staff |o--o{ shipments
-shipments ||--o{ shipment_attempts
-orders ||--o{ return_requests
-return_requests ||--|{ return_items
-order_items ||--o{ return_items
-return_requests |o--o| refunds
-order_items ||--o| product_reviews
 @enduml

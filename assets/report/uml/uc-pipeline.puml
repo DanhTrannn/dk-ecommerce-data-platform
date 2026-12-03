@@ -1,33 +1,20 @@
 @startuml uc-pipeline
 !include _style.iuml
 left to right direction
-title Use case phân hệ pipeline dữ liệu
+skinparam nodesep 17
 actor "Kỹ sư dữ liệu" as KS
-actor "Bộ lập lịch\nAirflow" as SCH <<system>>
-rectangle "Phân hệ pipeline (Airflow, PyIceberg, dbt trên Trino)" {
-  usecase "Khởi tạo Lakehouse\n(init)" as P1
-  usecase "Đối soát với nguồn" as P1a
-  usecase "Duyệt cột mới\ncủa nguồn" as P5
-  usecase "Xoá cứng dòng đã xoá\n(purge)" as P6
-  usecase "Theo dõi, chạy lại task" as P8
-  usecase "Dựng Silver và Gold\nbằng dbt" as P7
-  usecase "Nạp danh mục hằng ngày\n(full daily)" as P2
-  usecase "Nạp giao dịch gia tăng\n(incremental daily)" as P3
-  usecase "Đồng bộ thay đổi nguồn\n(sync)" as P4
-  usecase "Kiểm tra lược đồ" as P4a
-  usecase "Phát hiện dòng bị xoá" as P4b
+rectangle "Phân hệ pipeline dữ liệu" {
+  usecase "Khởi tạo Lakehouse" as P1
+  usecase "Vận hành nạp dữ liệu\nđịnh kỳ" as P2
+  usecase "Đồng bộ thay đổi nguồn" as P4
+  usecase "Duyệt cột nguồn mới" as P5
+  usecase "Xóa cứng dòng đã\nđánh dấu xóa" as P6
+  usecase "Theo dõi và chạy lại\ntác vụ" as P8
 }
 KS -- P1
+KS -- P2
+KS -- P4
 KS -- P5
 KS -- P6
 KS -- P8
-P2 -- SCH
-P3 -- SCH
-P4 -- SCH
-P1 ..> P1a : <<include>>
-P1 ..> P7 : <<include>>
-P2 ..> P7 : <<include>>
-P3 ..> P7 : <<include>>
-P4 ..> P4a : <<include>>
-P4 ..> P4b : <<include>>
 @enduml

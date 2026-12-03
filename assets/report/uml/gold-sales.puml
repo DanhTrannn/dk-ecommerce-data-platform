@@ -1,7 +1,9 @@
 @startuml gold-sales
 !include _style.iuml
 hide circle
-title ERD Gold: star schema bán hàng (ký hiệu crow's foot)
+left to right direction
+skinparam nodesep 17
+skinparam ranksep 42
 entity "dim_date" as dd {
   <#FFFFFF,#9AA5B1>|<#E8EEF6> **Khóa** |<#E8EEF6> **Cột** |
   | <b>PK</b> | date_day |
@@ -61,19 +63,22 @@ entity "fact_order_item" as foi {
   | <b>FK</b> | order_id |
   | <b>FK</b> | product_key |
   | <b>FK</b> | variant_key |
+  | <b>FK</b> | order_date |
   | <b>FK</b> | revenue_date |
   |   | revenue_vnd |
   |   | allocated_discount_vnd |
   |   | cost_vnd |
 }
-dd ||--o{ fo
+dd ||--o{ fo : order_date
+dd |o--o{ fo : revenue_date
 dcu |o--o{ fo
 ds |o--o{ fo
 dc |o--o{ fo
 dst |o--o{ fo
-fo ||--|{ foi
-dp ||--o{ foi
+fo ||--o{ foi
+dp |o--o{ foi
 dv ||--o{ foi
-dd |o--o{ foi
-dp ||--|{ dv
+dd ||--o{ foi : order_date
+dd |o--o{ foi : revenue_date
+dp ||--o{ dv
 @enduml

@@ -1,0 +1,27 @@
+@startuml activity-batch-extract
+!include _style.iuml
+start
+:Nhận bảng nguồn và mốc chạy từ Airflow;
+:Mở giao dịch đọc PostgreSQL\n(REPEATABLE READ);
+if (Chế độ nạp?) then (Toàn bộ)
+  :Lọc created_at < run_after;
+else (Gia tăng)
+  :Kiểm tra lược đồ nguồn\nvà chọn cột đã có trong Bronze;
+  :Lọc theo cột cursor trong khoảng kỳ chạy;
+endif
+:Xóa dữ liệu Staging cũ của bảng;
+note right
+  Khi đọc hoặc ghi lỗi, tác vụ thất bại.
+  Lần retry trích lại bảng từ đầu.
+end note
+repeat
+  :Đọc tối đa 10.000 dòng\nqua con trỏ phía máy chủ;
+  :Chuyển sang Arrow, thêm _ingested_at\nvà gom vào bộ đệm;
+  if (Đủ 200.000 dòng?) then (Có)
+    :Ghi lô vào Iceberg Staging\nvà làm rỗng bộ đệm;
+  endif
+repeat while (Lần đọc vừa rồi đủ 10.000 dòng?) is (Có) not (Không)
+:Ghi phần còn lại nếu có;
+:Kết thúc giao dịch đọc và báo số dòng đã ghi;
+stop
+@enduml

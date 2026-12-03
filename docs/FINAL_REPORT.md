@@ -22,7 +22,7 @@ Kiến trúc **Data Lakehouse** kết hợp chi phí thấp và khả năng mở
 2. **Mục tiêu cụ thể**:
    * Xây dựng hệ thống giao dịch nguồn: API nghiệp vụ FastAPI cho bán hàng trực tuyến, bán hàng tại quầy (POS), kho, giao vận và đổi trả, dùng chung một cơ sở dữ liệu PostgreSQL 16 gồm 28 bảng.
    * Thiết kế và triển khai Data Lakehouse phân tầng Medallion (Staging – Bronze – Silver – Gold) trên định dạng bảng mở Apache Iceberg, lưu trữ MinIO S3 và catalog Apache Polaris (Iceberg REST Catalog).
-   * Xây dựng bốn đường ống Airflow: nạp toàn bộ (init), nạp gia tăng hằng ngày (incremental), đồng bộ dòng bị xoá và thay đổi lược đồ (sync), xoá cứng chủ động (purge). Thiết kế theo khóa và mốc tiến độ để hỗ trợ chạy lại.
+   * Xây dựng năm DAG Airflow: nạp toàn bộ (init), nạp danh mục hằng ngày (full daily), nạp giao dịch gia tăng hằng ngày (incremental daily), đồng bộ dòng bị xóa và thay đổi lược đồ (sync), và xóa dòng đã đánh dấu (purge). Thiết kế theo khóa và mốc tiến độ để hỗ trợ chạy lại.
    * Xây dựng mô hình dữ liệu phân tích Star Schema bằng dbt trên Trino, gồm 7 bảng Dimension, 6 bảng Fact và 14 Data Mart, kèm đối soát với nguồn và kiểm tra chất lượng dữ liệu.
    * Tự quản trị quyền truy cập Lakehouse: mỗi workload một danh tính Polaris, credential lưu trữ tạm cấp theo từng bảng, Trino tách quyền đọc/ghi; trực quan hóa bằng Apache Superset.
 
@@ -70,7 +70,7 @@ Phần lớn công trình dừng ở lý thuyết, dùng tập dữ liệu tĩnh
 
 3. **Sản phẩm phân tích và báo cáo (BI)**:
    * Mô hình Star Schema gồm 7 dimension, 6 fact và 14 mart, cùng 2 seed (`delivery_sla`, `calendar_events`).
-   * Tám dashboard Apache Superset đã publish, gồm 67 biểu đồ và 24 dataset trên 14 mart OLTP Gold và lớp Lakehouse/Bronze, dùng giao diện D&K Preset Teal với logo D&K Analytics, thẻ KPI so sánh tháng trước kèm đường xu hướng, bố cục theo tab và bộ lọc tích hợp, kèm phân quyền RBAC theo vai trò và RLS theo cửa hàng. Dashboard nghiệp vụ báo cáo trên lịch sử do generator sinh, dừng ở mốc `SUPERSET_HISTORY_END`.
+   * Tám dashboard Apache Superset được đồng bộ và công bố bằng `make superset-sync`, gồm 67 biểu đồ và 24 định nghĩa dataset trên 14 mart OLTP Gold và các nguồn kỹ thuật Lakehouse/Bronze. Dashboard dùng giao diện D&K Preset Teal với logo D&K Analytics, thẻ KPI so sánh tháng trước kèm đường xu hướng, bố cục theo tab, bộ lọc tích hợp, RBAC theo vai trò và RLS theo cửa hàng. Dashboard nghiệp vụ có thể giới hạn ngày báo cáo theo lịch sử do generator sinh bằng `SUPERSET_HISTORY_END`.
 
 4. **Sản phẩm tài liệu kỹ thuật**:
    * Báo cáo đồ án, tài liệu kiến trúc, hợp đồng dữ liệu, cài đặt, vận hành và thiết kế trong thư mục `docs/`.
@@ -89,11 +89,11 @@ Khi mở rộng sang bán hàng đa kênh (Omnichannel), doanh nghiệp kết h�
 
 ### **2.1.2. Quy trình quản lý bán hàng, đơn hàng và tồn kho**
 
-Bán hàng thời trang đòi hỏi quản lý theo biến thể (SKU) màu sắc và kích cỡ. Dù khách đặt online hay mua tại quầy, hệ thống đều thực hiện cùng các bước: xác thực giá bán, áp dụng mã giảm giá hợp lệ và kiểm tra tồn kho khả dụng.
+Bán hàng thời trang đòi hỏi quản lý theo biến thể (SKU) màu sắc và kích cỡ. Cả checkout online và POS đều kiểm tra giá bán và tồn kho khả dụng. Checkout online cho phép áp dụng mã giảm giá hợp lệ. POS ghi nhận giá bán tại quầy với số tiền giảm giá bằng 0.
 
 Vòng đời đơn hàng tách ba luồng trạng thái liên kết với nhau:
 1. **Trạng thái đơn hàng** (chờ xử lý, đã xác nhận, đang xử lý, hoàn thành, đã hủy).
-2. **Trạng thái thanh toán** (chưa thanh toán, đã thanh toán, hoàn tiền một phần, hoàn tiền toàn bộ).
+2. **Trạng thái thanh toán** (chờ thanh toán, thành công, thất bại). Các khoản hoàn tiền được lưu riêng và liên kết với bản ghi thanh toán.
 3. **Trạng thái giao nhận** (chờ lấy hàng, đang giao, giao thành công, giao thất bại).
 
 Cách tách này giúp xử lý đúng các trường hợp COD, hủy đơn và đổi trả mà không ghi nhận sai thời điểm doanh thu. Với tồn kho, mọi biến động (nhập, xuất bán online, bán tại quầy, hoàn trả, điều chỉnh) được ghi vào sổ cái `inventory_transactions`; số dư tồn bằng tồn đầu cộng tổng sổ cái theo biến thể và vị trí.
@@ -128,13 +128,13 @@ Giao diện là **Streamlit** [2] (Platform Console), chạy cùng container v�
 
 Cơ sở dữ liệu giao dịch là **PostgreSQL 16** [4]: giao dịch ACID, khóa mức dòng và đọc nhất quán qua MVCC (Multi-Version Concurrency Control). Thời gian lưu kiểu `TIMESTAMPTZ` (UTC), UUID lưu kiểu UUID gốc, trạng thái được ràng buộc bằng CHECK, khóa ngoại và UNIQUE.
 
-Tầng ứng dụng dùng **SQLAlchemy 2.0 ORM** [5]; lược đồ `database/schema.sql` được sinh từ ORM và kiểm tra khớp trong CI. Để tránh bán vượt tồn khi nhiều người mua cùng lúc, checkout chạy trong một giao dịch READ COMMITTED, khóa dòng tồn kho bằng `SELECT ... FOR UPDATE`, và tự thử lại có giới hạn khi gặp deadlock, lỗi tuần tự hóa hoặc khóa không lấy được. Lỗi kết nối không được thử lại tự động vì kết quả commit khi đó không xác định.
+Tầng ứng dụng dùng **SQLAlchemy 2.0 ORM** [5]; lược đồ `database/schema.sql` được sinh từ ORM và có thể đối chiếu bằng lệnh kiểm tra lược đồ trong mục 4.2.1. Để tránh bán vượt tồn khi nhiều người mua cùng lúc, checkout chạy trong một giao dịch READ COMMITTED, khóa dòng tồn kho bằng `SELECT ... FOR UPDATE`, và tự thử lại có giới hạn khi gặp deadlock, lỗi tuần tự hóa hoặc khóa không lấy được. Lỗi kết nối không được thử lại tự động vì kết quả commit khi đó không xác định.
 
 ### **2.2.3. Xác thực, phân quyền và bảo mật hệ thống**
 
 Mật khẩu được băm bằng **Argon2id**, thuật toán thắng Password Hashing Competition, chống tấn công vét cạn bằng GPU. Thông tin đăng nhập nằm trong bảng riêng `customer_credentials`, không bao giờ được nạp vào Lakehouse.
 
-Xác thực dùng JSON Web Token (JWT) trong **cookie HttpOnly**, chống đánh cắp token qua XSS; mọi yêu cầu thay đổi trạng thái cần CSRF token [6]. Quyền truy cập theo mô hình RBAC kết hợp phạm vi cửa hàng: tài khoản có một trong các vai trò `customer`, `admin`, `system_admin`, `store_manager`, `sales_manager`, `marketing_manager`, `inventory_manager` và `operations_manager`. Route kiểm tra vai trò cùng cửa hàng được phân công.
+Xác thực dùng JSON Web Token (JWT) trong **cookie HttpOnly**, chống đánh cắp token qua XSS; các thao tác ghi dùng phiên cookie đã xác thực yêu cầu CSRF token [6]. Quyền truy cập theo mô hình RBAC kết hợp phạm vi cửa hàng: tài khoản có một trong các vai trò `customer`, `admin`, `system_admin`, `store_manager`, `sales_manager`, `marketing_manager`, `inventory_manager` và `operations_manager`. Route kiểm tra vai trò cùng cửa hàng được phân công.
 
 ## **2.3. Kiến trúc và công nghệ lưu trữ Data Lakehouse**
 
@@ -235,13 +235,19 @@ Ban giám đốc và các bộ phận thiếu một nơi phân tích tập trung
 
 ### **3.1.2. Tác nhân và phạm vi hệ thống**
 
+Ranh giới **Hệ thống thương mại điện tử và nền tảng dữ liệu D&K** bao gồm API bán hàng, Streamlit Console, pipeline dữ liệu, quản trị quyền Lakehouse và BI. Nghiệp vụ mua hàng trực tuyến được triển khai qua API và có thể trình diễn bằng Console. Airflow điều phối các tác vụ bên trong phân hệ pipeline.
+
 | Tác nhân | Trách nhiệm và nhu cầu khai thác |
 |---|---|
 | **Khách hàng (Customer)** | Duyệt sản phẩm theo màu/size, quản lý giỏ hàng, đặt hàng, thanh toán VietQR/COD, theo dõi đơn, đánh giá và yêu cầu đổi trả. |
-| **Nhân viên cửa hàng và kho** | Bán hàng tại quầy qua API POS, tra cứu tồn kho, nhập hàng và kiểm định hàng hoàn. |
-| **Nhân viên giao nhận** | Hồ sơ trong `delivery_staff`; các lần giao và tiền COD được ghi nhận trên vận đơn. |
-| **Cấp quản lý** | Xem báo cáo doanh thu, lợi nhuận, kho vận, giao vận, khách hàng trên Superset. |
-| **Kỹ sư dữ liệu và quản trị nền tảng** | Vận hành DAG Airflow, xử lý thay đổi nguồn, quản trị quyền Polaris và cấp credential cho workload qua Console. |
+| **Quản lý cửa hàng** | Bán hàng tại quầy qua API POS, tra cứu và điều chỉnh tồn kho tại cửa hàng được phân công. |
+| **Quản lý kho** | Quản lý sản phẩm và ghi nhận nhập hàng vào kho. |
+| **Quản trị viên nghiệp vụ** | Xử lý đơn hàng, vận đơn và đổi trả, quản lý trạng thái tài khoản và quyền sử dụng COD. Có quyền thao tác POS, nhập hàng, điều chuyển hàng và điều chỉnh tồn kho cửa hàng. |
+| **Kỹ sư dữ liệu** | Mô phỏng giao dịch qua Console để kiểm chứng luồng dữ liệu, vận hành DAG và xử lý thay đổi ở nguồn. |
+| **Quản trị nền tảng** | Dùng tài khoản bootstrap để quản lý quyền trên Polaris và cấp credential cho workload qua Console. |
+| **Người xem BI** | Xem báo cáo Superset theo vai trò, với phạm vi dữ liệu theo cửa hàng khi áp dụng RLS. |
+
+Hệ thống lưu hồ sơ nhân viên giao nhận trong `delivery_staff`. Quản trị viên nghiệp vụ ghi nhận các lần giao và thu hộ COD qua API quản lý đơn hàng.
 
 ### **3.1.3. Yêu cầu chức năng**
 
@@ -269,148 +275,324 @@ Ban giám đốc và các bộ phận thiếu một nơi phân tích tập trung
 
 ## **3.2. Phân tích chức năng và quy trình nghiệp vụ**
 
-Phân tích đi từ tổng quát tới chi tiết: sơ đồ use case tổng quát chia hệ thống thành bốn phân hệ, mỗi phân hệ có sơ đồ use case riêng và bảng đặc tả cho các use case chính. Sơ đồ phân tích và thiết kế dùng ký hiệu UML 2.5, ERD dùng ký hiệu crow's foot (mã nguồn PlantUML ở `assets/report/uml/`); sơ đồ kiến trúc hạ tầng vẽ kèm logo công nghệ (mã nguồn `assets/report/arch/render.py`).
+Các sơ đồ use case mô tả hiện trạng triển khai. Sơ đồ tổng quát dùng ranh giới toàn hệ thống. Các sơ đồ chi tiết dùng ranh giới của từng phân hệ. Polaris và credential-exporter là tác nhân hỗ trợ của Console quản trị quyền, gồm giao diện và API quản trị. Trino là tác nhân hỗ trợ của Superset. Sơ đồ use case dùng ký hiệu UML 2.5.1, ERD dùng ký hiệu crow's foot (mã nguồn PlantUML ở `assets/report/uml/`). Sơ đồ kiến trúc hạ tầng vẽ kèm logo công nghệ (mã nguồn `assets/report/arch/render.py`).
 
-Bảng đặc tả use case gồm các mục: mã, tên, tác nhân, mô tả, tiền điều kiện, kích hoạt, luồng chính, luồng thay thế hoặc ngoại lệ, hậu điều kiện.
+Mỗi use case trên sơ đồ phân hệ có một mã và một bảng đặc tả. Bảng ở mục 3.2.1 liên kết các mục tiêu tổng quát với mã đặc tả chi tiết.
 
 ### **3.2.1. Sơ đồ use case tổng quát**
 
 ![Sơ đồ use case tổng quát](../assets/report/uc-overview.svg)
 
-| Phân hệ | Use case tổng quát | Tác nhân chính | Chi tiết |
+| Phân hệ | Use case tổng quát | Tác nhân chính | Đặc tả chi tiết |
 |---|---|---|---|
-| **Nguồn giao dịch** | Mua hàng online; bán hàng, vận hành cửa hàng và kho; mô phỏng nghiệp vụ qua API | Khách hàng, nhân viên cửa hàng, quản trị viên, kỹ sư dữ liệu | Mục 3.2.2 |
-| **Pipeline dữ liệu** | Nạp và xử lý dữ liệu Lakehouse | Kỹ sư dữ liệu, bộ lập lịch Airflow | Mục 3.2.3 |
-| **Quản trị quyền** | Quản trị quyền Lakehouse | Quản trị nền tảng | Mục 3.2.4 |
-| **BI** | Xem dashboard phân tích | Người xem BI | Mục 3.2.5 |
+| **Nguồn giao dịch** | Mua hàng trực tuyến | Khách hàng | UC-12, UC-13, UC-01, UC-14, UC-15, UC-03 |
+| **Nguồn giao dịch** | Bán hàng tại quầy | Quản lý cửa hàng, quản trị viên nghiệp vụ | UC-02 |
+| **Nguồn giao dịch** | Quản lý tồn kho | Quản lý cửa hàng, quản lý kho, quản trị viên nghiệp vụ | UC-16, UC-22 |
+| **Nguồn giao dịch** | Xử lý đơn hàng và đổi trả | Quản trị viên nghiệp vụ | UC-17, UC-18 |
+| **Nguồn giao dịch** | Quản lý tài khoản khách hàng | Quản trị viên nghiệp vụ | UC-20 |
+| **Nguồn giao dịch** | Mô phỏng giao dịch nghiệp vụ | Kỹ sư dữ liệu | UC-04 |
+| **Pipeline dữ liệu** | Nạp và xử lý dữ liệu | Kỹ sư dữ liệu | UC-05, UC-06, UC-07, UC-08, UC-23, UC-24 |
+| **Quản trị quyền** | Quản lý quyền truy cập dữ liệu | Quản trị nền tảng | UC-09, UC-10, UC-25, UC-26, UC-27 |
+| **BI** | Xem báo cáo phân tích | Người xem BI | UC-11 |
 
-Phân hệ nguồn giao dịch là công cụ tạo dữ liệu nguồn có ràng buộc nghiệp vụ thật cho Lakehouse; trọng tâm của đề tài là ba phân hệ còn lại.
+Quản lý sản phẩm (UC-19) và quản lý mã giảm giá (UC-21) được thể hiện ở sơ đồ chi tiết nguồn giao dịch, mục 3.2.2.
+
+Phân hệ nguồn giao dịch tạo dữ liệu có ràng buộc nghiệp vụ cho Lakehouse. Kỹ sư dữ liệu chạy các kịch bản trên Console để tạo giao dịch qua API và kiểm chứng dữ liệu đi từ nguồn tới báo cáo. Trọng tâm đề tài là nạp, xử lý, phân quyền và khai thác dữ liệu.
 
 ### **3.2.2. Phân hệ nguồn giao dịch**
 
 ![Sơ đồ use case phân hệ nguồn giao dịch](../assets/report/uc-source.svg)
 
-Quản trị viên kế thừa các use case của nhân viên cửa hàng và quản lý kho. Thanh toán là phần bắt buộc của đặt hàng (`<<include>>`); áp mã giảm giá là phần mở rộng tùy chọn (`<<extend>>`).
+Phân hệ này gồm API giao dịch và phần mô phỏng qua Streamlit Console. Quản lý cửa hàng thao tác POS và điều chỉnh tồn tại cửa hàng được phân công. Quản lý kho phụ trách nhập hàng và quản lý sản phẩm. Quản trị viên nghiệp vụ tra cứu, đổi trạng thái tài khoản khách hàng và khôi phục quyền COD. Khách hàng có thể xem đơn, hủy đơn hoặc xác nhận đã nhận hàng tùy trạng thái đơn.
 
-**Bảng 3.1. Đặc tả UC-01 Đặt hàng online**
+API đặt hàng mặc định dùng VietQR khi yêu cầu không có trường phương thức thanh toán. VietQR ghi nhận thanh toán khi đặt hàng, còn COD chờ thu tiền khi giao. Khách có thể gửi mã giảm giá để hệ thống áp dụng trước khi tính tổng tiền.
+
+**Bảng 3.1. Đặc tả UC-01 Đặt hàng trực tuyến**
 
 | Mục | Nội dung |
 |---|---|
-| **Mã, tên** | UC-01, Đặt hàng online |
+| **Mã, tên** | UC-01, Đặt hàng trực tuyến |
 | **Tác nhân** | Khách hàng |
 | **Mô tả** | Khách chuyển giỏ hàng thành đơn, thanh toán VietQR hoặc chọn COD. |
 | **Tiền điều kiện** | Khách đã đăng nhập; giỏ có ít nhất một biến thể. |
 | **Kích hoạt** | `POST /api/v1/checkout` kèm header `Idempotency-Key`; có thể gọi `POST /api/v1/checkout/quote` trước để xem giá. |
-| **Luồng chính** | 1. Kiểm tra phiên, CSRF và `Idempotency-Key`.<br>2. Khóa dòng tồn kho của các biến thể (`FOR UPDATE`) và kiểm tra đủ hàng.<br>3. Áp mã giảm giá nếu có (UC mở rộng), ghi `coupon_redemptions`.<br>4. Tạo `orders`, `order_items` (chụp giá bán và giá vốn), `payments`, `order_status_history`.<br>5. Trừ tồn, ghi `inventory_transactions`.<br>6. Commit một lần: VietQR tạo đơn `paid`, COD tạo đơn `confirmed` với thanh toán `pending`. |
-| **Luồng thay thế, ngoại lệ** | 1a. Gửi lại cùng key: trả đơn đã tạo, không tạo đơn mới; key của khách khác trả 409.<br>1b. Khách bị khóa COD chọn COD: từ chối, gợi ý VietQR.<br>2a. Thiếu hàng hoặc mã không hợp lệ: trả lỗi, không thay đổi dữ liệu.<br>6a. Deadlock hoặc hết thời gian chờ khóa: chạy lại cả giao dịch, số lần có giới hạn. |
+| **Luồng chính** | 1. Kiểm tra phiên, CSRF và `Idempotency-Key`.<br>2. Đọc phương thức thanh toán, mặc định VietQR. Khóa dòng tồn kho của các biến thể (`FOR UPDATE`) và kiểm tra đủ hàng.<br>3. Tính tổng tiền đơn hàng.<br>4. Tạo `orders`, `order_items` (chụp giá bán và giá vốn), `payments`, `order_status_history`.<br>5. Trừ tồn, ghi `inventory_transactions`.<br>6. Commit một lần: VietQR tạo đơn `paid`, COD tạo đơn `confirmed` với thanh toán `pending`. |
+| **Luồng thay thế, ngoại lệ** | 1a. Gửi lại cùng key: trả đơn đã tạo, không tạo đơn mới; key của khách khác trả 409.<br>2a. Khách bị khóa COD chọn COD: từ chối, gợi ý VietQR.<br>2b. Thiếu hàng: trả lỗi, không thay đổi dữ liệu.<br>3a. Khi yêu cầu có mã giảm giá, kiểm tra và áp dụng mã trước khi tính tổng tiền. Ghi `coupon_redemptions` khi tạo đơn.<br>3b. Mã không hợp lệ: trả lỗi, không thay đổi dữ liệu.<br>6a. Deadlock hoặc hết thời gian chờ khóa: chạy lại cả giao dịch, số lần có giới hạn. |
 | **Hậu điều kiện** | Đơn, thanh toán và sổ cái kho nhất quán; các dòng mới có `created_at`, `updated_at` cho DAG incremental nạp. |
 
-**Bảng 3.2. Đặc tả UC-02 Bán tại quầy (POS)**
+**Bảng 3.2. Đặc tả UC-02 Bán hàng tại quầy**
 
 | Mục | Nội dung |
 |---|---|
-| **Mã, tên** | UC-02, Bán tại quầy |
-| **Tác nhân** | Nhân viên cửa hàng (vai trò thuộc nhóm nhân viên) |
-| **Mô tả** | Nhân viên bán hàng trực tiếp tại một cửa hàng đang hoạt động. |
-| **Tiền điều kiện** | Nhân viên đã đăng nhập; cửa hàng đang hoạt động và có tồn. |
+| **Mã, tên** | UC-02, Bán hàng tại quầy |
+| **Tác nhân** | Quản lý cửa hàng, quản trị viên nghiệp vụ |
+| **Mô tả** | Tác nhân tạo giao dịch bán hàng trực tiếp tại một cửa hàng đang hoạt động. |
+| **Tiền điều kiện** | Tác nhân đã đăng nhập. Cửa hàng đang hoạt động, có tồn và thuộc phạm vi POS của tài khoản. |
 | **Kích hoạt** | `POST /api/v1/pos/transactions` (tra cứu bằng `GET /api/v1/pos/products`). |
 | **Luồng chính** | 1. Kiểm tra vai trò, CSRF và cửa hàng.<br>2. Khóa và kiểm tra tồn `store_inventory` của cửa hàng.<br>3. Tạo đơn kênh POS, dòng đơn, thanh toán và lịch sử trạng thái.<br>4. Trừ tồn cửa hàng, ghi sổ cái.<br>5. Đơn chuyển thẳng `completed`. |
-| **Luồng thay thế, ngoại lệ** | 2a. Thiếu hàng tại cửa hàng: từ chối, không ghi dữ liệu.<br>3a. Gửi lại: khóa idempotency dạng `pos:<order_number>` chặn tạo trùng. |
+| **Luồng thay thế, ngoại lệ** | 2a. Thiếu hàng hoặc biến thể không bán được: từ chối giao dịch.<br>3a. Số tiền khách trả bằng tiền mặt thấp hơn tổng tiền: từ chối giao dịch. |
 | **Hậu điều kiện** | Đơn hoàn tất, doanh thu ghi nhận trong ngày; dữ liệu đi vào `mart_pos_hourly` và `mart_sales_daily`. |
 
-**Bảng 3.3. Đặc tả UC-03 Đổi trả và hoàn tiền**
+**Bảng 3.3. Đặc tả UC-03 Yêu cầu đổi trả**
 
 | Mục | Nội dung |
 |---|---|
-| **Mã, tên** | UC-03, Yêu cầu đổi trả; Duyệt đổi trả, hoàn tiền |
-| **Tác nhân** | Khách hàng; quản trị viên |
-| **Mô tả** | Khách trả hoặc đổi hàng; quản trị viên duyệt, nhận, kiểm định và hoàn tiền. |
-| **Tiền điều kiện** | Đơn ở trạng thái `delivered` hoặc `completed` và còn trong 7 ngày đổi trả. |
-| **Kích hoạt** | `POST /api/v1/orders/{order_number}/returns` |
-| **Luồng chính** | 1. Khách tạo yêu cầu kèm dòng hàng, lý do và loại xử lý; yêu cầu ở `pending_review`.<br>2. Quản trị viên duyệt (`/admin/returns/{code}/review`): `approved`.<br>3. Kho nhận hàng (`receive`): `goods_received`.<br>4. Kiểm định và xử lý (`inspect-and-resolve`): hàng đạt nhập lại kho, tạo `refunds` gắn yêu cầu hoặc đổi biến thể; yêu cầu `completed`. |
-| **Luồng thay thế, ngoại lệ** | 1a. Quá hạn hoặc đơn chưa giao: từ chối tạo yêu cầu.<br>1b. Khách huỷ trước khi duyệt: `cancelled`.<br>2a. Quản trị viên từ chối: `rejected`. |
-| **Hậu điều kiện** | Một hoàn tiền mỗi yêu cầu; dữ liệu đi vào `fact_return` và `mart_returns_daily`. |
+| **Mã, tên** | UC-03, Yêu cầu đổi trả |
+| **Tác nhân** | Khách hàng |
+| **Mô tả** | Gửi yêu cầu trả hàng và hoàn tiền cho các dòng hàng đã mua. |
+| **Tiền điều kiện** | Khách đăng nhập, là chủ đơn và đơn đã giao hoặc hoàn tất trong thời hạn 7 ngày đổi trả. |
+| **Kích hoạt** | Gọi `POST /api/v1/orders/{order_number}/returns` với `Idempotency-Key`. |
+| **Luồng chính** | 1. Chọn dòng hàng, số lượng trả, lý do và thông tin nhận tiền.<br>2. Hệ thống kiểm tra đơn và số lượng có thể trả.<br>3. Tạo yêu cầu `refund` ở trạng thái `pending_review` cùng các dòng hàng trả. |
+| **Luồng thay thế, ngoại lệ** | Yêu cầu quá hạn, thiếu điều kiện hoặc vượt số lượng được trả bị từ chối. Khách có thể hủy yêu cầu ở trạng thái `pending_review`. |
+| **Hậu điều kiện** | Khách nhận mã yêu cầu và có thể theo dõi trạng thái. Yêu cầu được chuyển sang luồng xử lý UC-18. |
 
-**Bảng 3.4. Đặc tả UC-04 Chạy kịch bản mô phỏng**
+**Bảng 3.4. Đặc tả UC-04 Mô phỏng giao dịch nghiệp vụ**
 
 | Mục | Nội dung |
 |---|---|
-| **Mã, tên** | UC-04, Chạy kịch bản mô phỏng |
+| **Mã, tên** | UC-04, Mô phỏng giao dịch nghiệp vụ |
 | **Tác nhân** | Kỹ sư dữ liệu |
-| **Mô tả** | Sinh giao dịch nguồn bằng cách gọi API thật thay cho thao tác tay trên storefront. |
+| **Mô tả** | Tạo giao dịch qua API để kiểm chứng dữ liệu từ nguồn tới các mart tương ứng. |
 | **Tiền điều kiện** | Stack đang chạy, có dữ liệu danh mục và tài khoản mô phỏng. |
 | **Kích hoạt** | Màn hình **Mô phỏng API** của Streamlit Console. |
 | **Luồng chính** | 1. Chọn một trong 8 kịch bản (mua hàng, giao thành công, giao thất bại, huỷ đơn, đánh giá, đổi trả, coupon, POS), số lượt, số lượng mỗi lượt và khoảng nghỉ.<br>2. Worker nền gọi API như khách và admin theo các bước của kịch bản.<br>3. Sau mỗi bước, đọc lại API để xác minh.<br>4. Hiển thị số lượt Đã xác minh, Thất bại, Chưa xác định. |
 | **Luồng thay thế, ngoại lệ** | 2a. Lỗi mạng sau khi gửi: lượt được đánh dấu Chưa xác định, không tự gửi lại; journal giữ idempotency key để tra cứu. |
 | **Hậu điều kiện** | Có giao dịch nguồn mới; mart liên quan đổi sau lần pipeline kế tiếp. |
 
+**Bảng 3.5. Đặc tả UC-12 Đăng ký, đăng nhập**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-12, Đăng ký, đăng nhập |
+| **Tác nhân** | Khách hàng |
+| **Mô tả** | Tạo tài khoản khách hàng hoặc mở phiên truy cập. |
+| **Tiền điều kiện** | Thông tin đăng ký hợp lệ hoặc tài khoản hiện có đang hoạt động. |
+| **Kích hoạt** | Gọi `POST /api/v1/auth/register` hoặc `POST /api/v1/auth/login`. |
+| **Luồng chính** | 1. Đăng ký bằng email, tên hiển thị và mật khẩu, hoặc gửi thông tin đăng nhập.<br>2. Hệ thống chuẩn hóa email, tạo tài khoản với mật khẩu đã băm hoặc kiểm tra thông tin đăng nhập.<br>3. API cấp cookie xác thực và CSRF. |
+| **Luồng thay thế, ngoại lệ** | Email đã đăng ký, thông tin đăng nhập sai hoặc tài khoản đã vô hiệu hóa dẫn tới yêu cầu bị từ chối. |
+| **Hậu điều kiện** | Khách có phiên xác thực để dùng giỏ hàng và đặt hàng. |
+
+**Bảng 3.6. Đặc tả UC-13 Duyệt sản phẩm, quản lý giỏ hàng**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-13, Duyệt sản phẩm, quản lý giỏ hàng |
+| **Tác nhân** | Khách hàng |
+| **Mô tả** | Tìm sản phẩm và chuẩn bị các biến thể muốn mua trong giỏ hàng. |
+| **Tiền điều kiện** | Khách có thể xem danh mục công khai. Các thao tác giỏ hàng cần phiên đăng nhập. |
+| **Kích hoạt** | Tra cứu `/api/v1/products`; đọc `/api/v1/cart` hoặc cập nhật dòng giỏ qua `/api/v1/cart/items/{variant_public_id}`. |
+| **Luồng chính** | 1. Duyệt danh mục và xem thông tin sản phẩm.<br>2. Chọn biến thể và số lượng.<br>3. Hệ thống tạo giỏ hoạt động khi thêm dòng đầu, lưu hoặc xóa dòng theo yêu cầu rồi trả giỏ hiện tại. |
+| **Luồng thay thế, ngoại lệ** | Biến thể không khả dụng hoặc thông tin không hợp lệ dẫn tới yêu cầu cập nhật bị từ chối. |
+| **Hậu điều kiện** | Giỏ phản ánh lựa chọn hiện tại. Tồn kho được kiểm tra lại khi đặt hàng theo UC-01. |
+
+**Bảng 3.7. Đặc tả UC-14 Theo dõi và quản lý đơn đã đặt**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-14, Theo dõi và quản lý đơn đã đặt |
+| **Tác nhân** | Khách hàng |
+| **Mô tả** | Xem đơn của mình, hủy đơn hoặc xác nhận nhận hàng khi trạng thái cho phép. |
+| **Tiền điều kiện** | Khách đã đăng nhập. Với thao tác trên một đơn, tài khoản phải là chủ đơn. |
+| **Kích hoạt** | Gọi `GET /api/v1/orders` hoặc API chi tiết; dùng `/cancel` hay `/complete` trên đơn khi cần đổi trạng thái. |
+| **Luồng chính** | 1. Xem danh sách hoặc mã đơn cụ thể.<br>2. API trả thông tin và trạng thái đơn của khách.<br>3. Với yêu cầu hủy hay xác nhận đã nhận hàng, hệ thống kiểm tra CSRF, khóa idempotency và trạng thái rồi ghi chuyển trạng thái. |
+| **Luồng thay thế, ngoại lệ** | Đơn không thuộc khách dẫn tới từ chối tra cứu. Đơn chỉ hủy được khi `paid` và xác nhận nhận hàng khi `delivered`; API từ chối chuyển trạng thái sai. |
+| **Hậu điều kiện** | Khách biết trạng thái hiện tại. Đơn đổi trạng thái có lịch sử tương ứng. |
+
+**Bảng 3.8. Đặc tả UC-15 Đánh giá sản phẩm**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-15, Đánh giá sản phẩm |
+| **Tác nhân** | Khách hàng |
+| **Mô tả** | Gửi đánh giá cho một dòng hàng đã mua. |
+| **Tiền điều kiện** | Khách là chủ đơn `completed`; dòng hàng thuộc đơn và chưa được đánh giá. |
+| **Kích hoạt** | Gọi `POST /api/v1/orders/{order_number}/items/{order_item_public_id}/review`. |
+| **Luồng chính** | 1. Gửi số sao từ 1 đến 5 và nội dung nếu có.<br>2. API kiểm tra chủ đơn, trạng thái và đánh giá trùng.<br>3. Lưu đánh giá ở trạng thái `approved`. |
+| **Luồng thay thế, ngoại lệ** | Đơn chưa hoàn tất, dòng hàng sai hoặc đã có đánh giá dẫn tới từ chối. |
+| **Hậu điều kiện** | Đánh giá được lưu và hiển thị trong danh sách đánh giá đã duyệt của sản phẩm. |
+
+**Bảng 3.9. Đặc tả UC-16 Nhập hàng**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-16, Nhập hàng |
+| **Tác nhân** | Quản lý kho; Quản trị viên nghiệp vụ |
+| **Mô tả** | Ghi nhận lô hàng nhập kho tổng và cập nhật tồn kho, giá vốn. |
+| **Tiền điều kiện** | Tài khoản có quyền nhập kho. Phiếu có ít nhất một dòng biến thể hợp lệ. |
+| **Kích hoạt** | Gọi `POST /api/v1/admin/inbound/receipts` với `Idempotency-Key`. |
+| **Luồng chính** | 1. Gửi lô, biến thể, số lượng và giá nhập.<br>2. Hệ thống tạo phiếu, khóa tồn liên quan và tính lại giá vốn bình quân.<br>3. Tăng tồn kho tổng, ghi dòng phiếu và bút toán nhập kho trong cùng giao dịch. |
+| **Luồng thay thế, ngoại lệ** | Biến thể không tồn tại làm giao dịch bị hủy. Gửi lại khóa đã dùng trả phiếu đã ghi nhận. |
+| **Hậu điều kiện** | Phiếu nhập hoàn tất, tồn và giá vốn phản ánh lô mới. |
+
+**Bảng 3.10. Đặc tả UC-17 Xử lý đơn hàng và cập nhật vận đơn**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-17, Xử lý đơn hàng và cập nhật vận đơn |
+| **Tác nhân** | Quản trị viên nghiệp vụ |
+| **Mô tả** | Xác nhận hoặc hủy đơn, xuất giao và ghi nhận kết quả giao hàng. |
+| **Tiền điều kiện** | Đã đăng nhập với quyền quản trị nghiệp vụ. Đơn tồn tại và có trạng thái phù hợp thao tác. |
+| **Kích hoạt** | Dùng các route `confirm`, `cancel`, `dispatch`, `deliver` hoặc `failed-delivery` dưới `/api/v1/admin/orders/{order_number}`. |
+| **Luồng chính** | 1. Tra cứu chi tiết và chọn thao tác theo trạng thái.<br>2. API kiểm tra quyền, CSRF và điều kiện chuyển trạng thái.<br>3. Khi xuất giao, hệ thống ghi vận đơn. Khi ghi nhận kết quả, cập nhật đơn, vận đơn và khoản thu COD nếu áp dụng. |
+| **Luồng thay thế, ngoại lệ** | Chuyển trạng thái sai bị từ chối. Với lần giao thất bại, hệ thống ghi lần giao và xử lý theo quy tắc của đơn. |
+| **Hậu điều kiện** | Trạng thái đơn, lịch sử và thông tin giao vận phản ánh kết quả đã ghi nhận. |
+
+**Bảng 3.11. Đặc tả UC-18 Duyệt đổi trả, hoàn tiền**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-18, Duyệt đổi trả, hoàn tiền |
+| **Tác nhân** | Quản trị viên nghiệp vụ |
+| **Mô tả** | Duyệt yêu cầu, ghi nhận hàng trả và xác định số tiền hoàn. |
+| **Tiền điều kiện** | Đã đăng nhập với quyền quản trị nghiệp vụ. Có yêu cầu đổi trả từ UC-03. |
+| **Kích hoạt** | Dùng các route `review`, `receive` và `inspect-and-resolve` dưới `/api/v1/admin/returns/{return_code}`. |
+| **Luồng chính** | 1. Duyệt yêu cầu để chuyển sang `approved`.<br>2. Ghi nhận kho nhận hàng, chuyển sang `goods_received`.<br>3. Ghi kết quả kiểm định. Hàng đạt được nhập lại kho và hệ thống ghi khoản hoàn nếu đủ điều kiện. |
+| **Luồng thay thế, ngoại lệ** | Quản trị viên có thể từ chối yêu cầu khi duyệt. Hàng không đạt kiểm định không được nhập lại theo luồng hàng đạt. API từ chối thao tác sai trạng thái. |
+| **Hậu điều kiện** | Yêu cầu hoàn tất hoặc bị từ chối. Mỗi yêu cầu có tối đa một bản ghi hoàn tiền. |
+
+**Bảng 3.12. Đặc tả UC-19 Quản lý sản phẩm**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-19, Quản lý sản phẩm |
+| **Tác nhân** | Quản lý kho; Quản trị viên nghiệp vụ |
+| **Mô tả** | Tạo sản phẩm cùng biến thể, cập nhật thông tin hoặc lưu trữ sản phẩm. |
+| **Tiền điều kiện** | Đã đăng nhập với quyền quản lý hàng hóa. Danh mục và biến thể phải hợp lệ. |
+| **Kích hoạt** | Dùng API `/api/v1/admin/products` và `/api/v1/admin/variants/{public_id}`. |
+| **Luồng chính** | 1. Tra cứu sản phẩm hoặc chọn tạo mới.<br>2. Hệ thống kiểm tra danh mục, thông tin biến thể và lưu thay đổi.<br>3. Với yêu cầu lưu trữ, hệ thống vô hiệu hóa sản phẩm và ghi lý do. |
+| **Luồng thay thế, ngoại lệ** | Danh mục sai, mã trùng, đối tượng không tồn tại hoặc thao tác không hợp lệ bị từ chối. |
+| **Hậu điều kiện** | Danh mục bán hàng và biến thể phản ánh thay đổi đã lưu. |
+
+**Bảng 3.13. Đặc tả UC-20 Quản lý tài khoản khách hàng**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-20, Quản lý tài khoản khách hàng |
+| **Tác nhân** | Quản trị viên nghiệp vụ |
+| **Mô tả** | Tra cứu tài khoản, đổi trạng thái hoặc khôi phục quyền sử dụng COD. |
+| **Tiền điều kiện** | Đã đăng nhập với quyền quản trị nghiệp vụ. Tài khoản đích tồn tại. |
+| **Kích hoạt** | Dùng `/api/v1/admin/customers`; gọi `/{customer_id}/reinstate-cod` khi cần khôi phục COD. |
+| **Luồng chính** | 1. Tìm tài khoản qua email.<br>2. Chọn cập nhật trạng thái hoặc gửi lý do khôi phục COD.<br>3. Hệ thống kiểm tra quyền và lưu thay đổi. |
+| **Luồng thay thế, ngoại lệ** | Hệ thống từ chối vô hiệu hóa chính tài khoản đang thao tác hoặc tài khoản quản trị. |
+| **Hậu điều kiện** | Trạng thái tài khoản hoặc quyền sử dụng COD đã được cập nhật. |
+
+**Bảng 3.14. Đặc tả UC-21 Quản lý mã giảm giá**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-21, Quản lý mã giảm giá |
+| **Tác nhân** | Quản trị viên nghiệp vụ |
+| **Mô tả** | Tạo, cập nhật hoặc lưu trữ mã giảm giá. |
+| **Tiền điều kiện** | Đã đăng nhập với quyền quản lý mã giảm giá. Quy tắc giảm giá và thời gian hiệu lực hợp lệ. |
+| **Kích hoạt** | Dùng `POST`, `PATCH` hoặc `DELETE` tại nhóm route `/api/v1/admin/coupons`. |
+| **Luồng chính** | 1. Nhập hoặc chọn mã cần sửa.<br>2. Hệ thống kiểm tra mã, loại giảm giá và các giới hạn.<br>3. Lưu thay đổi hoặc ghi lý do lưu trữ mã. |
+| **Luồng thay thế, ngoại lệ** | Mã đã tồn tại, mã không tìm thấy hoặc yêu cầu không phù hợp quy tắc cập nhật bị từ chối. |
+| **Hậu điều kiện** | Mã được quản lý theo cấu hình mới. Checkout chỉ áp dụng mã còn hợp lệ. |
+
+**Bảng 3.15. Đặc tả UC-22 Điều chỉnh tồn kho cửa hàng**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-22, Điều chỉnh tồn kho cửa hàng |
+| **Tác nhân** | Quản lý cửa hàng; Quản trị viên nghiệp vụ |
+| **Mô tả** | Điều chỉnh tồn thực tế của một biến thể tại một cửa hàng. |
+| **Tiền điều kiện** | Có bản ghi tồn tương ứng. Quản lý cửa hàng thao tác trong chi nhánh được phân công. |
+| **Kích hoạt** | Gọi `PATCH /api/v1/admin/branch-inventory` với cửa hàng, biến thể và số lượng tồn mới. |
+| **Luồng chính** | 1. Hệ thống kiểm tra phạm vi cửa hàng và khóa bản ghi tồn.<br>2. Tính chênh lệch giữa tồn mới và tồn hiện tại.<br>3. Cập nhật tồn và ghi bút toán `adjustment` khi có chênh lệch. |
+| **Luồng thay thế, ngoại lệ** | Sai phạm vi hoặc thiếu bản ghi tồn dẫn tới từ chối. Tồn mới bằng tồn hiện tại thì không phát sinh bút toán. |
+| **Hậu điều kiện** | Tồn cửa hàng và sổ cái phản ánh cùng một lần điều chỉnh. |
+
 ### **3.2.3. Phân hệ pipeline dữ liệu**
 
 ![Sơ đồ use case phân hệ pipeline dữ liệu](../assets/report/uc-pipeline.svg)
 
-Bộ lập lịch Airflow là tác nhân hệ thống kích hoạt các DAG chạy định kỳ; kỹ sư dữ liệu chạy các DAG thủ công, duyệt cột mới và theo dõi, chạy lại task.
+Kỹ sư dữ liệu khởi tạo Lakehouse, bật lịch nạp định kỳ, duyệt cột nguồn mới trong cấu hình và theo dõi các tác vụ. Airflow lập lịch nạp danh mục và giao dịch rồi kích hoạt đồng bộ thay đổi nguồn qua Asset. Khi cần, kỹ sư có thể kích hoạt đồng bộ thủ công hoặc chạy lại tác vụ lỗi. Đối soát, kiểm tra lược đồ và dựng Silver/Gold được mô tả trong đặc tả luồng và sơ đồ xử lý.
 
-**Bảng 3.5. Đặc tả UC-05 Khởi tạo Lakehouse**
+**Bảng 3.16. Đặc tả UC-05 Khởi tạo Lakehouse**
 
 | Mục | Nội dung |
 |---|---|
-| **Mã, tên** | UC-05, Khởi tạo Lakehouse (`lakehouse_oltp_init`) |
+| **Mã, tên** | UC-05, Khởi tạo Lakehouse |
 | **Tác nhân** | Kỹ sư dữ liệu |
 | **Mô tả** | Tạo namespace, bảng và nạp toàn bộ 19 bảng nguồn qua bốn tầng. |
 | **Tiền điều kiện** | Nguồn có dữ liệu; Polaris, MinIO, Trino sẵn sàng; full daily và incremental đang tạm dừng. |
-| **Kích hoạt** | Trigger DAG trên Airflow. |
-| **Luồng chính** | 1. Tạo namespace và bảng Iceberg.<br>2. Trích mọi dòng tạo trước mốc chạy vào staging.<br>3. Đối soát staging với nguồn (UC `<<include>>`).<br>4. Thay cả bảng Bronze trong một commit.<br>5. Dựng Silver và Gold bằng dbt (UC `<<include>>`), chạy data test.<br>6. Bảo trì Iceberg. |
+| **Kích hoạt** | Kích hoạt DAG `lakehouse_oltp_init` trên Airflow. |
+| **Luồng chính** | 1. Tạo namespace và bảng Iceberg.<br>2. Trích mọi dòng tạo trước mốc chạy vào staging.<br>3. Đối soát staging với nguồn.<br>4. Thay cả bảng Bronze trong một commit.<br>5. Dựng Silver và Gold bằng dbt, chạy data test.<br>6. Bảo trì Iceberg. |
 | **Luồng thay thế, ngoại lệ** | 3a. Lệch số dòng, tổng tiền hoặc số dư sổ kho: task lỗi, Bronze giữ nguyên.<br>5a. Silver lệch khóa với Bronze: Gold không chạy. |
 | **Hậu điều kiện** | Bốn namespace khớp nguồn tại mốc chạy; có thể bật lại các DAG hằng ngày. |
 
-![Sơ đồ hoạt động khởi tạo Lakehouse](../assets/report/activity-init.svg)
-
-**Bảng 3.6. Đặc tả UC-06 Nạp giao dịch gia tăng**
+**Bảng 3.17. Đặc tả UC-06 Vận hành nạp dữ liệu định kỳ**
 
 | Mục | Nội dung |
 |---|---|
-| **Mã, tên** | UC-06, Nạp giao dịch gia tăng (`lakehouse_oltp_incremental_daily`) |
-| **Tác nhân** | Bộ lập lịch Airflow; kỹ sư dữ liệu theo dõi |
-| **Mô tả** | Nạp 12 bảng giao dịch thay đổi trong ngày và cập nhật Gold. |
+| **Mã, tên** | UC-06, Vận hành nạp dữ liệu định kỳ |
+| **Tác nhân** | Kỹ sư dữ liệu |
+| **Mô tả** | Duy trì dữ liệu phân tích theo kỳ. Airflow nạp lại 7 bảng danh mục qua `lakehouse_oltp_full_daily` và nạp gia tăng 12 bảng giao dịch qua `lakehouse_oltp_incremental_daily`. |
 | **Tiền điều kiện** | UC-05 đã chạy xong. |
-| **Kích hoạt** | 03:00 hằng ngày (Asia/Ho_Chi_Minh), có catchup. |
-| **Luồng chính** | 1. Trích dòng có cursor trong data interval vào staging.<br>2. Upsert Bronze theo khóa.<br>3. Merge Silver.<br>4. Chờ full daily cùng ngày.<br>5. Merge fact, dựng lại dimension và mart, chạy data test.<br>6. Bảo trì Iceberg, phát Asset `lakehouse_oltp_loaded`. |
-| **Luồng thay thế, ngoại lệ** | 4a. Full daily chưa xong: task `wait_full_daily` chờ.<br>*a. Task lỗi: retry hoặc clear; staging được trích lại, mốc tiến độ chỉ tiến khi ghi xong.<br>5a. Data test Gold lỗi: chỉ cảnh báo. |
+| **Kích hoạt** | Kỹ sư bật hai DAG sau khi khởi tạo. Lịch Airflow chạy lúc 03:00 hằng ngày (Asia/Ho_Chi_Minh), có catchup. |
+| **Luồng chính** | 1. Full daily nạp lại danh mục. Incremental trích giao dịch theo data interval của lần chạy theo lịch.<br>2. Incremental upsert Bronze theo khóa rồi merge Silver.<br>3. Incremental chờ full daily cùng kỳ.<br>4. Merge fact, dựng lại dimension và mart, chạy data test.<br>5. Bảo trì Iceberg và phát Asset `lakehouse_oltp_loaded`. |
+| **Luồng thay thế, ngoại lệ** | 3a. Full daily chưa xong: task `wait_full_daily` chờ.<br>*a. Task lỗi: Airflow tự retry hoặc kỹ sư chạy lại tác vụ theo UC-24.<br>4a. Data test Gold lỗi: chỉ cảnh báo. |
 | **Hậu điều kiện** | Gold phản ánh giao dịch tới hết ngày; DAG sync được kích hoạt. |
 
-**Bảng 3.7. Đặc tả UC-07 Đồng bộ thay đổi nguồn**
+**Bảng 3.18. Đặc tả UC-07 Đồng bộ thay đổi nguồn**
 
 | Mục | Nội dung |
 |---|---|
-| **Mã, tên** | UC-07, Đồng bộ thay đổi nguồn (`lakehouse_oltp_sync`) |
-| **Tác nhân** | Bộ lập lịch Airflow; kỹ sư dữ liệu |
+| **Mã, tên** | UC-07, Đồng bộ thay đổi nguồn |
+| **Tác nhân** | Kỹ sư dữ liệu |
 | **Mô tả** | Áp thay đổi cột an toàn và đánh dấu dòng bị xoá ở nguồn. |
 | **Tiền điều kiện** | Bảng Bronze đã tồn tại. |
-| **Kích hoạt** | Asset `lakehouse_oltp_loaded` hoặc trigger tay. |
-| **Luồng chính** | 1. Kiểm tra lược đồ 19 bảng (UC `<<include>>`): thêm cột đã duyệt, nới kiểu.<br>2. Phát hiện dòng bị xoá ở 12 bảng giao dịch (UC `<<include>>`): đánh dấu `_is_deleted`, khôi phục khóa có lại.<br>3. Cập nhật Bronze, Silver, Gold và bảo trì. |
-| **Luồng thay thế, ngoại lệ** | 1a. Cột mới chưa duyệt: báo lỗi chờ kỹ sư duyệt (UC Duyệt cột mới).<br>1b. Cột bị bỏ hoặc đổi kiểu không tương thích: dừng kèm hướng xử lý. |
+| **Kích hoạt** | DAG `lakehouse_oltp_sync` chạy khi nhận Asset `lakehouse_oltp_loaded` hoặc do kỹ sư kích hoạt. |
+| **Luồng chính** | 1. Kiểm tra lược đồ 19 bảng: thêm cột đã duyệt, nới kiểu.<br>2. Phát hiện dòng bị xóa ở 12 bảng giao dịch: đánh dấu `_is_deleted`, khôi phục khóa có lại.<br>3. Cập nhật Bronze, Silver, Gold và bảo trì. |
+| **Luồng thay thế, ngoại lệ** | 1a. Cột mới chưa duyệt: báo lỗi chờ kỹ sư duyệt (UC-23 Duyệt cột nguồn mới).<br>1b. Cột bị bỏ hoặc đổi kiểu không tương thích: dừng kèm hướng xử lý. |
 | **Hậu điều kiện** | Bronze khớp lược đồ đã duyệt và tập khóa nguồn. |
 
-**Bảng 3.8. Đặc tả UC-08 Xoá cứng dòng đã xoá**
+**Bảng 3.19. Đặc tả UC-08 Xóa cứng dòng đã đánh dấu xóa**
 
 | Mục | Nội dung |
 |---|---|
-| **Mã, tên** | UC-08, Xoá cứng (`lakehouse_oltp_purge`) |
+| **Mã, tên** | UC-08, Xóa cứng dòng đã đánh dấu xóa |
 | **Tác nhân** | Kỹ sư dữ liệu |
-| **Mô tả** | Xoá hẳn các dòng đã xoá mềm khỏi Lakehouse. |
-| **Tiền điều kiện** | Có dòng `_is_deleted = true`; không DAG nào khác đang ghi. |
-| **Kích hoạt** | Trigger tay. |
-| **Luồng chính** | Xoá theo thứ tự Gold → Silver → Bronze, rồi bảo trì Iceberg. |
+| **Mô tả** | Xóa khỏi snapshot hiện hành các dòng đã được đánh dấu xóa mềm. |
+| **Tiền điều kiện** | Lần sync gần nhất đã thành công, incremental và sync đang rảnh. Nếu có dòng `_is_deleted = true`, purge sẽ xóa các dòng đó. |
+| **Kích hoạt** | Kỹ sư kích hoạt DAG `lakehouse_oltp_purge`. |
+| **Luồng chính** | Xóa theo thứ tự Gold → Silver → Bronze. Việc hết hạn snapshot và dọn tệp do các DAG có nhóm bảo trì xử lý. |
 | **Luồng thay thế, ngoại lệ** | Task lỗi: chạy lại cho cùng kết quả vì phép xoá theo cờ. |
-| **Hậu điều kiện** | Lakehouse không còn dòng đã xoá mềm. |
+| **Hậu điều kiện** | Snapshot hiện hành của các bảng được purge không còn dòng đã xóa mềm. Các snapshot cũ tuân theo chính sách lưu giữ Iceberg. |
+
+**Bảng 3.20. Đặc tả UC-23 Duyệt cột nguồn mới**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-23, Duyệt cột nguồn mới |
+| **Tác nhân** | Kỹ sư dữ liệu |
+| **Mô tả** | Quyết định đưa cột mới vào Lakehouse hay loại cột khỏi hợp đồng nạp. |
+| **Tiền điều kiện** | Phát hiện cột mới chưa có trong cấu hình nguồn và đã xác định nhu cầu khai thác. |
+| **Kích hoạt** | Xem lỗi schema và cập nhật hợp đồng trong `airflow/lakehouse/oltp/sources.py`. |
+| **Luồng chính** | 1. Xem loại dữ liệu và mục đích sử dụng của cột.<br>2. Khi chấp thuận, thêm cột vào `columns` và model Silver liên quan. Khi loại, ghi vào `excluded`.<br>3. Áp cấu hình rồi chạy lại tác vụ schema bị lỗi. |
+| **Luồng thay thế, ngoại lệ** | Cột chưa phân loại vẫn khiến kiểm tra dừng. Thay đổi kiểu phá vỡ cần xử lý theo quy trình lược đồ. |
+| **Hậu điều kiện** | Lần đồng bộ kế tiếp dùng danh sách cột đã duyệt. |
+
+**Bảng 3.21. Đặc tả UC-24 Theo dõi và chạy lại tác vụ**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-24, Theo dõi và chạy lại tác vụ |
+| **Tác nhân** | Kỹ sư dữ liệu |
+| **Mô tả** | Kiểm tra trạng thái pipeline và khôi phục công việc sau lỗi. |
+| **Tiền điều kiện** | Có quyền vận hành Airflow và có lần chạy DAG để theo dõi. |
+| **Kích hoạt** | Mở lần chạy DAG trong Airflow; dùng thao tác **Clear** khi cần chạy lại. |
+| **Luồng chính** | 1. Xem trạng thái, log và các tác vụ phụ thuộc.<br>2. Xác định nguyên nhân và xử lý lỗi đầu vào hoặc cấu hình.<br>3. Clear tác vụ lỗi và các tác vụ downstream cần chạy lại, rồi theo dõi kết quả. |
+| **Luồng thay thế, ngoại lệ** | Airflow có thể tự retry. Nếu đối soát trích xuất thất bại, chạy lại staging của bảng trước bước đối soát. |
+| **Hậu điều kiện** | Airflow ghi lại trạng thái và log của lần thực hiện. Các tác vụ thành công tiếp tục theo phụ thuộc của DAG. |
 
 ### **3.2.4. Phân hệ quản trị quyền Lakehouse**
 
 ![Sơ đồ use case phân hệ quản trị quyền](../assets/report/uc-access.svg)
 
-Chỉ tài khoản admin bootstrap đăng nhập được; mọi thao tác ghi cần CSRF và được ghi audit trước và sau khi gọi hệ thống ngoài.
+Console quản trị quyền dành cho tài khoản admin bootstrap. Phiên đăng nhập là điều kiện để thực hiện các use case trong hình. Hệ thống ghi nhật ký trước và sau thao tác quản trị. Quản trị nền tảng có thể tra cứu nhật ký trên Console.
 
-**Bảng 3.9. Đặc tả UC-09 Gán, gỡ quyền**
+**Bảng 3.22. Đặc tả UC-09 Gán, gỡ quyền**
 
 | Mục | Nội dung |
 |---|---|
@@ -423,7 +605,7 @@ Chỉ tài khoản admin bootstrap đăng nhập được; mọi thao tác ghi c
 | **Luồng thay thế, ngoại lệ** | 2a. Phiên hết hạn hoặc không phải admin bootstrap: 401/403, xoá phiên.<br>2b. Đối tượng hệ thống được bảo vệ: từ chối.<br>4a. Polaris từ chối: audit ghi `rejected`, hiện lỗi.<br>3a. Không ghi được audit: dừng, không gọi Polaris. |
 | **Hậu điều kiện** | Quyền mới có hiệu lực ở lần tải bảng kế tiếp của workload. |
 
-**Bảng 3.10. Đặc tả UC-10 Cấp credential cho workload**
+**Bảng 3.23. Đặc tả UC-10 Cấp credential cho workload**
 
 | Mục | Nội dung |
 |---|---|
@@ -436,21 +618,62 @@ Chỉ tài khoản admin bootstrap đăng nhập được; mọi thao tác ghi c
 | **Luồng thay thế, ngoại lệ** | 2a. Không có credential đã lưu: dừng, không tự reset hay xoay vòng.<br>4a. Không xác minh được kết quả: audit `unknown`, yêu cầu tải lại trạng thái. |
 | **Hậu điều kiện** | Workload dùng principal mới ở lần khởi động hoặc làm mới credential kế tiếp; xoá principal bị chặn khi còn gắn workload. |
 
+**Bảng 3.24. Đặc tả UC-25 Tra cứu principal, role và quyền**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-25, Tra cứu principal, role và quyền |
+| **Tác nhân** | Quản trị nền tảng; Apache Polaris (hệ thống) |
+| **Mô tả** | Xem danh tính, vai trò và liên kết quyền hiện có của Lakehouse. |
+| **Tiền điều kiện** | Có phiên quản trị bằng tài khoản bootstrap. Polaris truy cập được. |
+| **Kích hoạt** | Mở phần quản trị quyền trên Console, gọi `GET /api/v1/access/polaris`. |
+| **Luồng chính** | 1. API kiểm tra phiên quản trị.<br>2. Đọc trạng thái principal, role và quyền từ Polaris.<br>3. Trả thông tin để Console hiển thị. |
+| **Luồng thay thế, ngoại lệ** | API từ chối phiên sai quyền hoặc trả lỗi nếu không đọc được trạng thái Polaris. |
+| **Hậu điều kiện** | Quản trị viên thấy cấu hình quyền tại thời điểm truy vấn. |
+
+**Bảng 3.25. Đặc tả UC-26 Quản lý principal và role**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-26, Quản lý principal và role |
+| **Tác nhân** | Quản trị nền tảng; Apache Polaris (hệ thống) |
+| **Mô tả** | Tạo, cập nhật thuộc tính hoặc xóa principal và role hợp lệ. |
+| **Tiền điều kiện** | Có phiên quản trị bằng tài khoản bootstrap. Với sửa hoặc xóa, đối tượng cần thao tác đã tồn tại. |
+| **Kích hoạt** | Gọi `POST` hoặc `PATCH /api/v1/access/polaris/resources` từ Console. |
+| **Luồng chính** | 1. Chọn loại tài nguyên và thao tác.<br>2. API kiểm tra phiên, CSRF và đối tượng, ghi audit bắt đầu.<br>3. Thực hiện trên Polaris, ghi trạng thái kết quả và tải lại danh sách. |
+| **Luồng thay thế, ngoại lệ** | API từ chối tên trùng hoặc thao tác trên danh tính được bảo vệ. Khi xóa phải nhập đúng tên để xác nhận. Hệ thống chặn xóa principal còn gắn workload. |
+| **Hậu điều kiện** | Danh sách principal và role phản ánh kết quả thao tác, kèm nhật ký quản trị. |
+
+**Bảng 3.26. Đặc tả UC-27 Xem nhật ký quản trị**
+
+| Mục | Nội dung |
+|---|---|
+| **Mã, tên** | UC-27, Xem nhật ký quản trị |
+| **Tác nhân** | Quản trị nền tảng |
+| **Mô tả** | Xem các thao tác quản trị và trạng thái gần nhất. |
+| **Tiền điều kiện** | Có phiên quản trị bằng tài khoản bootstrap. |
+| **Kích hoạt** | Mở phần nhật ký trên Console, gọi `GET /api/v1/access/audit`. |
+| **Luồng chính** | 1. API kiểm tra quyền quản trị.<br>2. Đọc tối đa 50 dòng nhật ký gần nhất, mới nhất trước.<br>3. Console hiển thị thao tác và trạng thái. |
+| **Luồng thay thế, ngoại lệ** | Phiên sai quyền bị từ chối. Nếu chưa có tệp nhật ký, API trả danh sách rỗng. |
+| **Hậu điều kiện** | Quản trị viên có thể đối chiếu thao tác đã thực hiện với trạng thái ghi nhận. |
+
 ### **3.2.5. Phân hệ BI**
 
 ![Sơ đồ use case phân hệ BI](../assets/report/uc-bi.svg)
 
-**Bảng 3.11. Đặc tả UC-11 Xem dashboard theo vai trò**
+Quyền theo vai trò quyết định bộ báo cáo người xem có thể mở. Báo cáo cửa hàng áp dụng RLS cho dữ liệu chi nhánh. Dashboard Vận hành nền tảng dữ liệu cũng dùng luồng xem báo cáo này, với quyền do Superset cấu hình.
+
+**Bảng 3.27. Đặc tả UC-11 Xem báo cáo phân tích**
 
 | Mục | Nội dung |
 |---|---|
-| **Mã, tên** | UC-11, Xem dashboard theo vai trò |
+| **Mã, tên** | UC-11, Xem báo cáo phân tích |
 | **Tác nhân** | Người xem BI; Trino (hệ thống) |
 | **Mô tả** | Người xem mở các dashboard được cấp cho vai trò của mình. |
-| **Tiền điều kiện** | Tài khoản Superset có role BI; Gold đã được dựng. |
+| **Tiền điều kiện** | Tài khoản Superset có vai trò được cấp cho dashboard. Các dataset mà dashboard sử dụng đã sẵn sàng. |
 | **Kích hoạt** | Mở dashboard trên Superset. |
-| **Luồng chính** | 1. Superset kiểm tra role và gắn điều kiện RLS nếu có.<br>2. Gửi SQL tới Trino bằng `analytics_reader`.<br>3. Trino đọc bảng Gold qua Polaris và MinIO.<br>4. Vẽ biểu đồ; người xem lọc theo ngày, kênh, điểm bán (UC mở rộng). |
-| **Luồng thay thế, ngoại lệ** | 1a. Quản lý cửa hàng: RLS chỉ trả dữ liệu chi nhánh mình (UC Xem dashboard chi nhánh mình).<br>1b. Không có quyền: dashboard không hiển thị. |
+| **Luồng chính** | 1. Superset kiểm tra vai trò và gắn điều kiện RLS nếu có.<br>2. Gửi SQL tới Trino bằng `analytics_reader`.<br>3. Trino đọc dữ liệu qua Polaris và MinIO.<br>4. Superset hiển thị biểu đồ. |
+| **Luồng thay thế, ngoại lệ** | 1a. Với quản lý cửa hàng, RLS giới hạn các dataset cửa hàng theo chi nhánh được phân công.<br>1b. Tài khoản thiếu quyền truy cập: dashboard không hiển thị.<br>4a. Sau khi báo cáo hiển thị, người xem có thể áp dụng các bộ lọc được cấu hình cho dashboard. Superset cập nhật biểu đồ thuộc phạm vi bộ lọc. |
 | **Hậu điều kiện** | Không ghi dữ liệu. |
 
 ### **3.2.6. Sơ đồ tuần tự các luồng chính**
@@ -481,7 +704,7 @@ API không phải sản phẩm chính của đề tài. Nó là công cụ tạo
 
 ![Sơ đồ kiến trúc ứng dụng nguồn](../assets/report/architecture-web.svg)
 
-**Bảng 3.12. Nhóm API nghiệp vụ** (tiền tố `/api/v1`)
+**Bảng 3.28. Nhóm API nghiệp vụ** (tiền tố `/api/v1`)
 
 | Nhóm | Tiền tố | Tác nhân, quyền | Endpoint chính | Bảng nguồn được ghi | Gold liên quan |
 |---|---|---|---|---|---|
@@ -500,11 +723,11 @@ API không phải sản phẩm chính của đề tài. Nó là công cụ tạo
 | admin | `/admin` | Admin | Sản phẩm, biến thể; đơn (xác nhận, giao, giao thất bại); khách; tồn cửa hàng; bổ sung kho | `products`, `product_variants`, `orders`, `shipments`, `inventory`, `store_inventory`, `inventory_transactions` | `fact_shipment`, `fact_inventory_daily`, mart giao vận và tồn kho |
 | internal | `/internal/v1/orders/{n}/confirm` | Dịch vụ nội bộ, header secret | Xác nhận đơn | `order_status_history` | `fact_order` |
 
-**Bảng 3.13. Thiết kế dùng chung của API**
+**Bảng 3.29. Thiết kế dùng chung của API**
 
 | Vấn đề | Thiết kế |
 |---|---|
-| **Xác thực** | Mật khẩu băm Argon2id; JWT trong cookie HttpOnly; mọi request ghi kiểm tra `X-CSRF-Token` khớp cookie. |
+| **Xác thực** | Mật khẩu băm Argon2id; JWT trong cookie HttpOnly; route ghi dùng phiên cookie đã xác thực kiểm tra `X-CSRF-Token` khớp cookie. Đăng nhập và đăng ký thiết lập phiên, còn route xác nhận nội bộ dùng `X-Internal-Secret`. |
 | **Phân quyền** | Dependency của FastAPI theo nhóm vai trò: khách, nhân viên (7 vai trò), admin, marketing, kho; nhân viên cửa hàng bị giới hạn theo `store_id`. |
 | **Chống ghi trùng** | Checkout nhận header `Idempotency-Key`; thanh toán, chuyển trạng thái và POS dùng khóa idempotency riêng có ràng buộc UNIQUE. |
 | **Nhất quán giao dịch** | Mỗi nghiệp vụ là một giao dịch READ COMMITTED; khóa dòng tồn theo thứ tự cố định; thử lại có giới hạn khi deadlock hoặc hết thời gian chờ khóa. |
@@ -512,7 +735,7 @@ API không phải sản phẩm chính của đề tài. Nó là công cụ tạo
 | **Nhật ký truy cập** | Middleware ghi JSON theo hợp đồng `ecommerce.access` v1.0.0 ra stdout, che dữ liệu nhạy cảm, bỏ qua health check. |
 | **Lỗi** | Phản hồi lỗi chung dạng mã lỗi, thông điệp và `request_id`. |
 
-**Bảng 3.14. API quản trị quyền Lakehouse** (tiền tố `/api/v1/access`, chỉ admin bootstrap)
+**Bảng 3.30. API quản trị quyền Lakehouse** (tiền tố `/api/v1/access`, chỉ admin bootstrap)
 
 | Endpoint | Chức năng | Audit |
 |---|---|---|
@@ -562,34 +785,38 @@ Cơ sở dữ liệu PostgreSQL chuẩn hóa mức 3NF, gồm các cụm thực 
 
 ### **3.4.2. Thiết kế sơ đồ quan hệ thực thể (ERD)**
 
-ERD dùng ký hiệu crow's foot (Information Engineering): mỗi thực thể là một bảng hai cột: cột **Khóa** ghi `PK` (khóa chính), `FK` (khóa ngoại), `UQ` (duy nhất), cột **Cột** ghi tên cột; chỉ liệt kê khóa và các cột chính. Lực lượng (cardinality) ở hai đầu đường nối lấy từ khóa ngoại, NOT NULL và UNIQUE của lược đồ:
+ERD nguồn dùng ký hiệu crow's foot (Information Engineering). Cột **Khóa** ghi `PK` (khóa chính), `FK` (khóa ngoại) và `UQ` (duy nhất), còn cột **Cột** ghi tên trường. Mỗi hình chọn các bảng, khóa và cột liên quan đến nhóm nghiệp vụ. Cardinality thể hiện các ràng buộc khóa ngoại, NOT NULL và UNIQUE của PostgreSQL.
 
 | Ký hiệu ở đầu đường nối | Ý nghĩa | Ví dụ |
 |---|---|---|
 | `\|\|` | Đúng một | Mỗi dòng đơn thuộc đúng một đơn |
 | `\|o` | Không hoặc một | Đơn có thể không gắn khách (POS) |
-| `\|{` | Một hoặc nhiều | Mỗi đơn có ít nhất một dòng đơn |
+| `\|{` | Một hoặc nhiều | Nếu mô hình có ràng buộc tối thiểu một dòng con |
 | `o{` | Không hoặc nhiều | Một đơn có nhiều vận đơn |
 
-Hai sơ đồ thể hiện các liên kết khách hàng – đơn hàng – dòng đơn – biến thể; đơn hàng – thanh toán (một–một vì `payments.order_id` UNIQUE) – hoàn tiền; đơn hàng – vận đơn – lần giao; biến thể – tồn kho theo vị trí – sổ cái kho.
+Mỗi bản ghi thanh toán thuộc đúng một đơn, còn mỗi đơn có thể có từ không đến một thanh toán vì `payments.order_id` có ràng buộc UNIQUE. Khóa ngoại của dòng chi tiết xác định bản ghi cha. Yêu cầu có ít nhất một dòng khi tạo đơn, yêu cầu đổi trả hoặc phiếu nhập được kiểm tra trong luồng ứng dụng. Tồn kho tại cửa hàng dùng khóa chính ghép `(store_id, variant_id)` và khóa duy nhất `store_inventory_id`.
 
-![ERD nguồn: bán hàng, thanh toán, giao vận, hậu mãi](../assets/report/erd-conceptual-sales.svg)
+![ERD nguồn: bán hàng và thanh toán](../assets/report/erd-conceptual-sales.svg)
+
+![ERD nguồn: giao vận và hậu mãi](../assets/report/erd-conceptual-after-sales.svg)
 
 ![ERD nguồn: tồn kho và nhập hàng](../assets/report/erd-conceptual-stock.svg)
 
 ### **3.4.3. Thiết kế lớp miền nghiệp vụ (Class diagram)**
 
-Class diagram mô tả các lớp phần mềm của ứng dụng nguồn, khác với ERD mô tả bảng. Ngăn thuộc tính là bảng hai cột (**Khóa** và **Thuộc tính : kiểu**), lấy từ lớp ORM SQLAlchemy trong `api/models`; ngăn phương thức là hàm service của module thao tác trên lớp đó (`api/modules/*/service.py`). Quan hệ hợp thành (hình thoi đặc) dùng cho phần không tồn tại độc lập như dòng đơn, lịch sử trạng thái, dòng đổi trả; phụ thuộc `<<create>>` chỉ lớp tạo ra đơn hàng.
+Hai sơ đồ lớp trình bày các lớp ORM chính của ứng dụng nguồn. Các thuộc tính được chọn từ `api/models`, với `int?` cho khóa có thể rỗng. Quan hệ hợp thành (hình thoi đặc) biểu diễn dòng chi tiết thuộc một đối tượng cha. `CartItem` nối giỏ hàng với biến thể, còn `Refund` có thể liên kết với một yêu cầu đổi trả hoặc phát sinh khi hủy đơn. Các hàm xử lý giao dịch nằm ở tầng service trong `api/modules/*/service.py`.
 
-![Class diagram miền nghiệp vụ](../assets/report/class-domain.svg)
+![Sơ đồ lớp bán hàng và thanh toán](../assets/report/class-domain.svg)
 
-| Lớp | Trách nhiệm chính |
+![Sơ đồ lớp giao vận, hậu mãi và tồn kho](../assets/report/class-domain-operations.svg)
+
+| Lớp hoặc service | Trách nhiệm chính |
 |---|---|
-| `Cart` | Giữ dòng giỏ; báo giá và chuyển giỏ thành `Order` trong một giao dịch |
-| `Store` | Bán tại quầy, tạo `Order` kênh POS đã hoàn tất |
-| `Order` | Vòng đời đơn: xác nhận, giao, giao thất bại, hoàn tất, huỷ; mỗi lần chuyển ghi `OrderStatusHistory` |
-| `Payment`, `Refund` | Một thanh toán mỗi đơn; hoàn tiền khi huỷ hoặc đổi trả |
-| `ReturnRequest` | Quy trình đổi trả nhiều bước, sinh `Refund` và biến động kho |
+| `Cart`, `CartItem` | Lưu giỏ và từng biến thể đã chọn. Một biến thể có thể xuất hiện trong nhiều giỏ. |
+| `checkout.service`, `pos.service` | Checkout tạo đơn online từ giỏ. POS kiểm tra tồn cửa hàng và tạo đơn đã hoàn tất. |
+| `Order`, `OrderStatusHistory` | Lưu trạng thái hiện tại và lịch sử chuyển trạng thái của đơn. |
+| `Payment`, `Refund` | Mỗi đơn có tối đa một thanh toán. Các khoản hoàn khi hủy hoặc đổi trả được lưu riêng. |
+| `ReturnRequest`, `ReturnItem` | Lưu yêu cầu, trạng thái xử lý và từng dòng hàng được trả. |
 | `InventoryTransaction` | Sổ cái chỉ ghi thêm; mọi thay đổi tồn đều có một dòng |
 
 ### **3.4.4. Thiết kế lược đồ cơ sở dữ liệu vật lý PostgreSQL (28 bảng)**
@@ -618,7 +845,7 @@ Lược đồ vật lý `database/schema.sql` được sinh từ ORM, gồm **28
 | 18 | `product_reviews` | `review_id` | `updated_at` | Đánh giá sản phẩm |
 | 19 | `cities` | `city_id` | Full daily | Tỉnh/thành phố |
 | 20 | `stores` | `store_id` | Full daily | Cửa hàng |
-| 21 | `store_inventory` | `store_inventory_id` | Chỉ để đối soát | Tồn theo cửa hàng và biến thể |
+| 21 | `store_inventory` | `(store_id, variant_id)` | Chỉ để đối soát | Tồn theo cửa hàng và biến thể |
 | 22 | `delivery_staff` | `staff_id` | Full daily | Nhân viên giao hàng |
 | 23 | `shipments` | `shipment_id` | `updated_at` | Vận đơn và tiền COD |
 | 24 | `shipment_attempts` | `attempt_id` | Không nạp | Các lần giao |
@@ -649,6 +876,9 @@ Các bảng không nạp không được bảng Gold nào dùng; `customer_crede
   * Lần nạp toàn bộ dùng chung điều kiện `created_at < run_after`. Mỗi bảng có giao dịch đọc riêng. Lần nạp gia tăng đọc các dòng có cursor trong `[data_interval_start, data_interval_end)`.
   * Mỗi bảng đọc trong một giao dịch repeatable-read bằng con trỏ phía server (10.000 dòng mỗi lần fetch), ghi vào staging mỗi lô 200.000 dòng.
   * Staging được xoá trắng trước khi ghi và trích xuất lại khi retry.
+
+![Sơ đồ hoạt động trích xuất theo lô](../assets/report/activity-batch-extract.svg)
+
 * **Đồng bộ nguồn** (DAG `lakehouse_oltp_sync`, theo Asset từ incremental hoặc chạy tay):
   1. **Thay đổi cột** (nhóm `schema`, chạy trước). So nguồn với danh sách cho phép và Bronze:
      * cột mới chưa duyệt: sync báo lỗi chờ người duyệt; incremental vẫn chạy;
@@ -682,7 +912,7 @@ Các bảng không nạp không được bảng Gold nào dùng; `customer_crede
   * `dim_customer`: khách hàng.
   * `dim_staff`: nhân viên giao hàng và nhân viên bán.
 
-Star schema được vẽ bằng ERD crow's foot như mục 3.4.2: mỗi dimension ứng với không hoặc nhiều dòng fact; khóa ngoại nullable (khách, cửa hàng, nhân viên) có đầu `|o`.
+ERD Gold dùng `PK` và `FK` để ký hiệu khóa logic và cột dùng để nối dữ liệu. Grain được xác định trong model dbt. `order_date` và `revenue_date` là hai vai trò của cùng bảng `dim_date`. `revenue_date` có thể rỗng khi đơn thiếu thời điểm hoàn tất hoặc thanh toán. Các liên kết tùy chọn có đầu `|o` phía bảng được tham chiếu.
 
 ![ERD star schema bán hàng](../assets/report/gold-sales.svg)
 
@@ -691,7 +921,7 @@ Star schema được vẽ bằng ERD crow's foot như mục 3.4.2: mỗi dimensi
   * `fact_order_item`: một dòng mỗi dòng đơn; giảm giá đơn được phân bổ theo tỷ lệ tiền dòng, làm tròn xuống tích lũy nên tổng phân bổ bằng đúng giảm giá đơn.
   * `fact_shipment`: một dòng mỗi vận đơn.
   * `fact_return`: một dòng mỗi dòng hàng trả.
-  * `fact_inventory_daily`: ngày × vị trí × biến thể, dựng từ sổ cái kho.
+  * `fact_inventory_daily`: một dòng mỗi ngày cho từng biến thể tại kho tổng hoặc cửa hàng, dựng từ sổ cái kho. Khóa logic ghép là `(position_key, inventory_date)`.
   * `fact_review`: một dòng mỗi đánh giá.
 
   `fact_order.status_group` gom trạng thái đơn để ghi nhận doanh thu:
@@ -743,16 +973,18 @@ Màn hình **Mô phỏng API** của Streamlit chạy kịch bản nghiệp vụ
 * Worker chạy nền gọi API như khách và admin thật; mỗi bước được xác minh lại trên API. Kết quả hiện ba chỉ số Đã xác minh, Thất bại, Chưa xác định và chỉ liệt kê lượt cần xem.
 * Lượt không xác định được kết quả (lỗi mạng sau khi gửi) được đánh dấu riêng và không tự gửi lại; journal giữ idempotency key để tra cứu.
 
-![Sơ đồ giao diện Console](../assets/report/ui-console.svg)
+![Ảnh chụp màn hình Mô phỏng API trên Platform Console](../assets/report/screenshots/console-scenarios.png)
 
 ### **3.6.2. Thiết kế giao diện quản trị quyền Lakehouse và nghiệp vụ Admin/POS**
 
 * Nghiệp vụ Admin và POS (quản lý sản phẩm, đơn, kho, nhập hàng, bán tại quầy) được cung cấp qua API có phân quyền theo vai trò và cửa hàng.
 * Màn hình **Quản trị quyền** của Streamlit chỉ dành cho admin bootstrap, gồm các tab: Danh sách, Tạo mới, Sửa, Xóa, Gán/Gỡ quyền, Credential và Cấp cho workload. Mọi thao tác ghi cần CSRF và được ghi audit trước và sau.
 
+![Ảnh chụp tab Cấp cho workload trong Quản trị quyền Lakehouse](../assets/report/screenshots/console-access.png)
+
 ### **3.6.3. Thiết kế hệ thống Dashboard BI trên Superset**
 
-![Wireframe minh họa phần doanh thu](../assets/report/ui-dashboard-sales.svg)
+![Ảnh chụp dashboard Doanh thu bán lẻ trên Superset với dữ liệu 1m, lọc đến hết 30/06/2026](../assets/report/screenshots/superset-sales.png)
 
 | Dashboard | Biểu đồ | Chỉ số và góc nhìn |
 |---|---:|---|
@@ -763,9 +995,11 @@ Màn hình **Mô phỏng API** của Streamlit chạy kịch bản nghiệp vụ
 | **Cửa hàng của tôi** | 10 | Chi nhánh đang xem, heatmap POS giờ × nhân viên, bar tồn theo danh mục/trạng thái và SKU cần bổ sung (RLS theo chi nhánh) |
 | **Bán hàng tại cửa hàng (POS)** | 3 | Doanh thu POS theo cửa hàng/tháng, heatmap giờ × cửa hàng, doanh thu theo nhân viên POS và bộ lọc **Cửa hàng → Nhân viên** |
 | **Khách hàng và marketing** | 6 | Khách mua lại, cohort, giảm giá coupon theo đợt sale/tháng (tách đơn ghi nhận/hủy) và chi tiết đánh giá |
-| **Vận hành nền tảng dữ liệu** | 8 | Giám sát cho `bi_admin` và `bi_system_admin`: lớp Lakehouse, độ mới Bronze và Gold, số lượng và danh sách mart Gold hiện có |
+| **Vận hành nền tảng dữ liệu** | 8 | Giám sát cho `bi_admin` và `bi_system_admin`: lớp Lakehouse, độ mới Bronze, mốc commit Iceberg gần nhất của các mart và danh sách mart Gold hiện có |
 
-Tám dashboard đã xuất bản dùng 24 dataset (các dashboard nghiệp vụ đọc 14 mart OLTP Gold), áp dụng giao diện D&K Preset Teal, bố cục theo tab và bộ lọc đa chiều theo từng phạm vi. Số tiền hiển thị bằng triệu VND. Dashboard nghiệp vụ là báo cáo batch trên lịch sử do generator sinh: mọi dataset dừng ở ngày `SUPERSET_HISTORY_END`, tồn kho và số ngày đủ bán được tính lại tại ngày đó, biểu đồ theo tuần bỏ tuần chưa trọn, nên kết quả kịch bản Console chạy sau mốc chỉ thấy trong Gold. Dashboard Vận hành nền tảng dữ liệu không bị giới hạn vì theo dõi trạng thái hiện tại. [Hướng dẫn kiểm tra dashboard](SETUP.md#6-dashboard-superset).
+Tám dashboard dùng 24 định nghĩa dataset trong mã. Khi tính theo phiên bản dataset gắn với từng dashboard, bản hiện tại có 28 tài sản dataset cho 67 biểu đồ. Các dashboard nghiệp vụ đọc 14 mart OLTP Gold, dùng giao diện D&K Preset Teal và bộ lọc theo phạm vi. Số tiền hiển thị bằng triệu VND.
+
+Khi đặt `SUPERSET_HISTORY_END`, dataset nghiệp vụ giới hạn theo trường ngày của nó. Tồn kho và số ngày đủ bán được tính lại tại ngày mốc từ `fact_inventory_daily`; các biểu đồ có lọc tuần đầy đủ bỏ tuần cuối chưa trọn. Dashboard Vận hành nền tảng dữ liệu theo dõi trạng thái hiện tại. KPI **Tỷ lệ khách mua lặp lại** có giới hạn riêng: mốc lọc theo ngày mua đầu, còn cờ mua lặp lại lấy từ toàn bộ mart khách hàng. Đơn được ghi nhận sau mốc có thể cập nhật cờ cho khách đã mua trước mốc. Trên dữ liệu đối soát ở mục 4.6.2, có 38 khách có đúng một đơn ghi nhận đến mốc được tính là khách mua lặp lại theo cờ hiện tại. [Hướng dẫn kiểm tra dashboard](SETUP.md#6-dashboard-superset).
 
 ---
 
@@ -775,22 +1009,19 @@ Tám dashboard đã xuất bản dùng 24 dataset (các dashboard nghiệp vụ 
 
 ### **4.1.1. Cấu trúc dự án Monorepo và môi trường phát triển**
 
-```text
-dk-ecommerce-data-platform/
-├── services/platform-app/   # FastAPI, Streamlit Console, quản trị quyền, credential exporter
-├── database/                # schema.sql sinh từ ORM, seed danh mục
-├── generator/               # CLI datagen, notebook EDA, preset OLTP và log
-├── airflow/
-│   ├── dags/                # init, full daily, incremental daily, sync, purge
-│   ├── tasks/               # callable của PythonOperator, task dbt
-│   ├── lakehouse/           # thư viện: nguồn, staging, Bronze, đồng bộ, đối soát, tạo bảng
-│   └── tests/               # unittest local, nếu có
-├── dbt/                     # models/silver, models/oltp (Gold), macros, seeds, tests
-├── infrastructure/          # Dockerfile và cấu hình Airflow, MinIO, PostgreSQL, Trino, Superset
-└── docs/                    # kiến trúc, dữ liệu, cài đặt, vận hành, thiết kế
-```
+Dự án tổ chức mã nguồn theo phân hệ trong monorepo `dk-ecommerce-data-platform`. Bảng dưới liệt kê đường dẫn tương đối từ thư mục gốc.
 
-Môi trường Python 3.11 dùng chung `uv.lock` cho workspace. Mã được kiểm tra bằng Ruff. Test được viết và chạy cục bộ, không đưa vào repo: `make test` chạy test pipeline trong container `airflow-scheduler` và các bộ test khác trên máy chủ qua `uv`; data test của dbt (`dbt/tests`) nằm trong repo và chạy trong task Gold.
+| Phân hệ | Vị trí trong repo | Trách nhiệm |
+|---------------------|---------------------------|---------------------------------------------------|
+| Ứng dụng nguồn | `services/platform-app/` | FastAPI, Streamlit Console, quản trị quyền Lakehouse và credential exporter. |
+| Cơ sở dữ liệu nguồn | `database/` | Lược đồ PostgreSQL sinh từ ORM và mã seed danh mục. |
+| Dữ liệu mô phỏng | `generator/` | CLI `datagen`, notebook EDA và preset sinh dữ liệu OLTP, access log. |
+| Điều phối và nạp dữ liệu | `airflow/` | `dags/` định nghĩa năm DAG, `tasks/` chứa tác vụ Python và dbt, `lakehouse/` xử lý trích xuất, Staging, Bronze, đối soát và đồng bộ nguồn. |
+| Mô hình phân tích | `dbt/` | Model Silver và Gold, macro, seed và kiểm tra dữ liệu. |
+| Hạ tầng và triển khai | `infrastructure/`, `docker-compose.yml`, `Makefile` | Dockerfile và cấu hình dịch vụ, định nghĩa stack và các lệnh dựng, chạy, đồng bộ. |
+| Tài liệu và hình minh họa | `docs/`, `assets/` | Báo cáo, hướng dẫn vận hành, sơ đồ và ảnh chụp hệ thống. |
+
+**Môi trường phát triển.** Workspace dùng Python 3.11 và khóa phiên bản thư viện chung trong `uv.lock`. Ruff kiểm tra mã. Khi có các bộ unittest cục bộ, `make test` chạy test pipeline trong container `airflow-scheduler` và các bộ test còn lại qua `uv` trên máy host. Các kiểm tra dữ liệu trong `dbt/tests` được lưu trong repo và chạy trong pipeline.
 
 ### **4.1.2. Đóng gói và triển khai dịch vụ bằng Docker Compose**
 
@@ -824,7 +1055,7 @@ Dữ liệu danh mục gốc nạp bằng `make seed`; tồn đầu ghi thành g
 
 ### **4.2.3. Triển khai các module nghiệp vụ**
 
-Endpoint và bảng được ghi của từng nhóm nằm ở Bảng 3.12; bảng dưới chỉ ghi điểm triển khai chính.
+Endpoint và bảng được ghi của từng nhóm nằm ở Bảng 3.28; bảng dưới chỉ ghi điểm triển khai chính.
 
 | Module | Điểm triển khai |
 |---|---|
@@ -917,6 +1148,8 @@ Các fact là model incremental merge. Dimension và mart thuộc phạm vi DAG 
 
 Các nhóm xử lý có một task cho mỗi bảng hoặc model dbt. Thứ tự Gold được suy ra từ lời gọi `ref()` và `live()`. Bảo trì dùng thủ tục Trino để gộp tệp nhỏ ở Bronze, Silver và Gold, hết hạn snapshot và xóa tệp mồ côi theo ngưỡng 7 ngày. Kiểm tra tệp khi đổi schema bỏ qua snapshot chưa có manifest. [Chi tiết vận hành](OPERATIONS.md).
 
+![Ảnh chụp danh sách năm DAG OLTP và lịch sử lần chạy trên Airflow](../assets/report/screenshots/airflow-dags.png)
+
 ### **4.5.5. Kiểm soát chất lượng dữ liệu và khả năng chạy lại (idempotency)**
 
 Đối soát nguồn ở lần nạp toàn bộ và test `matches_bronze` chặn các task phụ thuộc khi có lỗi. Năm test SQL kiểm tra bất biến xuyên bảng ở Gold chạy ở mức cảnh báo. Các kiểm tra schema dùng mức độ được khai báo trong dbt.
@@ -937,7 +1170,24 @@ Tính nguyên tử áp dụng cho từng commit bảng Iceberg. Khi một DAG h�
 
 ### **4.6.2. Trực quan hóa dữ liệu với Apache Superset**
 
-Tám dashboard đã xuất bản ở mục 3.6.3 được khai báo trong `infrastructure/superset/`. `superset-db-init` chuẩn bị database metadata và `superset-init` chạy migration, tạo người dùng quản trị. Sau khi các mart Gold có dữ liệu, `make superset-sync` tạo hoặc cập nhật dataset, biểu đồ, native filters, giao diện D&K Preset Teal, layout tab và phân quyền RBAC/RLS của repo. Các truy vấn đọc Gold và lớp Lakehouse/Bronze trực tiếp qua Trino HTTPS bằng CA của stack. Khi dữ liệu Gold thay đổi, tải lại biểu đồ và làm mới kết quả nếu còn cache. Logo và theme nằm trong image Superset nên khi đổi giao diện cần build lại image trước khi đồng bộ. Số liệu đã được đối soát với truy vấn Trino trực tiếp: doanh thu thuần 122.833 triệu VND, 116.990 đơn, doanh thu tháng 06/2026 là 7.712 triệu VND (−11,9% so với tháng 05), giao đúng hạn tháng 06 đạt 94,7%, tổng giá trị tồn 19.064 triệu VND.
+Tám dashboard ở mục 3.6.3 được khai báo trong `infrastructure/superset/`. `superset-db-init` chuẩn bị database metadata và `superset-init` chạy migration, tạo người dùng quản trị. Sau khi Gold có dữ liệu, `make superset-sync` đồng bộ dataset, biểu đồ, bộ lọc, bố cục và quyền RBAC/RLS. Superset đọc Lakehouse qua Trino HTTPS bằng CA của stack. Logo và theme nằm trong image Superset. Theme được chọn trong metadata có thể ưu tiên hơn theme trong cấu hình image.
+
+**Bảng 4.1. Đối soát KPI trên Trino ngày 02/12/2026**
+
+Cấu hình đối soát dùng preset `1m`, mã sinh dữ liệu `1m-fashion-v2:20260724`, mốc báo cáo **30/06/2026** và phạm vi toàn chuỗi. Các phép cộng tiền thực hiện trên VND, sau đó chia cho một triệu và làm tròn khi trình bày.
+
+| Chỉ số | Kết quả | Nguồn và cách tính |
+|---|---:|---|
+| Số đơn đặt | 1.147.317 | `SUM(orders)` trên `mart_orders_daily` đến hết ngày mốc, gồm 997.667 đơn online và 149.650 đơn POS |
+| Doanh thu thuần lũy kế (triệu VND) | 893.330,65 | `SUM(net_revenue_vnd)` trên `mart_sales_daily` theo `revenue_date` đến hết ngày mốc |
+| Doanh thu thuần tháng 05/2026 (triệu VND) | 63.236,92 | Cùng công thức, giới hạn `revenue_date` trong tháng 05 |
+| Doanh thu thuần tháng 06/2026 (triệu VND) | 55.376,90 | Cùng công thức, giới hạn `revenue_date` trong tháng 06 |
+| Thay đổi doanh thu tháng 06 so với tháng 05 | −12,43% | Doanh thu tháng 06 chia tháng 05, trừ 1. Tính trước khi làm tròn |
+| Tỷ lệ giao đúng hạn tháng 06/2026 | 94,69% | `SUM(on_time_shipments) / SUM(delivered_shipments)` trên `mart_delivery_daily`, theo `end_date` trong tháng 06. Có 47.738 vận đơn đúng hạn trong 50.416 vận đơn đã giao |
+| Giá trị tồn tại ngày 30/06/2026 (triệu VND) | 84.464,63 | `SUM(closing_value_vnd)` trên các dòng còn hiệu lực của `fact_inventory_daily` tại ngày mốc |
+| Số mart Gold hiện có | 14 | Đếm các bảng mart dbt của dự án trong `lakehouse.information_schema.tables` |
+
+Câu [SQL đối soát KPI](report-kpi-reconciliation.sql) được chạy lại lúc 22:15 ngày 02/12/2026 (Asia/Ho_Chi_Minh) bằng `analytics_reader` trên Trino, với mã ứng dụng tại `70dff05`. Cả tám chỉ số khớp Bảng 4.1. Các số tiền gốc theo VND gồm doanh thu lũy kế 893.330.652.300, tháng 05 là 63.236.922.900, tháng 06 là 55.376.903.200 và giá trị tồn là 84.464.629.850. Kết quả demo `100k` được ghi riêng ở mục 4.8.1.
 
 ### **4.6.3. Kiểm soát phân quyền truy cập dữ liệu phân tích**
 
@@ -952,12 +1202,12 @@ Tám dashboard đã xuất bản ở mục 3.6.3 được khai báo trong `infra
 
 Một trong những hạn chế lớn nhất của các đồ án xây dựng Data Lakehouse trong môi trường học thuật là sự thiếu hụt dữ liệu thực tế ở quy mô lớn. Việc sử dụng các công cụ sinh dữ liệu ngẫu nhiên phổ biến (như thư viện Faker, phân phối đều Uniform hoặc phân phối chuẩn thông thường) dẫn đến những tập dữ liệu "phẳng":
 * Không phản ánh được tính tập trung bất đối xứng (heavy-tailed, Pareto 80/20) vốn có của hành vi mua sắm.
-* Bỏ qua hoàn toàn mối tương quan nhân quả giữa chất lượng dịch vụ (thời gian giao hàng trễ) và phản hồi của người dùng (điểm số đánh giá sao).
+* Bỏ qua mối liên hệ quan sát được giữa thời gian giao hàng trễ và điểm đánh giá.
 * Triệt tiêu tính chất mùa vụ, sự bùng nổ lưu lượng trong các đợt khuyến mại lớn (Sale ngày đôi, Black Friday, Tết), cũng như nhịp sinh học tự nhiên theo khung giờ trong ngày của người tiêu dùng trực tuyến.
 
-Hệ quả là, khi nạp các tập dữ liệu ngẫu nhiên thuần túy vào Lakehouse, các Data Mart và Dashboard phân tích tại tầng Gold (như phân tích RFM, cohort khách hàng, tồn kho an toàn, phễu marketing) sẽ đưa ra các kết quả sai lệch và không có ý nghĩa kinh doanh thực tiễn.
+Nếu dữ liệu sinh thiếu những đặc điểm này, các kịch bản kiểm thử khó thể hiện biến động theo mùa, sự khác biệt giữa các nhóm khách hàng và nhu cầu tồn kho giữa các mặt hàng.
 
-Để khắc phục triệt để vấn đề này, đề tài áp dụng nguyên tắc nghiên cứu thực chứng: **"Quy luật trước, bộ sinh sau" (Data-driven synthetic data generation)**. Mọi tham số và quy luật sinh dữ liệu đều phải bắt nguồn từ quá trình phân tích dữ liệu khám phá (Exploratory Data Analysis – EDA) trên các tập dữ liệu thương mại điện tử công khai quy mô lớn, kết hợp đối chiếu với các báo cáo thị trường và cam kết dịch vụ thực tế tại Việt Nam.
+Đề tài xây dựng bộ sinh dựa trên phân tích dữ liệu khám phá (Exploratory Data Analysis – EDA). Notebook ước lượng các quy luật có dữ liệu thực nghiệm. Các quy luật chuyển giao từ thị trường khác và các tham số kịch bản được ghi rõ nguồn gốc, phạm vi áp dụng và giả định. Báo cáo thị trường và cam kết dịch vụ tại Việt Nam cung cấp thêm bối cảnh cho kịch bản.
 
 Mỗi khối quy luật trong cấu hình sinh dữ liệu được gán nhãn xuất xứ rõ ràng (*provenance labels*):
 1. **`measured` (Đo lường trực tiếp):** Quy luật và tham số được ước lượng, kiểm định độ khớp phân phối trực tiếp từ dữ liệu thực nghiệm thông qua các Jupyter Notebook EDA.
@@ -987,14 +1237,14 @@ Hồ sơ [S01–S11](DATA.md#8-hồ-sơ-nguồn-nghiên-cứu-generator) ghi chi
 
 ### **4.7.3. Phân tích chi tiết các quy luật hành vi mua hàng OLTP (R01 – R07)**
 
-Toàn bộ quy trình sinh dữ liệu giao dịch OLTP được điều khiển bởi 7 quy luật toán học – thống kê (R01 đến R07), được trích xuất và kiểm định từ dữ liệu thực nghiệm:
+R01–R07 mô tả các quy luật chính của bộ sinh OLTP. Bảng phân biệt quy luật đo từ dữ liệu, tham số chuyển giao và giả định dựa trên cam kết dịch vụ. Các hệ số tương quan mô tả mẫu được phân tích.
 
 | Mã quy luật | Tên quy luật | Mô hình toán học & Tham số thực nghiệm | Kết quả kiểm định EDA & Mức sai lệch | Nguồn & Nhãn |
 |---|---|---|---|---|
 | **R01** | Số đơn mỗi khách hàng | Phân phối **Log-series (Zero-Truncated)**:<br>$P(K = k) = -\frac{1}{\ln(1-\theta)} \frac{\theta^k}{k}$ với $k \ge 1$<br>$\theta = \frac{T}{\alpha + T}$, với $\alpha = 0,1141$ năm (~41,6 ngày) | Giả định Poisson (mọi khách cùng tốc độ) lệch tới **30,7 điểm %** (dự báo đa số mua 3–4 lần). Phân phối Log-series khớp sát thực tế với sai lệch tối đa chỉ **1,1 điểm %** (42% khách chỉ mua 1 lần). Dự báo ngoại suy cửa sổ 3 tháng và 12 tháng từ dữ liệu 6 tháng chỉ lệch 1–3 điểm %. | H&M 2019<br>`measured` |
 | **R02** | Khoảng cách giữa các lần mua | Phân phối **Hàm mũ (Exponential)** với trung bình co cụm:<br>$\mu = T \cdot \frac{1 - c/k}{k+1}$, hệ số $c = 0,518$ | Giả định rải đều cả năm ($T/(k+1)$) thất bại ở các khách mua ít lần ($k$ nhỏ). Khách mua 2 lần có khoảng cách trung bình thực tế là 90 ngày (thay vì 122 ngày). Mô hình hiệu chỉnh bù trừ co cụm cho sai số trung bình dưới **1,9%** với mọi $k$ từ 2 đến 30. | H&M 2019<br>`measured` |
-| **R03** | Độ bán chạy của sản phẩm | Phân phối **Log-Normal** kết hợp hệ số danh mục:<br>$w \sim \text{LogNormal}(0; \sigma = 1,35) \times \text{Multiplier}$ | Khi lọc cohort sản phẩm bán đủ 12 tháng, $\ln(\text{số bán})$ có dạng hình chuông đối xứng chuẩn mực. Tỷ trọng bán của top 10% và top 20% sản phẩm chỉ lệch **2–3,5 điểm %**. Hệ số tương quan Spearman giữa giá và số bán là $0,012$ (giá không quyết định độ bán chạy). | H&M 2019<br>`measured` |
-| **R04** | Kích thước giỏ hàng | Phân phối **Hình học (Geometric)**:<br>$P(X = x) = p(1-p)^{x-1}$ với $p = 0,296$ | Trung bình 3,38 mặt hàng/đơn. Sai lệch lớn nhất so với thực tế chỉ **1,6 điểm %**. Tương quan giữa kích thước giỏ hàng và tổng số đơn của khách là $0,016$ (kích thước giỏ độc lập với tần suất mua hàng). | H&M 2019<br>`transfer` |
+| **R03** | Độ bán chạy của sản phẩm | Phân phối **Log-Normal** kết hợp hệ số danh mục:<br>$w \sim \text{LogNormal}(0; \sigma = 1,35) \times \text{Multiplier}$ | Trong nhóm sản phẩm bán đủ 12 tháng, $\ln(\text{số bán})$ có dạng gần đối xứng. Tỷ trọng bán của top 10% và top 20% sản phẩm lệch **2–3,5 điểm %** so với mẫu. Hệ số Spearman giữa giá và số bán là $0,012$, cho thấy tương quan thứ hạng thấp trong nhóm khảo sát. | H&M 2019<br>`measured` |
+| **R04** | Kích thước giỏ hàng | Phân phối **Hình học (Geometric)**:<br>$P(X = x) = p(1-p)^{x-1}$ với $p = 0,296$ | Trung bình 3,38 mặt hàng/đơn. Sai lệch lớn nhất so với mẫu là **1,6 điểm %**. Hệ số tương quan giữa kích thước giỏ hàng và tổng số đơn của khách là $0,016$ trong mẫu. | H&M 2019<br>`transfer` |
 | **R05** | Nhịp độ lịch & Mùa vụ | Hệ số ngày Sale: Black Friday $\times 6,39$, 3 ngày sau $\times 2,6$. Phân phối khung giờ theo Olist | Black Friday tăng gấp 5,55 lần ở H&M và 7,24 lần ở Olist so với ngày thường. Khung giờ đặt hàng có hai đỉnh rõ rệt: trưa (11h–13h) và tối (20h–22h). Các ngày trong tuần có lưu lượng tương đương. | H&M, Olist<br>`transfer` |
 | **R06** | Đánh giá sao theo giao trễ | Bảng xác suất có điều kiện $P(\text{Sao} \mid \text{Mức trễ})$, tỷ lệ giao trễ tự nhiên 5,5% | Trên 43.098 đơn hàng Olist: Giao đúng hẹn có **62% chấm 5 sao** (chỉ 6,7% chấm 1 sao). Trễ 1–3 ngày tỷ lệ 5 sao giảm còn 33,6%. Trễ trên 8 ngày có tới **68,2% khách chấm 1 sao**. | Olist 2017<br>`measured` |
 | **R07** | Thời gian giao hàng theo vùng | Ngày giao = Ngày lấy hàng + Thời gian hành trình theo vùng địa lý Việt Nam | Dựa trên cam kết công bố của GHTK Express từ kho TP.HCM: Nội thành TP.HCM (1–2 ngày); Nội miền Bình Dương, Cần Thơ (2–4 ngày); Hà Nội (3–4 ngày); Liên miền xa Đà Nẵng, Hải Phòng (4–6 ngày). Đơn trước 10h30 lấy trong ngày, sau 10h30 lấy ngày kế tiếp. | GHTK Express<br>`assumption có căn cứ` |
@@ -1036,7 +1286,7 @@ Toàn bộ các quy luật thống kê trên được hiện thực hóa trong p
 ### **4.7.6. Ý nghĩa đối với việc Phân tích và Quản trị trên Data Lakehouse**
 
 Việc sinh dữ liệu dựa trên nền tảng EDA thực nghiệm mang lại giá trị cốt lõi cho nền tảng Lakehouse:
-* **Tính chân thực của chỉ số phân tích:** Khi chạy dbt để xây dựng các mô hình tầng Gold, các bảng phân tích khách hàng (`mart_customer_value`, `mart_customer_cohort_monthly`) thể hiện rõ nét đường cong suy giảm khách hàng (*customer churn rate*) và vòng đời giá trị khách hàng (LTV) theo đúng quy luật kinh tế học, thay vì các đường thẳng nhân tạo.
+* **Tính chân thực của chỉ số phân tích:** Khi chạy dbt để xây dựng các mô hình tầng Gold, `mart_customer_value` tổng hợp doanh thu thuần tích lũy từ các đơn đã ghi nhận; `mart_customer_cohort_monthly` đo tỷ lệ khách hoạt động theo tháng mua đầu. Hai chỉ số mô tả lịch sử mua hàng trong dữ liệu mô phỏng.
 * **Độ biến thiên doanh thu:** `mart_sales_daily` và `mart_orders_daily` thể hiện các đỉnh theo lịch mô phỏng như Black Friday, ngày đôi và Tết, tạo dữ liệu kiểm tra số liệu mart theo ngày sau khi dbt dựng lại.
 * **Cơ sở phân tích tồn kho:** `fact_inventory_daily` và các mart tồn kho cung cấp lịch sử số lượng, giá trị tồn, cảnh báo hết hàng và số ngày đủ bán.
 * **Phễu chuyển đổi tiếp thị:** Tệp log mô phỏng phân biệt phiên duyệt và phiên có đặt đơn. Đây là đầu vào dự kiến cho luồng phân tích access log ở mục 4.8.3.
@@ -1047,7 +1297,7 @@ Việc sinh dữ liệu dựa trên nền tảng EDA thực nghiệm mang lại 
 
 * **Hệ thống nguồn**: API FastAPI đầy đủ nghiệp vụ mua online, POS, kho, giao vận, đổi trả trên PostgreSQL 28 bảng; Console Streamlit mô phỏng mua hàng qua API thật.
 * **Lakehouse**: Medallion bốn tầng trên Iceberg, MinIO, Polaris; 19 bảng nguồn; Gold 7 dimension, 6 fact, 14 mart, 2 seed bằng dbt trên Trino.
-* **Kịch bản chạy lại pipeline ở phiên bản thử nghiệm trước**, kiểm chứng trên preset `100k` bằng dấu vân tay của từng bảng (số dòng và checksum các cột nghiệp vụ):
+* **Kịch bản chạy lại pipeline ở phiên bản thử nghiệm trước**, ghi nhận trên preset `100k` bằng số dòng và checksum các cột nghiệp vụ. Bản tổng hợp lịch sử chưa gắn mã phiên bản và log cho từng ca:
   * chạy lại init cho cùng kết quả;
   * Clear rồi chạy lại một lần incremental cho cùng kết quả;
   * một lần chạy hỏng (Trino dừng) rồi lần sau bằng dựng lại toàn bộ;
@@ -1060,8 +1310,19 @@ Việc sinh dữ liệu dựa trên nền tảng EDA thực nghiệm mang lại 
   * cột đã duyệt: nạp lại đủ 28.610 dòng khách hàng; kiểu `integer` → `bigint` được nới; cột bị bỏ làm incremental dừng rõ, sửa theo thông báo thì chạy tiếp.
 * **Quản trị quyền tự vận hành**: principal Polaris riêng cho từng workload, credential lưu trữ tạm theo bảng, Trino tách đọc/ghi, Console quản trị có audit.
 * **Lần demo đầu cuối ngày 22/11/2026**: preset `100k` có 116.990 đơn (101.730 online, 15.260 POS) từ ngày 02/07/2025 đến 30/06/2026. DAG init thành công, năm kiểm tra SQL xuyên bảng Gold đạt và dashboard doanh thu phiên bản tám biểu đồ đã hiển thị dữ liệu.
-* **Bản BI hiện tại**: repo định nghĩa 8 dashboard đã xuất bản, 67 biểu đồ và 24 dataset (14 mart OLTP Gold cho dashboard nghiệp vụ cùng lớp Lakehouse/Bronze cho Platform Ops), số liệu khớp truy vấn Trino trực tiếp, giao diện D&K Preset Teal, bố cục theo tab và bộ lọc tích hợp, kèm phân quyền RBAC theo vai trò (bao gồm `bi_system_admin`) và RLS theo cửa hàng (`store_key`). Kết quả demo ngày 22/11 áp dụng cho dashboard doanh thu của phiên bản tại thời điểm đó.
-* **Kiểm thử**: test được viết và chạy cục bộ bằng `make test` (pipeline trong Airflow scheduler, các bộ còn lại trên máy chủ); data test dbt chạy trong task Gold. CI kiểm tra cấu hình Compose, biên dịch mã Airflow và chạy Ruff.
+* **Bản BI hiện tại**: số liệu `1m` đối soát trên Trino ở mục 4.6.2. Repo định nghĩa 8 dashboard, 67 biểu đồ và 24 định nghĩa dataset (28 phiên bản dataset gắn với dashboard; 14 mart OLTP Gold cho dashboard nghiệp vụ cùng lớp Lakehouse/Bronze cho Platform Ops), giao diện D&K Preset Teal, bố cục theo tab và bộ lọc tích hợp, kèm phân quyền RBAC theo vai trò (bao gồm `bi_system_admin`) và RLS theo cửa hàng (`store_key`). Kết quả demo ngày 22/11 áp dụng cho dashboard doanh thu của phiên bản tại thời điểm đó.
+* **Thử nghiệm retry có hồ sơ lưu**: lần thử ngày 20/11/2026 trên môi trường Compose cô lập so sánh `e4221ae` với `77c9046`. Bộ dữ liệu thử có 6.282 đơn ban đầu và 6.283 đơn sau cập nhật. Lần incremental hoàn tất sau hai lần thử. Lần nạp rỗng ghi nhận 0 dòng nguồn và 0 lần merge, với số đơn và doanh thu thuần giữ nguyên. Các kết quả này thuộc bộ dữ liệu thử của lần đo ngày 20/11.
+
+**Bảng 4.2. Kết quả kiểm tra ngày 02/12/2026 trên mốc mã ứng dụng `70dff05`**
+
+| Phạm vi | Cách kiểm tra | Kết quả |
+|---|---|---|
+| Airflow, staging và đồng bộ | Chạy bộ `unittest` trong image Airflow, gồm tuần tự DAG, thay staging khi chạy lại, đồng bộ xóa/khôi phục và thay đổi cột. | 122/122 đạt. |
+| Quyền dashboard và cửa hàng | Chạy `test_role_access`, gồm cấu hình RBAC, khóa phạm vi cửa hàng, cấp/chuyển/thu hồi quyền trên dữ liệu kiểm thử. | 8/8 đạt. Phạm vi xác minh là logic phân quyền và dữ liệu kiểm thử. |
+| Toàn bộ bộ kiểm thử Superset cục bộ | Chạy discovery trong `infrastructure/superset/tests`. | 23/26 đạt. Hai kiểm tra lệch kỳ vọng về phạm vi bộ lọc của dashboard điều hành, một kiểm tra lệch biểu thức nhãn điểm bán. |
+| KPI trên dữ liệu Gold đang lưu | Chạy câu SQL ở mục 4.6.2 qua tài khoản `analytics_reader`. | Khớp 8 chỉ số trong Bảng 4.1. |
+
+Data test dbt chạy trong nhóm Gold. CI kiểm tra cấu hình Compose, biên dịch mã Airflow và chạy Ruff.
 
 ### **4.8.2. Các giới hạn hiện tại của hệ thống**
 
@@ -1069,7 +1330,7 @@ Việc sinh dữ liệu dựa trên nền tảng EDA thực nghiệm mang lại 
 * Tám dashboard dùng chung tài khoản kết nối Trino `analytics_reader` ở tầng engine; phân quyền xem dashboard (`DASHBOARD_RBAC`) và lọc dòng theo cửa hàng (`store_key`) được thực thi ở tầng ứng dụng Superset (`access_sync.py`).
 * Đồng bộ nguồn dựa trên đối chiếu khóa định kỳ: `_deleted_at` là lúc phát hiện chứ không phải lúc xoá thật; lần sửa dòng mà nạp gia tăng bỏ sót (giao dịch commit sau khi cửa sổ đã đóng) chưa được bắt.
 * Duyệt một cột mới làm nạp lại cả bảng; một cột chưa duyệt ở một bảng làm hoãn đồng bộ xoá của mọi bảng cho tới khi được duyệt.
-* Mốc lịch sử của dashboard (`SUPERSET_HISTORY_END`) là ngày cố định, phải sửa tay khi sinh lại dữ liệu với khoảng thời gian khác. Dữ liệu sinh chưa có tình huống hết hàng nên tỷ lệ hết hàng luôn bằng 0.
+* Khi dùng mốc lịch sử `SUPERSET_HISTORY_END` cho demo, cần cập nhật ngày mốc nếu đổi khoảng sinh dữ liệu. Generator bổ sung hàng trước tháng để giữ số dư không âm. Preset hiện tại chưa chủ đích tạo tình huống hết hàng kéo dài để kiểm chứng cảnh báo tồn kho.
 * Dữ liệu sinh dùng quy luật đo trên dữ liệu nước ngoài và các giả định có ghi rõ; chưa khẳng định đại diện cho thị trường Việt Nam.
 * Hệ thống chạy trên một máy bằng Docker Compose; chưa có phân cụm, HA, sao lưu/khôi phục đồng bộ nhiều hệ thống.
 
