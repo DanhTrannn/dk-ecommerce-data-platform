@@ -269,14 +269,6 @@ This is a personal academic project and is not open for outside contributions. N
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
-<!-- ACKNOWLEDGMENTS -->
-## Acknowledgments
-
-* The market reports and public datasets behind the generator presets, listed in [docs/DATA.md](docs/DATA.md#8-hồ-sơ-nguồn-nghiên-cứu-generator)
-* [Best-README-Template](https://github.com/othneildrew/Best-README-Template)
-* [Shields.io](https://shields.io)
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 <!-- MARKDOWN LINKS & IMAGES -->
 [ci-shield]: https://img.shields.io/github/actions/workflow/status/DanhTrannn/dk-ecommerce-data-platform/ci.yml?branch=dev&style=for-the-badge&label=CI
