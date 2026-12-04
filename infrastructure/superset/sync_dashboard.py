@@ -6,17 +6,7 @@ import os
 from access_sync import find_retail_dashboard, sync_access_controls, sync_dashboard_roles, sync_rls_rules
 from dashboard import asset_uuid, chart_payload, layout
 from retail import DASHBOARD_ROLES, DASHBOARDS, DATASETS, SNAPSHOT_DATASETS
-
-
-def trino_tls_options():
-    return {"http_scheme": "https", "verify": os.environ["TRINO_CA_FILE"]}
-
-
-def configure_trino_tls(database):
-    extra = json.loads(database.extra or "{}")
-    connect_args = extra.setdefault("engine_params", {}).setdefault("connect_args", {})
-    connect_args.update(trino_tls_options())
-    database.extra = json.dumps(extra)
+from sql_lab import configure_trino_tls, trino_tls_options
 
 
 def trino_connection():
@@ -666,7 +656,6 @@ def sync():
                         password=os.environ["TRINO_READER_PASSWORD"],
                         database="lakehouse/gold",
                     ).render_as_string(hide_password=False),
-                    expose_in_sqllab=False,
                     allow_dml=False,
                     allow_ctas=False,
                     allow_cvas=False,
@@ -674,6 +663,7 @@ def sync():
                     allow_run_async=False,
                 )
                 db.session.add(database)
+            database.expose_in_sqllab = False
             configure_trino_tls(database)
             db.session.flush()
             sync_css_template(db.session, owner)

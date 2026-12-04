@@ -12,6 +12,7 @@ from typing import Any
 from dashboard import asset_uuid
 from retail import DASHBOARD_ROLES, STORE_SCOPED_DATASETS
 from sales import fingerprint as original_sales_fingerprint
+from sql_lab import SQL_ANALYST_ROLE, sql_lab_permissions
 
 ROLE_TO_BI = {
     "admin": "bi_admin",
@@ -40,6 +41,7 @@ ALLOWED_PERMISSIONS = (
 class MappingEntry:
     superset_username: str
     api_public_id: str
+    sql_lab: bool = False
 
 
 @dataclass(frozen=True)
@@ -74,11 +76,14 @@ def load_access_mapping() -> list[MappingEntry]:
             raise ValueError(f"Duplicate access mapping entry for {username} / {public_id}")
         seen_users.add(username)
         seen_ids.add(public_id)
-        entries.append(MappingEntry(superset_username=username, api_public_id=public_id))
+        sql_lab = item.get("sql_lab", False)
+        if not isinstance(sql_lab, bool):
+            raise ValueError(f"sql_lab must be a boolean for {username}")
+        entries.append(MappingEntry(superset_username=username, api_public_id=public_id, sql_lab=sql_lab))
     return entries
 
 
-def resolve_user_bi_roles(identity: IdentityRecord | None) -> frozenset[str]:
+def resolve_user_bi_roles(identity: IdentityRecord | None, *, sql_lab: bool = False) -> frozenset[str]:
     if identity is None or identity.status != "active":
         return frozenset()
     bi_role = ROLE_TO_BI.get(identity.role)
@@ -88,6 +93,8 @@ def resolve_user_bi_roles(identity: IdentityRecord | None) -> frozenset[str]:
         if identity.store_id is None:
             return frozenset()
         return frozenset({bi_role, f"bi_store_{int(identity.store_id)}"})
+    if sql_lab and identity.store_id is None and identity.role in {"admin", "sales_manager"}:
+        return frozenset({bi_role, SQL_ANALYST_ROLE})
     return frozenset({bi_role})
 
 
@@ -156,7 +163,12 @@ def _retired_city_role(name: str) -> bool:
 
 def _managed_role(name: str) -> bool:
     prefix, _, scope_id = name.rpartition("_")
-    return name in ROLE_TO_BI.values() or (prefix == "bi_store" and scope_id.isdecimal()) or _retired_city_role(name)
+    return (
+        name == SQL_ANALYST_ROLE
+        or name in ROLE_TO_BI.values()
+        or (prefix == "bi_store" and scope_id.isdecimal())
+        or _retired_city_role(name)
+    )
 
 
 def _find_store_tables(session: Any) -> list[Any]:
@@ -256,13 +268,14 @@ def sync_access_controls(session: Any, security_manager: Any) -> dict[str, Any]:
     if any(entry.superset_username.casefold() == admin_username.casefold() for entry in entries):
         raise ValueError("Map business BI users separately from the Superset bootstrap admin")
     identities = fetch_source_identities([entry.api_public_id for entry in entries])
+    analyst_permissions = sql_lab_permissions(session, security_manager)
 
     target_by_username: dict[str, frozenset[str]] = {}
     store_ids: set[int] = set()
 
     for entry in entries:
         identity = identities.get(entry.api_public_id)
-        roles = resolve_user_bi_roles(identity)
+        roles = resolve_user_bi_roles(identity, sql_lab=entry.sql_lab and bool(analyst_permissions))
         target_by_username[entry.superset_username] = roles
         if identity is not None and identity.role == "store_manager" and identity.store_id is not None and roles:
             store_ids.add(identity.store_id)
@@ -279,6 +292,9 @@ def sync_access_controls(session: Any, security_manager: Any) -> dict[str, Any]:
     ]
     for name, role in role_map.items():
         role.permissions = permissions if name in business_roles else []
+    analyst_role = role_map.get(SQL_ANALYST_ROLE) or security_manager.find_role(SQL_ANALYST_ROLE)
+    if analyst_role is not None:
+        analyst_role.permissions = analyst_permissions
     admin_role = security_manager.find_role("Admin")
     if admin_role is None:
         raise RuntimeError("Initialize the Superset Admin role before synchronizing access")

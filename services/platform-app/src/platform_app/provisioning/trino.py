@@ -77,6 +77,10 @@ def main():
         ("dbt_writer", "DBT_TRINO_PASSWORD"),
         ("lakehouse_maintainer", "TRINO_MAINTAINER_PASSWORD"),
     ]
+    if sql_lab_password := os.environ.get("TRINO_SQL_LAB_PASSWORD"):
+        if any(sql_lab_password == os.environ.get(variable) for _, variable in clients):
+            raise ValueError("SQL Lab must use a separate Trino client password")
+        clients.append(("sql_lab_reader", "TRINO_SQL_LAB_PASSWORD"))
     for user, variable in clients:
         password = os.environ[variable]
         if not password:

@@ -3,7 +3,8 @@
     {"user": "lakehouse_maintainer", "catalog": "lakehouse_etl", "allow": "all"},
     {"user": "dbt_writer", "catalog": "lakehouse_etl", "allow": "all"},
     {"user": "(analytics_reader|dbt_writer)", "catalog": "lakehouse", "allow": "read-only"},
-    {"user": "(analytics_reader|dbt_writer)", "catalog": "system", "allow": "read-only"}
+    {"user": "(analytics_reader|dbt_writer)", "catalog": "system", "allow": "read-only"},
+    {"user": "sql_lab_reader", "catalog": "lakehouse", "allow": "read-only"}
   ],
   "schemas": [
     {"user": "dbt_writer", "catalog": "lakehouse_etl", "schema": "(silver|gold)", "owner": true},
@@ -13,10 +14,12 @@
     {"user": "lakehouse_maintainer", "catalog": "lakehouse_etl", "schema": "(staging|bronze|silver|gold)", "privileges": ["SELECT"]},
     {"user": "dbt_writer", "catalog": "lakehouse_etl", "schema": "(silver|gold)", "privileges": ["SELECT", "INSERT", "DELETE", "UPDATE", "OWNERSHIP"]},
     {"user": "dbt_writer", "catalog": "lakehouse_etl", "privileges": ["SELECT"]},
-    {"user": "(analytics_reader|dbt_writer)", "catalog": "(lakehouse|system)", "privileges": ["SELECT"]}
+    {"user": "(analytics_reader|dbt_writer)", "catalog": "(lakehouse|system)", "privileges": ["SELECT"]},
+    {"user": "sql_lab_reader", "catalog": "lakehouse", "schema": "gold", "table": "mart_(orders|sales)_daily", "privileges": ["SELECT"]}
   ],
   "principals": [
     {"principal": "analytics_reader", "user": "analytics_reader", "allow": true},
+    {"principal": "sql_lab_reader", "user": "sql_lab_reader", "allow": true},
     {"principal": "dbt_writer", "user": "dbt_writer", "allow": true},
     {"principal": "lakehouse_maintainer", "user": "lakehouse_maintainer", "allow": true}
   ]
