@@ -1,18 +1,255 @@
 # **THIẾT KẾ VÀ TRIỂN KHAI DATA LAKEHOUSE PHỤC VỤ XỬ LÝ VÀ PHÂN TÍCH DỮ LIỆU CHO WEBSITE THƯƠNG MẠI ĐIỆN TỬ THỜI TRANG**
 
----
+<a id="tom-tat"></a>
 
-# **TÓM TẮT**
+## TÓM TẮT
 
-Đề tài xây dựng nền tảng Data Lakehouse cho nhà bán lẻ thời trang D&K, với hai kênh bán trực tuyến và tại cửa hàng. Bài toán là hợp nhất dữ liệu giao dịch và chuyển chúng thành các chỉ số doanh thu, đơn hàng, giao vận và tồn kho có thể đối soát, mà không để công cụ phân tích truy vấn trực tiếp cơ sở dữ liệu vận hành.
+Đồ án xây dựng một Data Lakehouse cho nhà bán lẻ thời trang mô phỏng có hai kênh: website và điểm bán. PostgreSQL ghi nhận giao dịch; Airflow điều phối nạp theo lô vào các bảng Iceberg trên MinIO. Polaris quản lý catalog và quyền truy cập bảng, còn dbt và Trino phục vụ chuẩn hóa và tổng hợp trước khi Superset trình bày kết quả. Số đơn, doanh thu, hoàn tiền và tồn kho dùng những mốc thời gian khác nhau để không đánh đồng ngày đặt với ngày ghi nhận doanh thu hoặc cộng sai số dư tồn.
 
-Hệ thống gồm nguồn FastAPI và PostgreSQL, bộ sinh dữ liệu giao dịch mô phỏng, pipeline nạp theo lô do Airflow điều phối, bảng Iceberg trên MinIO được quản lý bằng Polaris, và tầng mô hình phân tích do dbt dựng trên Trino. Superset đọc các mart Gold; quyền truy cập được tách giữa workload ghi dữ liệu, workload đọc phân tích và người xem dashboard. Pipeline nạp 19 bảng giao dịch và danh mục từ lược đồ nguồn 28 bảng, phục vụ 14 mart nghiệp vụ và tám dashboard.
+Phần trực quan hóa dùng lịch sử tổng hợp preset 1m, gồm 997.667 đơn online và 149.650 đơn POS, tổng cộng 1.147.317 đơn đến hết ngày 30/06/2026. Tám dashboard được quan sát trên một môi trường cô lập đọc bản sao Iceberg. Số đơn, doanh thu thuần, giao đúng hạn và tồn kho được đối chiếu theo kỳ và đơn vị tương ứng. Kết quả là bằng chứng truy vấn và hiển thị trên dữ liệu mô phỏng, không đại diện cho doanh số thị trường hay năng lực chịu tải sản xuất.
 
-Đánh giá phân biệt demo đầu cuối ở cấu hình `100k`, đối soát tám KPI trên dữ liệu `1m` và các bộ kiểm thử tại từng mốc mã. Các kết quả cho thấy đường đi từ nguồn đến chỉ số trong phạm vi đã thử; chúng không phải phép đo năng lực xử lý của cụm sản xuất. Nhật ký truy cập đã có đầu ra JSON và Parquet, nhưng luồng nạp log vào Lakehouse và phễu theo phiên chưa được triển khai.
+Một phép thử riêng trên ba đơn tổng hợp xác nhận hai luồng nạp danh mục và nạp tăng dần chạy thành công cùng kỳ. Đơn có mốc cập nhật ở biên đầu vào Gold đúng một lần; đơn ở biên cuối không được nạp trong kỳ. Đối soát độc lập giữa PostgreSQL và Gold khớp cả số đơn và số tiền trong phạm vi phép thử.
 
-**Từ khóa:** Data Lakehouse, Apache Iceberg, xử lý theo lô, Apache Airflow, đối soát KPI, thương mại điện tử đa kênh.
+Từ khóa: Data Lakehouse, Apache Iceberg, dữ liệu mô phỏng, xử lý theo lô, bán lẻ đa kênh, phân quyền cấp dòng.
 
----
+Các tệp đối soát thô nằm trong `docs/evidence/` của gói báo cáo, không lưu trong Git. Báo cáo bên dưới ghi tên các tệp tương ứng với từng phép thử.
+
+## MỤC LỤC
+
+- [Tóm tắt](#tom-tat)
+- [DANH MỤC HÌNH](#danh-muc-hinh)
+- [DANH MỤC BẢNG](#danh-muc-bang)
+- [DANH MỤC TỪ VIẾT TẮT](#danh-muc-tu-viet-tat)
+- [CHƯƠNG 1. TỔNG QUAN ĐỀ TÀI](#chuong-1)
+  - [1.1. Tính cấp thiết của đề tài](#muc-1-1)
+  - [1.2. Mục tiêu nghiên cứu](#muc-1-2)
+  - [1.3. Nhiệm vụ nghiên cứu](#muc-1-3)
+  - [1.4. Đối tượng và phạm vi nghiên cứu](#muc-1-4)
+  - [1.5. Tổng quan các công trình liên quan](#muc-1-5)
+  - [1.6. Kết quả dự kiến đạt được](#muc-1-6)
+- [CHƯƠNG 2. CƠ SỞ LÝ THUYẾT VÀ CÔNG NGHỆ ÁP DỤNG](#chuong-2)
+  - [2.1. Tổng quan về thương mại điện tử và bán hàng đa kênh](#muc-2-1)
+    - [2.1.1. Mô hình thương mại điện tử và bán hàng đa kênh](#muc-2-1-1)
+    - [2.1.2. Quy trình quản lý bán hàng, đơn hàng và tồn kho](#muc-2-1-2)
+    - [2.1.3. Vai trò của phân tích dữ liệu trong hoạt động kinh doanh](#muc-2-1-3)
+    - [2.1.4. Hệ thống chỉ số KPI trong thương mại điện tử](#muc-2-1-4)
+  - [2.2. Kiến trúc và công nghệ phát triển hệ thống thương mại điện tử](#muc-2-2)
+    - [2.2.1. Kiến trúc Web Client–Server và REST API](#muc-2-2-1)
+    - [2.2.2. Cơ sở dữ liệu giao dịch OLTP](#muc-2-2-2)
+    - [2.2.3. Xác thực, phân quyền và bảo mật hệ thống](#muc-2-2-3)
+  - [2.3. Kiến trúc và công nghệ lưu trữ Data Lakehouse](#muc-2-3)
+    - [2.3.1. Tổng quan về kiến trúc Data Lakehouse](#muc-2-3-1)
+    - [2.3.2. Mô hình kiến trúc dữ liệu phân tầng Medallion](#muc-2-3-2)
+    - [2.3.3. Lưu trữ Object Storage và định dạng bảng mở Apache Iceberg](#muc-2-3-3)
+    - [2.3.4. Mô hình dữ liệu phân tích Kimball](#muc-2-3-4)
+  - [2.4. Công nghệ thu thập và xử lý dữ liệu lớn](#muc-2-4)
+    - [2.4.1. Thu thập và xử lý dữ liệu theo lô với PyIceberg và dbt](#muc-2-4-1)
+    - [2.4.2. Đồng bộ thay đổi nguồn](#muc-2-4-2)
+    - [2.4.3. Điều phối luồng dữ liệu tự động với Apache Airflow](#muc-2-4-3)
+    - [2.4.4. Kiểm soát chất lượng dữ liệu và quản lý lỗi](#muc-2-4-4)
+  - [2.5. Công nghệ phân tích và trực quan hóa dữ liệu](#muc-2-5)
+    - [2.5.1. Công cụ truy vấn dữ liệu phân tán Apache Trino](#muc-2-5-1)
+    - [2.5.2. Trực quan hóa dữ liệu và xây dựng Dashboard với Apache Superset](#muc-2-5-2)
+- [CHƯƠNG 3. PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG](#chuong-3)
+  - [3.1. Phân tích yêu cầu hệ thống](#muc-3-1)
+    - [3.1.1. Bối cảnh và phát biểu bài toán](#muc-3-1-1)
+    - [3.1.2. Tác nhân và phạm vi hệ thống](#muc-3-1-2)
+    - [3.1.3. Yêu cầu chức năng](#muc-3-1-3)
+    - [3.1.4. Yêu cầu phi chức năng](#muc-3-1-4)
+  - [3.2. Phân tích chức năng và quy trình nghiệp vụ](#muc-3-2)
+    - [3.2.1. Sơ đồ use case tổng quát](#muc-3-2-1)
+    - [3.2.2. Phân hệ nguồn giao dịch](#muc-3-2-2)
+    - [3.2.3. Phân hệ pipeline dữ liệu](#muc-3-2-3)
+    - [3.2.4. Phân hệ quản trị quyền Lakehouse](#muc-3-2-4)
+    - [3.2.5. Phân hệ BI](#muc-3-2-5)
+    - [3.2.6. Sơ đồ tuần tự các luồng chính](#muc-3-2-6)
+  - [3.3. Thiết kế kiến trúc tổng thể](#muc-3-3)
+    - [3.3.1. Kiến trúc tổng thể toàn hệ thống](#muc-3-3-1)
+    - [3.3.2. Thiết kế API nguồn dữ liệu](#muc-3-3-2)
+    - [3.3.3. Kiến trúc nền tảng Data Lakehouse và phục vụ phân tích](#muc-3-3-3)
+    - [3.3.4. Mô hình tương tác giữa các luồng dữ liệu](#muc-3-3-4)
+  - [3.4. Thiết kế cơ sở dữ liệu giao dịch (OLTP)](#muc-3-4)
+    - [3.4.1. Phân tích các cụm thực thể nghiệp vụ](#muc-3-4-1)
+    - [3.4.2. Thiết kế sơ đồ quan hệ thực thể (ERD)](#muc-3-4-2)
+    - [3.4.3. Thiết kế lớp miền nghiệp vụ (Class diagram)](#muc-3-4-3)
+    - [3.4.4. Thiết kế lược đồ cơ sở dữ liệu vật lý PostgreSQL (28 bảng)](#muc-3-4-4)
+    - [3.4.5. Ràng buộc toàn vẹn và bảo đảm tính nhất quán giao dịch](#muc-3-4-5)
+  - [3.5. Thiết kế nền tảng Data Lakehouse (OLAP)](#muc-3-5)
+    - [3.5.1. Xác định và phân loại nguồn dữ liệu](#muc-3-5-1)
+    - [3.5.2. Thiết kế quy trình trích xuất Batch và đồng bộ nguồn](#muc-3-5-2)
+    - [3.5.3. Thiết kế các tầng dữ liệu Medallion](#muc-3-5-3)
+    - [3.5.4. Thiết kế mô hình dữ liệu Dimensional Model (Star Schema) và Data Marts](#muc-3-5-4)
+    - [3.5.5. Thiết kế quy trình kiểm soát chất lượng dữ liệu và bảo mật thông tin](#muc-3-5-5)
+  - [3.6. Thiết kế giao diện người dùng và hệ thống Dashboard](#muc-3-6)
+    - [3.6.1. Thiết kế giao diện Console mô phỏng mua hàng](#muc-3-6-1)
+    - [3.6.2. Thiết kế giao diện quản trị quyền Lakehouse và nghiệp vụ Admin/POS](#muc-3-6-2)
+    - [3.6.3. Thiết kế hệ thống Dashboard BI trên Superset](#muc-3-6-3)
+- [CHƯƠNG 4. TRIỂN KHAI VÀ ĐÁNH GIÁ THỰC NGHIỆM](#chuong-4)
+  - [4.1. Môi trường và kiến trúc triển khai](#muc-4-1)
+    - [4.1.1. Cấu trúc dự án Monorepo và môi trường phát triển](#muc-4-1-1)
+    - [4.1.2. Đóng gói và triển khai dịch vụ bằng Docker Compose](#muc-4-1-2)
+    - [4.1.3. Cấu hình mạng, kết nối và phân bổ tài nguyên](#muc-4-1-3)
+  - [4.2. Xây dựng Backend và cơ sở dữ liệu giao dịch](#muc-4-2)
+    - [4.2.1. Khởi tạo cơ sở dữ liệu và quản lý lược đồ](#muc-4-2-1)
+    - [4.2.2. Xây dựng dịch vụ xác thực, phân quyền và bảo mật API](#muc-4-2-2)
+    - [4.2.3. Triển khai các module nghiệp vụ](#muc-4-2-3)
+  - [4.3. Xây dựng giao diện người dùng](#muc-4-3)
+    - [4.3.1. Giao diện Console mô phỏng mua hàng (Streamlit)](#muc-4-3-1)
+    - [4.3.2. Giao diện quản trị quyền Lakehouse (Streamlit)](#muc-4-3-2)
+  - [4.4. Xây dựng hệ thống thu thập dữ liệu](#muc-4-4)
+    - [4.4.1. Thu thập dữ liệu giao dịch PostgreSQL theo lô bằng PyIceberg và Airflow](#muc-4-4-1)
+    - [4.4.2. Đồng bộ dòng bị xoá và thay đổi cột ở nguồn](#muc-4-4-2)
+  - [4.5. Xây dựng nền tảng Data Lakehouse](#muc-4-5)
+    - [4.5.1. Triển khai lớp lưu trữ MinIO S3, Iceberg và Polaris REST Catalog](#muc-4-5-1)
+    - [4.5.2. Xử lý và chuyển đổi dữ liệu tại tầng Bronze và Silver](#muc-4-5-2)
+    - [4.5.3. Xây dựng tầng Gold và các Data Mart phục vụ phân tích](#muc-4-5-3)
+    - [4.5.4. Điều phối toàn diện Pipeline bằng Apache Airflow](#muc-4-5-4)
+    - [4.5.5. Kiểm soát chất lượng dữ liệu và khả năng chạy lại (idempotency)](#muc-4-5-5)
+  - [4.6. Xây dựng hệ thống Business Intelligence và phục vụ phân tích](#muc-4-6)
+    - [4.6.1. Kết nối Apache Trino và phân quyền truy vấn phân tích](#muc-4-6-1)
+    - [4.6.2. Trực quan hóa dữ liệu với Apache Superset](#muc-4-6-2)
+    - [4.6.3. Kiểm soát phân quyền truy cập dữ liệu phân tích](#muc-4-6-3)
+  - [4.7. Xây dựng dữ liệu mô phỏng phục vụ trình diễn và kiểm thử](#muc-4-7)
+    - [4.7.1. Mục đích và phương pháp phân tích dữ liệu khám phá (EDA)](#muc-4-7-1)
+    - [4.7.2. Các tập dữ liệu thực nghiệm và nguồn khảo sát đối chiếu](#muc-4-7-2)
+    - [4.7.3. Phân tích chi tiết các quy luật hành vi mua hàng OLTP (R01 – R07)](#muc-4-7-3)
+    - [4.7.4. Tham số kịch bản và giới hạn chuyển nguồn](#muc-4-7-4)
+    - [4.7.5. Hiện thực hóa các quy luật vào bộ sinh dữ liệu](#muc-4-7-5)
+    - [4.7.6. Đối soát dữ liệu sinh và ý nghĩa đối với Lakehouse](#muc-4-7-6)
+  - [4.8. Đánh giá kết quả, giới hạn hệ thống và hướng phát triển](#muc-4-8)
+    - [4.8.1. Đánh giá kết quả đạt được của đề tài](#muc-4-8-1)
+      - [Kiểm chứng nạp tăng dần cùng kỳ từ PostgreSQL tới Gold](#kiem-chung-incremental-cung-ky)
+    - [4.8.2. Các giới hạn hiện tại của hệ thống](#muc-4-8-2)
+    - [4.8.3. Hướng nghiên cứu và phát triển trong tương lai](#muc-4-8-3)
+- [KẾT LUẬN](#ket-luan)
+- [TÀI LIỆU THAM KHẢO](#tai-lieu-tham-khao)
+
+<a id="danh-muc-hinh"></a>
+
+## DANH MỤC HÌNH
+
+- [Hình 3.1. Phạm vi chức năng theo nhóm tác nhân của hệ thống D&K](#hinh-3-1)
+- [Hình 3.2. Nghiệp vụ bán hàng, kho và hậu mãi được mô phỏng qua API nguồn](#hinh-3-2)
+- [Hình 3.3. Các điểm can thiệp của kỹ sư dữ liệu trong vòng đời nạp và đồng bộ](#hinh-3-3)
+- [Hình 3.4. Thao tác quản trị Polaris và cấp thông tin xác thực cho tiến trình dịch vụ](#hinh-3-4)
+- [Hình 3.5. Truy cập báo cáo thông qua Superset và lớp truy vấn Trino](#hinh-3-5)
+- [Hình 3.6. Trình tự xác nhận giao dịch ở nguồn và công bố dữ liệu sau kỳ nạp](#hinh-3-6)
+- [Hình 3.7. Từ xác thực principal đến commit snapshot của một bảng Bronze](#hinh-3-7)
+- [Hình 3.8. Trình tự kiểm tra quyền và đọc dữ liệu khi mở dashboard](#hinh-3-8)
+- [Hình 3.9. Ranh giới giữa ứng dụng giao dịch, Lakehouse và lớp tiêu thụ dữ liệu](#hinh-3-9)
+- [Hình 3.10. Console gọi các nhóm API nghiệp vụ và quản trị qua cùng ứng dụng nguồn](#hinh-3-10)
+- [Hình 3.11. Phân công giữa lưu trữ đối tượng, catalog, công cụ xử lý và công cụ truy vấn](#hinh-3-11)
+- [Hình 3.12. Quan hệ giữa đơn, dòng hàng và các thực thể tham chiếu của giao dịch bán](#hinh-3-12)
+- [Hình 3.13. Liên kết từ dòng mua và thanh toán đến vận đơn, trả hàng, hoàn tiền và đánh giá](#hinh-3-13)
+- [Hình 3.14. Khóa của số dư tồn và các tham chiếu nghiệp vụ trong sổ kho](#hinh-3-14)
+- [Hình 3.15. Ranh giới giữa danh mục, giỏ tạm và dữ liệu đã chốt trên đơn](#hinh-3-15)
+- [Hình 3.16. Các lớp nghiệp vụ phối hợp xử lý giao vận, đổi trả và biến động tồn](#hinh-3-16)
+- [Hình 3.17. Chọn cửa sổ, đọc theo lô và ghi bản trích của từng bảng vào Staging](#hinh-3-17)
+- [Hình 3.18. Đồng bộ qua hai bước: xét thay đổi cột, sau đó đối chiếu khóa giao dịch](#hinh-3-18)
+- [Hình 3.19. Dữ liệu đi từ bản trích theo bảng đến dữ liệu chuẩn hóa và mô hình phân tích](#hinh-3-19)
+- [Hình 3.20. Fact đơn và dòng đơn dùng các chiều chung để phân tích bán hàng](#hinh-3-20)
+- [Hình 3.21. Grain của giao vận, dòng trả, snapshot tồn hằng ngày và đánh giá](#hinh-3-21)
+- [Hình 3.22. Chuỗi cấp quyền Polaris theo danh tính dịch vụ; không thay thế phân quyền người dùng BI](#hinh-3-22)
+- [Hình 3.23. Biểu mẫu kịch bản mua hàng, với đầu vào và cảnh báo trước khi ghi giao dịch](#hinh-3-23)
+- [Hình 3.24. Tab cấp thông tin xác thực và bảng trạng thái của từng tiến trình nhận](#hinh-3-24)
+- [Hình 3.25. Tư liệu giao diện doanh thu bán lẻ từ bản trước: bộ lọc bên trái, thẻ KPI và biểu đồ xu hướng ở tab tổng quan](#hinh-3-25)
+- [Hình 4.1. Ảnh lịch sử của giao diện Airflow: run full daily ngày 29/11/2026 hiển thị thành công, run incremental cùng ngày hiển thị thất bại](#hinh-4-1)
+- [Hình 4.2. Doanh thu bán lẻ, tab Tổng quan: các thẻ KPI, xu hướng tuần và cơ cấu trạng thái đơn trên dữ liệu mô phỏng 1m đến hết 30/06/2026](#hinh-4-2)
+- [Hình 4.3. Tổng quan điều hành: bốn thẻ tháng gần nhất và phân tích theo tuần, kênh, điểm bán](#hinh-4-3)
+- [Hình 4.4. Vận hành đơn hàng, tab Giao vận: số vận đơn theo kết quả từng tuần và tỷ lệ đúng hạn theo thành phố](#hinh-4-4)
+- [Hình 4.5. Tồn kho và bổ sung hàng, tab Tồn hiện tại: giá trị tồn, cơ cấu theo vị trí × danh mục và danh sách vị trí cần xem xét bổ sung](#hinh-4-5)
+- [Hình 4.6. Cửa hàng của tôi, tab Bán hàng & Tổng quan: tài khoản thử được giới hạn ở D&K Hồ Chí Minh 1; ảnh dừng trước vùng biểu đồ hiện tên nhân viên](#hinh-4-6)
+- [Hình 4.7. Bán hàng tại cửa hàng (POS): doanh thu theo tháng và điểm bán, số đơn theo giờ và cửa hàng](#hinh-4-7)
+- [Hình 4.8. Khách hàng và marketing, tab Cohort: tỷ lệ mua lặp lại và tỷ lệ hoạt động theo tháng kể từ lần mua đầu](#hinh-4-8)
+- [Hình 4.9. Vận hành nền tảng dữ liệu, tab Tổng quan: số bảng theo tầng, số dòng Bronze hiệu lực và số mart Gold hiện diện trong bản sao](#hinh-4-9)
+- [Hình 4.10. Kiểm chứng RLS: tài khoản quản lý A chỉ thấy D&K Hồ Chí Minh 1](#hinh-4-10)
+- [Hình 4.11. Kiểm chứng RLS: tài khoản quản lý B mở cùng dashboard nhưng chỉ thấy D&K Hồ Chí Minh 2](#hinh-4-11)
+
+<a id="danh-muc-bang"></a>
+
+## DANH MỤC BẢNG
+
+- [Bảng 3.1. Tác nhân và phạm vi trách nhiệm](#bang-3-1)
+- [Bảng 3.2. Yêu cầu chức năng và kết quả cần quan sát](#bang-3-2)
+- [Bảng 3.3. Đặc tả các ca sử dụng tổng quát](#bang-3-3)
+- [Bảng 3.4. Đặc tả UC-01. Đăng ký, đăng nhập](#bang-3-4)
+- [Bảng 3.5. Đặc tả UC-02. Duyệt sản phẩm, quản lý giỏ hàng](#bang-3-5)
+- [Bảng 3.6. Đặc tả UC-03. Đặt hàng trực tuyến](#bang-3-6)
+- [Bảng 3.7. Đặc tả UC-04. Theo dõi và quản lý đơn đã đặt](#bang-3-7)
+- [Bảng 3.8. Đặc tả UC-05. Đánh giá sản phẩm](#bang-3-8)
+- [Bảng 3.9. Đặc tả UC-06. Yêu cầu đổi trả](#bang-3-9)
+- [Bảng 3.10. Đặc tả UC-07. Bán hàng tại quầy](#bang-3-10)
+- [Bảng 3.11. Đặc tả UC-08. Nhập hàng](#bang-3-11)
+- [Bảng 3.12. Đặc tả UC-09. Xử lý đơn hàng và cập nhật vận đơn](#bang-3-12)
+- [Bảng 3.13. Đặc tả UC-10. Duyệt đổi trả, hoàn tiền](#bang-3-13)
+- [Bảng 3.14. Đặc tả UC-11. Quản lý sản phẩm](#bang-3-14)
+- [Bảng 3.15. Đặc tả UC-12. Mô phỏng giao dịch nghiệp vụ](#bang-3-15)
+- [Bảng 3.16. Đặc tả UC-13. Quản lý tài khoản khách hàng](#bang-3-16)
+- [Bảng 3.17. Đặc tả UC-14. Quản lý mã giảm giá](#bang-3-17)
+- [Bảng 3.18. Đặc tả UC-15. Điều chỉnh tồn kho cửa hàng](#bang-3-18)
+- [Bảng 3.19. Đặc tả UC-16. Khởi tạo Lakehouse](#bang-3-19)
+- [Bảng 3.20. Đặc tả UC-17. Vận hành nạp dữ liệu định kỳ](#bang-3-20)
+- [Bảng 3.21. Đặc tả UC-18. Đồng bộ thay đổi nguồn](#bang-3-21)
+- [Bảng 3.22. Đặc tả UC-19. Duyệt cột nguồn mới](#bang-3-22)
+- [Bảng 3.23. Đặc tả UC-20. Xóa cứng dòng đã đánh dấu xóa](#bang-3-23)
+- [Bảng 3.24. Đặc tả UC-21. Theo dõi và chạy lại tác vụ](#bang-3-24)
+- [Bảng 3.25. Đặc tả UC-22. Tra cứu principal, role và quyền](#bang-3-25)
+- [Bảng 3.26. Đặc tả UC-23. Quản lý principal và role](#bang-3-26)
+- [Bảng 3.27. Đặc tả UC-24. Gán, gỡ quyền](#bang-3-27)
+- [Bảng 3.28. Đặc tả UC-25. Cấp thông tin xác thực cho workload](#bang-3-28)
+- [Bảng 3.29. Đặc tả UC-26. Xem nhật ký quản trị](#bang-3-29)
+- [Bảng 3.30. Đặc tả UC-27. Xem báo cáo phân tích](#bang-3-30)
+- [Bảng 3.31. Phân nhóm 28 bảng nghiệp vụ trong PostgreSQL](#bang-3-31)
+- [Bảng 3.32. Mức chi tiết của 14 mart nghiệp vụ ở Gold](#bang-3-32)
+- [Bảng 4.1. Các dashboard Superset và dữ liệu sử dụng](#bang-4-1)
+- [Bảng 4.2. Quyền xem dashboard theo vai trò](#bang-4-2)
+- [Bảng 4.3. Quy mô kỳ vọng và kết quả kiểm tra dữ liệu mô phỏng OLTP](#bang-4-3)
+- [Bảng 4.4. Kết quả đối soát KPI trên dữ liệu mô phỏng preset 1m](#bang-4-4)
+- [Bảng 4.5. Đối chiếu mục tiêu nghiên cứu với bằng chứng](#bang-4-5)
+- [Bảng 4.6. Đối soát trước và sau lượt nạp tăng dần cùng kỳ](#bang-4-6)
+
+<a id="danh-muc-tu-viet-tat"></a>
+
+## DANH MỤC TỪ VIẾT TẮT
+
+| Viết tắt | Tên đầy đủ | Nghĩa hoặc cách dùng trong đồ án |
+|---|---|---|
+| API | Application Programming Interface | Giao diện để các ứng dụng trao đổi và yêu cầu xử lý nghiệp vụ. |
+| BI | Business Intelligence | Phân tích và trình bày dữ liệu phục vụ quản trị. |
+| CA | Certificate Authority | Tổ chức cấp chứng chỉ; chứng chỉ CA được dùng để xác minh chứng chỉ máy chủ. |
+| CDC | Change Data Capture | Thu nhận thay đổi dữ liệu; khác với cách đọc tăng dần theo cửa sổ thời gian trong đồ án. |
+| CLI | Command-Line Interface | Giao diện dòng lệnh. |
+| COD | Cash on Delivery | Thanh toán khi nhận hàng. |
+| CSRF | Cross-Site Request Forgery | Giả mạo yêu cầu liên trang. |
+| DAG | Directed Acyclic Graph | Đồ thị có hướng không chu trình mô tả các tác vụ và phụ thuộc trong Airflow. |
+| dbt | data build tool | Công cụ tổ chức, chạy và kiểm tra các mô hình biến đổi dữ liệu bằng SQL. |
+| EDA | Exploratory Data Analysis | Phân tích khám phá dữ liệu. |
+| ERD | Entity–Relationship Diagram | Sơ đồ thực thể và mối quan hệ. |
+| ETL | Extract, Transform, Load | Trích xuất, biến đổi và nạp dữ liệu. |
+| GHN | Giao Hàng Nhanh | Đơn vị vận chuyển được dùng làm nguồn đối chiếu. |
+| GHTK | Giao Hàng Tiết Kiệm | Đơn vị vận chuyển có bảng thời gian giao dùng làm tham chiếu. |
+| HTTP | Hypertext Transfer Protocol | Giao thức trao đổi dữ liệu trên web. |
+| HTTPS | Hypertext Transfer Protocol Secure | HTTP qua kết nối được bảo vệ bằng TLS. |
+| JWT | JSON Web Token | Định dạng token dùng để xác thực phiên tại API. |
+| KPI | Key Performance Indicator | Chỉ số theo dõi kết quả hoặc hiệu suất nghiệp vụ. |
+| OLAP | Online Analytical Processing | Xử lý truy vấn phân tích và tổng hợp dữ liệu. |
+| OLTP | Online Transaction Processing | Xử lý giao dịch trực tuyến, chẳng hạn đặt hàng và cập nhật tồn. |
+| ORM | Object–Relational Mapping | Ánh xạ giữa đối tượng trong ứng dụng và bảng quan hệ. |
+| POS | Point of Sale | Điểm bán hoặc giao dịch bán tại quầy. |
+| RBAC | Role-Based Access Control | Kiểm soát truy cập dựa trên vai trò. |
+| REST | Representational State Transfer | Kiểu kiến trúc dùng để tổ chức giao diện dịch vụ theo tài nguyên. |
+| RLS | Row-Level Security | Kiểm soát phạm vi dữ liệu ở cấp dòng. |
+| SKU | Stock Keeping Unit | Mã đơn vị hàng hóa theo dõi tồn, thường ứng với một biến thể. |
+| SLA | Service-Level Agreement | Cam kết mức dịch vụ; trong đồ án là ngưỡng ngày để đánh giá giao đúng hạn. |
+| SQL | Structured Query Language | Ngôn ngữ truy vấn và thao tác dữ liệu. |
+| STS | Security Token Service | Dịch vụ cấp thông tin xác thực tạm thời, dùng ở lớp lưu trữ MinIO. |
+| UC | Use Case | Ca sử dụng; tiền tố của các mã đặc tả trong Chương 3. |
+| URL | Uniform Resource Locator | Địa chỉ của một tài nguyên. |
+| UTC | Coordinated Universal Time | Giờ phối hợp quốc tế, dùng để biểu diễn thời điểm trong hệ thống. |
+| UUID | Universally Unique Identifier | Mã định danh duy nhất phổ quát. |
+| VND | Vietnamese đồng | Mã tiền tệ của đồng Việt Nam. |
+| WAL | Write-Ahead Log | Nhật ký ghi trước của hệ quản trị cơ sở dữ liệu. |
+| YAML | YAML Ain’t Markup Language | Định dạng văn bản dùng để biểu diễn cấu hình. |
 
 <a id="chuong-1"></a>
 
