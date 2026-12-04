@@ -17,7 +17,7 @@
     <br />
     <a href="#getting-started">Getting Started</a>
     &middot;
-    <a href="docs/FINAL_REPORT.md">Final Report</a>
+    <a href="docs/FINAL_REPORT_V2.md">Final Report</a>
   </p>
 </div>
 
@@ -44,7 +44,6 @@
     <li><a href="#roadmap">Roadmap</a></li>
     <li><a href="#license">License</a></li>
     <li><a href="#authors">Authors</a></li>
-    <li><a href="#acknowledgments">Acknowledgments</a></li>
   </ol>
 </details>
 
@@ -64,7 +63,7 @@
 | Access governance | Polaris principals and roles per workload, per-table storage credentials vended by Polaris (one MinIO account, Polaris's), Trino SQL access rules |
 | BI | Eight Superset dashboards (67 charts, 24 datasets, D&K Preset Teal, tab layout, native filters, role-based access and store-level RLS) reading all 14 OLTP Gold marts and Lakehouse/Bronze ops views. |
 
-FastAPI writes structured access logs to stdout, and the generator can write synthetic access logs to Parquet. Streaming and file ingestion of these logs into the lakehouse is future work of the thesis; its approved design is kept in [the access-log design](docs/ACCESS_LOG_DESIGN.md).
+FastAPI writes structured access logs to stdout, and the generator can write synthetic access logs to Parquet. Streaming and file ingestion of these logs into the lakehouse is future work. See the [current log contract](docs/DATA.md#access-log-contract).
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -228,11 +227,9 @@ CI validates the Compose configuration, compiles the DAGs and runs Ruff. `make t
 | [docs/SETUP.md](docs/SETUP.md) | Environment, bootstrap, startup |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Monitoring, troubleshooting, recovery, backups |
 | [docs/LAKEHOUSE_ACCESS_SETUP.md](docs/LAKEHOUSE_ACCESS_SETUP.md) | Step-by-step access setup in Streamlit |
-| [docs/SUPERSET_ROLE_ACCESS_PLAN.md](docs/SUPERSET_ROLE_ACCESS_PLAN.md) | Superset account mapping, dashboard permissions, store-level RLS, and acceptance checks |
-| [docs/SYNC_DESIGN.md](docs/SYNC_DESIGN.md) | Source schema and deletion synchronization |
-| [docs/ACCESS_LOG_DESIGN.md](docs/ACCESS_LOG_DESIGN.md) | Proposed log ingestion and session funnel |
-| [CHANGELOG.md](CHANGELOG.md) | Notable changes by milestone |
-| [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md) | Thesis report, architecture diagrams, and experimental results |
+| [Superset access](docs/SETUP.md#superset-access-policy) | Account mapping, dashboard permissions, store-level RLS, and read-only SQL Lab |
+| [docs/FINAL_REPORT_V2.md](docs/FINAL_REPORT_V2.md) | Current thesis report, dashboard screenshots, and experimental evidence |
+| [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md) | Archived first edition of the report |
 
 Components: [platform-app](services/platform-app/README.md), [API](services/platform-app/src/platform_app/api/README.md), [generator](generator/README.md), [database](database/README.md).
 
@@ -249,7 +246,7 @@ Components: [platform-app](services/platform-app/README.md), [API](services/plat
 - [x] Eight Superset dashboards (67 charts, 24 datasets) over the 14 OLTP Gold marts and Lakehouse/Bronze ops views, with role-based access and store-level RLS
 - [x] Eight console scenarios through the public API (delivery, cancellation, review, return, coupon, POS)
 - [x] Platform Ops dashboard (`bi_admin`, `bi_system_admin`) and one-screen Executive with month-over-month KPI cards and trend lines
-- [ ] Future work: streaming access-log ingestion and session funnel ([design](docs/ACCESS_LOG_DESIGN.md))
+- [ ] Future work: streaming access-log ingestion and session funnel
 - [ ] HA, backup/restore and hardening for public deployment
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>

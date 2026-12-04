@@ -1187,7 +1187,7 @@ Cấu hình đối soát dùng preset `1m`, mã sinh dữ liệu `1m-fashion-v2:
 | Giá trị tồn tại ngày 30/06/2026 (triệu VND) | 84.464,63 | `SUM(closing_value_vnd)` trên các dòng còn hiệu lực của `fact_inventory_daily` tại ngày mốc |
 | Số mart Gold hiện có | 14 | Đếm các bảng mart dbt của dự án trong `lakehouse.information_schema.tables` |
 
-Câu [SQL đối soát KPI](report-kpi-reconciliation.sql) được chạy lại lúc 22:15 ngày 02/12/2026 (Asia/Ho_Chi_Minh) bằng `analytics_reader` trên Trino, với mã ứng dụng tại `70dff05`. Cả tám chỉ số khớp Bảng 4.1. Các số tiền gốc theo VND gồm doanh thu lũy kế 893.330.652.300, tháng 05 là 63.236.922.900, tháng 06 là 55.376.903.200 và giá trị tồn là 84.464.629.850. Kết quả demo `100k` được ghi riêng ở mục 4.8.1.
+Câu SQL đối soát KPI được chạy lại lúc 22:15 ngày 02/12/2026 (Asia/Ho_Chi_Minh) bằng `analytics_reader` trên Trino, với mã ứng dụng tại `70dff05`. Cả tám chỉ số khớp Bảng 4.1. Các số tiền gốc theo VND gồm doanh thu lũy kế 893.330.652.300, tháng 05 là 63.236.922.900, tháng 06 là 55.376.903.200 và giá trị tồn là 84.464.629.850. Kết quả demo `100k` được ghi riêng ở mục 4.8.1.
 
 ### **4.6.3. Kiểm soát phân quyền truy cập dữ liệu phân tích**
 
@@ -1336,7 +1336,7 @@ Data test dbt chạy trong nhóm Gold. CI kiểm tra cấu hình Compose, biên 
 
 ### **4.8.3. Hướng nghiên cứu và phát triển trong tương lai**
 
-* **Hướng phát triển chính: luồng access log streaming** ([thiết kế](ACCESS_LOG_DESIGN.md)):
+* **Hướng phát triển chính: luồng access log streaming** (xem [hợp đồng log hiện tại](DATA.md#access-log-contract)):
   * nâng API lên hợp đồng v1.1.0, ghi mã phiên và gắn mã đơn vào sự kiện checkout thành công;
   * nạp sự kiện thô vào `bronze.web_events` bằng streaming (Kafka nhận sự kiện, Flink ghi theo checkpoint), song song với đường nạp file log lịch sử;
   * `silver.web_events` kiểm hợp đồng và bỏ trùng theo `request.id`; `mart_web_funnel_daily` đếm phiên ở mỗi bước phễu và khớp đơn với `fact_order`;

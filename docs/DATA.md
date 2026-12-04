@@ -80,9 +80,11 @@ Catalog Polaris `lakehouse`, bucket `MINIO_LAKEHOUSE_BUCKET`, namespace `staging
 - **Xoá ở nguồn** của bảng danh mục biến mất ở lần ghi đè kế tiếp. Với bảng giao dịch, `lakehouse_oltp_sync` phát hiện bằng cách so khoá, rồi giữ làm lịch sử (xoá mềm) ở Bronze, Silver và dimension, fact của Gold; mart chỉ tính dòng còn sống. Cách hoạt động ở [airflow/README.md](../airflow/README.md#deleted-rows).
 - Khoá chính, trường bắt buộc, khoá ngoại và CHECK đã được PostgreSQL bảo đảm nên không kiểm tra lại. Dữ liệu cá nhân không bị băm; chỉ các cột khai báo trong `sources.py` được nạp.
 
+<a id="access-log-contract"></a>
+
 ## 4. Access-log contract và xử lý
 
-FastAPI ghi access log ra stdout và bộ sinh log ghi file Parquet. Nạp hai nguồn này vào lakehouse là hướng phát triển của khóa luận. [Thiết kế luồng log](ACCESS_LOG_DESIGN.md)
+FastAPI ghi access log ra stdout và bộ sinh log ghi file Parquet. Nạp hai nguồn này vào lakehouse và dựng phễu theo phiên là hướng phát triển của khóa luận, chưa có trong luồng triển khai hiện tại.
 
 Middleware API phát `schema.name=ecommerce.access` phiên bản `1.0.0`. Generator phát `1.1.0` với `session.id` và `ecommerce.order_number`. [Mã ghi access log của API](../services/platform-app/src/platform_app/api/core/access_logging.py)
 

@@ -169,6 +169,8 @@ make superset-sync
 
 Đăng nhập bằng `SUPERSET_ADMIN_USER` và `SUPERSET_ADMIN_PASSWORD`. Mở 8 dashboard từ danh sách **Dashboards** hoặc theo URL trong `SUPERSET_RESULT.dashboards`. Dashboard đọc bảng Gold hiện tại; dashboard nghiệp vụ dừng ở mốc `SUPERSET_HISTORY_END`. [Superset](http://localhost:8088) · [Danh sách dashboard và cách lọc ngày](SETUP.md#6-dashboard-superset)
 
+Nếu cần tự viết truy vấn, bật riêng [SQL Lab chỉ đọc](SETUP.md#sql-lab-superset) cho người phân tích toàn chuỗi. Không dùng quyền xem dashboard để cấp quyền truy vấn SQL.
+
 ## Khởi động lại và xử lý lỗi
 
 ### Tìm bước cần kiểm tra lại khi có lỗi

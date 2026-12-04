@@ -65,6 +65,9 @@ SELECT sum(net_revenue_vnd), sum(gross_profit_vnd) FROM lakehouse.gold.mart_sale
 | Kết quả kịch bản console không hiện trên dashboard nghiệp vụ | Dashboard dừng ở `SUPERSET_HISTORY_END` | Kiểm tra kết quả trong Gold bằng Trino. Muốn dashboard hiện mọi ngày thì để trống biến và chạy lại `make superset-sync` |
 | Superset sync báo `COLUMN_NOT_FOUND` | Model Gold đã thêm cột nhưng bảng chưa được dựng lại | Chạy DAG incremental hoặc build riêng model đó bằng dbt, rồi chạy lại `make superset-sync` |
 | Superset báo `TLS/SSL is required for authentication` khi đọc Trino | Kết nối BI cũ thiếu HTTPS trong `connect_args` | Chạy `make superset-sync` để cập nhật kết nối, rồi tải lại dashboard. Kiểm tra `trino-ca` được mount vào Superset |
+| Không thấy SQL Editor hoặc kết nối `Retail Gold SQL Lab (read only)` | Chưa bật SQL Lab, tài khoản chưa đồng bộ hoặc không đủ điều kiện | Kiểm tra `TRINO_SQL_LAB_PASSWORD`, `sql_lab: true`, trạng thái `active`, vai trò và `store_id IS NULL`; chạy lại [đồng bộ quyền](#dong-bo-quyen-superset) |
+| SQL Lab báo `Invalid credentials` | Khởi tạo Trino chưa nạp mật khẩu riêng, hoặc mật khẩu kết nối Superset chưa đồng bộ | Chạy lại `trino-auth-init` và đồng bộ quyền theo [thứ tự thiết lập SQL Lab](SETUP.md#sql-lab-superset). Không thay bằng credential của dashboard |
+| SQL Lab báo `PERMISSION_DENIED` khi đọc fact, dimension hoặc ghi dữ liệu | Ngoài danh sách được phép tại Trino | Chọn một trong hai mart `mart_orders_daily`, `mart_sales_daily`; không nới quyền của `sql_lab_reader` để chạy truy vấn ngoài phạm vi |
 | Generator báo thiếu `GENERATOR_DATABASE_URL` | `.env` cũ chưa có cấu hình kết nối cho generator | Bổ sung dòng tương ứng từ [`.env.example`](../.env.example) và dùng các giá trị PostgreSQL hiện có |
 | Lỗi credential Polaris | Workload chưa được cấp credential, hoặc consumer chưa restart sau khi đổi | Kiểm tra tab **Cấp cho workload** và exporter; restart consumer |
 | S3 `403` khi đọc/ghi bảng | Account MinIO của Polaris thiếu hoặc lệch secret với `.env` | Xem `docker compose logs minio-init`, chạy lại `docker compose up minio-init`, rồi restart Polaris |
@@ -72,7 +75,9 @@ SELECT sum(net_revenue_vnd), sum(gross_profit_vnd) FROM lakehouse.gold.mart_sale
 | Compose báo thiếu biến | `.env` thiếu biến mới | So với `.env.example` |
 | API thiếu bảng | `platform-admin-init` không áp được schema | Xem log init; bootstrap không migrate schema dở dang |
 
-Staging được ghi lại. Bronze bảng danh mục được ghi đè, bảng giao dịch upsert theo khóa. Silver giao dịch và fact merge từ watermark của chúng; dimension và mart dựng lại mỗi lần chạy. Dùng **Clear** cho task đã lỗi và downstream cần chạy lại. Nếu một cửa sổ incremental bị bỏ sót, hoặc một cập nhật commit muộn ngoài cửa sổ, chạy lại init. [Đồng bộ nguồn](SYNC_DESIGN.md)
+Staging được ghi lại. Bronze bảng danh mục được ghi đè, bảng giao dịch upsert theo khóa. Silver giao dịch và fact merge từ watermark của chúng; dimension và mart dựng lại mỗi lần chạy. Dùng **Clear** cho task đã lỗi và downstream cần chạy lại. Nếu một cửa sổ incremental bị bỏ sót, hoặc một cập nhật commit muộn ngoài cửa sổ, chạy lại init. Xem cách [so khóa và xử lý xóa](../airflow/README.md#deleted-rows) và [đồng bộ thay đổi cột](../airflow/README.md#column-changes).
+
+<a id="dong-bo-quyen-superset"></a>
 
 ### Đồng bộ quyền Superset
 
@@ -83,6 +88,13 @@ docker compose run --build --rm --no-deps -T superset-sync python /app/project/a
 ```
 
 Sau khi chuyển chi nhánh hoặc thu hồi quyền, xem `SUPERSET_ACCESS_RESULT`, rồi kiểm tra lại bằng tài khoản bị ảnh hưởng. Nếu nguồn PostgreSQL không truy cập được và cần thu hồi ngay, dùng tài khoản Superset Admin gỡ vai trò BI của người dùng trong giao diện quản trị. Sửa ánh xạ hoặc trạng thái tài khoản nguồn trước lần sync tiếp theo.
+
+Để thu hồi riêng SQL Lab, bỏ `sql_lab` hoặc đặt `false` ở mục ánh xạ của người dùng rồi chạy lại lệnh trên. Tài khoản vẫn giữ quyền dashboard hợp lệ; truy vấn SQL mới phải bị chặn sau khi đồng bộ. Để tắt với mọi tài khoản, bỏ `TRINO_SQL_LAB_PASSWORD`, chạy lại `trino-auth-init` rồi đồng bộ quyền; bản ghi kết nối có thể còn trong metadata, nhưng vai trò được quản lý không còn được cấp và danh tính Trino riêng không còn mật khẩu hợp lệ. Không thu hồi được kết quả đã tải xuống trước đó.
+
+Kiểm tra sau khi cấp quyền:
+
+- Mở cùng URL **Cửa hàng của tôi** bằng hai tài khoản chi nhánh. Đối chiếu chi nhánh và KPI với Trino; bộ lọc sang chi nhánh khác phải trả rỗng. Kiểm thêm một URL ngoài vai trò và tài khoản thiếu phạm vi.
+- Mở SQL Editor bằng tài khoản toàn chuỗi đã chọn bật SQL Lab. Hai mart được phép phải truy vấn được; bảng giao dịch thô và tài khoản quản lý chi nhánh phải bị từ chối. Sau khi thu hồi, thử gửi truy vấn mới trong chính phiên đang mở.
 
 ## 5. Bảo trì Iceberg
 

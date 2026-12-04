@@ -54,9 +54,11 @@ API / datagen ──► PostgreSQL ──► staging ──► [reconcile] ─�
 
 Dashboard nghiệp vụ đọc 14 mart OLTP Gold qua catalog `lakehouse` bằng tài khoản `analytics_reader`. Dashboard Vận hành nền tảng dữ liệu đọc số liệu Bronze và dùng `lakehouse.information_schema.tables` để thống kê số bảng theo tầng và liệt kê các mart Gold. `make superset-sync` quản lý 8 dashboard, 67 biểu đồ, 24 dataset gắn với biểu đồ và phân quyền RBAC/RLS từ mã Python. Dashboard nghiệp vụ dừng ở mốc `SUPERSET_HISTORY_END`. [Mốc lịch sử](SETUP.md#mốc-lịch-sử) Giao diện dùng theme D&K Preset Teal, bố cục theo tab và bộ lọc tích hợp. [Thiết lập và danh sách dashboard](SETUP.md#6-dashboard-superset)
 
+SQL Lab là đường truy vấn tùy chọn, tách khỏi kết nối dashboard. Superset chỉ cấp trình soạn và kết nối riêng cho tài khoản toàn chuỗi được duyệt. Trino xác thực `sql_lab_reader` riêng qua HTTPS và chỉ cho đọc hai mart tổng hợp đơn hàng, doanh thu. RLS theo chi nhánh chỉ áp dụng cho dataset dashboard, không phải hàng rào của SQL Lab. [Thiết lập SQL Lab](SETUP.md#sql-lab-superset)
+
 ### Access log
 
-FastAPI ghi sự kiện `ecommerce.access` 1.0.0 ra stdout. `datagen logs` viết dữ liệu lịch sử theo hợp đồng 1.1.0 ra Parquet. Compose hiện triển khai đường nạp OLTP. Nạp log vào lakehouse bằng streaming và nạp file, cùng phễu theo phiên, là hướng phát triển của khóa luận; thiết kế được giữ lại. [Hợp đồng dữ liệu](DATA.md#4-access-log-contract-và-xử-lý) · [Thiết kế luồng log](ACCESS_LOG_DESIGN.md)
+FastAPI ghi sự kiện `ecommerce.access` 1.0.0 ra stdout. `datagen logs` viết dữ liệu lịch sử theo hợp đồng 1.1.0 ra Parquet. Compose hiện chỉ triển khai đường nạp OLTP. [Hợp đồng dữ liệu log hiện tại](DATA.md#access-log-contract)
 
 ## 4. Định danh và quyền
 
@@ -72,5 +74,5 @@ Thiết lập lần đầu dùng `make up SERVICES=platform-app` để bật Con
 
 ## 6. Hướng phát triển
 
-- Luồng access log: nạp streaming và nạp file vào lakehouse, mart phễu theo phiên. [Thiết kế](ACCESS_LOG_DESIGN.md)
+- Luồng access log: nạp streaming và nạp file vào lakehouse, mart phễu theo phiên.
 - Kịch bản nhập kho trên Console; HA, backup/restore và hardening khi triển khai public.

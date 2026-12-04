@@ -150,7 +150,7 @@ docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_syn
 
 ## 5. Access log
 
-FastAPI ghi access log `ecommerce.access` phiên bản 1.0.0 dạng JSON ra stdout. Xem log bằng `docker compose logs platform-app`. Thiết kế tích hợp log vào Lakehouse được mô tả riêng. [Thiết kế access log](ACCESS_LOG_DESIGN.md)
+FastAPI ghi access log `ecommerce.access` phiên bản 1.0.0 dạng JSON ra stdout. Xem log bằng `docker compose logs platform-app`. [Hợp đồng log và phạm vi hiện tại](DATA.md#access-log-contract)
 
 `datagen logs` xuất log tổng hợp ra Parquet theo ngày và không nạp vào lakehouse:
 
@@ -173,7 +173,7 @@ Trước khi đồng bộ:
    {"users":[{"superset_username":"<ten-dang-nhap-superset>","api_public_id":"<public-id-api>"}]}
    ```
 
-   Ánh xạ rỗng thu hồi các role BI đang được quản lý. Quyền được commit trước bước kiểm tra dataset qua Trino, kể cả khi phần tài sản BI gặp lỗi. [Cơ chế RBAC/RLS](SUPERSET_ROLE_ACCESS_PLAN.md) · [Đồng bộ riêng quyền](OPERATIONS.md#đồng-bộ-quyền-superset)
+   Ánh xạ rỗng thu hồi các role BI đang được quản lý. Quyền được commit trước bước kiểm tra dataset qua Trino, kể cả khi phần tài sản BI gặp lỗi. [Cơ chế RBAC/RLS](#superset-access-policy) · [Đồng bộ riêng quyền](OPERATIONS.md#dong-bo-quyen-superset)
 
 ```bash
 # Khi nâng cấp từ phiên bản cũ, build lại để web server nạp theme và bảng màu mới.
@@ -205,6 +205,46 @@ Mở `http://127.0.0.1:8088` và đăng nhập bằng `SUPERSET_ADMIN_USER`/`SUP
 Sau lần init thành công, mở **Vận hành nền tảng dữ liệu** và đối chiếu KPI **Số mart Gold hiện có** với 14 dòng ở tab **Danh sách mart Gold**. Dataset lấy tên các bảng thuộc danh sách 14 mart dbt từ `lakehouse.information_schema.tables`. Chỉ số này đo số mart hiện diện. Để kiểm tra lần dựng mart gần nhất, xem task Gold tương ứng trong Airflow.
 
 Các dataset nghiệp vụ đọc 14 mart OLTP Gold qua Trino. Chạy lại `make superset-sync` khi định nghĩa thay đổi. Batch OLTP cập nhật số liệu của dashboard đã tạo. Nếu dashboard trống, kiểm tra nguồn có đơn, DAG init đã thành công và bộ lọc **Khoảng ngày** nằm trong lịch sử. [Các truy vấn kiểm tra](OPERATIONS.md#3-kiểm-tra-bằng-trino)
+
+<a id="superset-access-policy"></a>
+
+### Phân quyền dashboard
+
+Bộ đồng bộ đọc `public_id`, `role`, `status` và `store_id` từ PostgreSQL trong phiên chỉ đọc. RBAC quyết định dashboard nào được mở; RLS quyết định dòng nào được trả trên **Cửa hàng của tôi**. Quản lý cần cả `bi_store_manager` và vai trò của chi nhánh. Ba dataset phạm vi cửa hàng đều lọc theo `store_key`; thiếu phạm vi thì không nhận dữ liệu, còn `Admin` và `bi_admin` được miễn quy tắc chặn mặc định. Vai trò dashboard không tự cấp Explore, quyền xuất hoặc quyền SQL Lab. Khi chuyển chi nhánh, vô hiệu hóa tài khoản hoặc xóa ánh xạ, chạy [đồng bộ quyền](OPERATIONS.md#dong-bo-quyen-superset) để cập nhật truy vấn mới.
+
+<a id="sql-lab-superset"></a>
+
+### SQL Lab chỉ đọc (tùy chọn)
+
+SQL Lab là trình soạn SQL riêng, không nằm trong dashboard. Mặc định không cấp quyền. Để bật cho một tài khoản phân tích:
+
+1. Tạo hoặc dùng lại một tài khoản Superset đã ánh xạ với tài khoản nguồn `sales_manager` hoặc `admin` đang `active` và không gán chi nhánh (`store_id IS NULL`). Không dùng tài khoản Superset bootstrap admin làm tài khoản ánh xạ.
+2. Trong `.env`, đặt `TRINO_SQL_LAB_PASSWORD` thành một mật khẩu riêng, ví dụ sinh bằng `openssl rand -hex 32`. Không dùng lại mật khẩu của các tài khoản Trino khác và không đưa giá trị thật vào Git.
+3. Thêm `"sql_lab": true` vào **mục hiện có** của tài khoản trong ánh xạ được duyệt; giữ nguyên các mục khác. Dùng cùng nguồn ánh xạ (JSON hoặc tệp) như khi đồng bộ dashboard. Ví dụ một mục:
+
+   ```json
+   {"superset_username":"sales_analyst","api_public_id":"<public_id-cua-tai-khoan-nguon>","sql_lab":true}
+   ```
+
+4. Với stack đã chạy, build image, cập nhật thông tin xác thực Trino rồi cập nhật Superset. Các lệnh dưới đây không dựng lại dashboard:
+
+   ```bash
+   docker compose build platform-app superset
+   docker compose up -d --no-deps --force-recreate trino-auth-init
+   docker compose wait trino-auth-init
+   docker compose up -d --no-deps --wait superset
+   docker compose run --rm --no-deps -T superset-sync python /app/project/access_sync.py
+   ```
+
+   Nếu ánh xạ dùng tệp, bổ sung bind mount chỉ đọc và `SUPERSET_ACCESS_MAPPING_FILE` như ví dụ phía trên. Nếu Trino chưa nạp bộ quy tắc có `sql_lab_reader` (ví dụ container giữ bản mount cũ), tạo lại riêng service Trino sau khi `trino-auth-init` thành công. Với cài đặt mới, có thể chạy `make up` rồi `make superset-sync` sau khi Gold đã có dữ liệu.
+
+5. Đăng nhập bằng tài khoản được cấp, vào **SQL → SQL Editor**, chọn **Retail Gold SQL Lab (read only)** và thử:
+
+   ```sql
+   SELECT * FROM lakehouse.gold.mart_sales_daily LIMIT 10;
+   ```
+
+Quyền `bi_sql_analyst` là bổ sung, không thay vai trò dashboard. Kết nối dùng danh tính Trino riêng `sql_lab_reader`, chỉ có `SELECT` trên `lakehouse.gold.mart_orders_daily` và `lakehouse.gold.mart_sales_daily`. SQL tự nhập không áp RLS theo cửa hàng hoặc bộ lọc lịch sử của dashboard; khai báo khoảng ngày trong truy vấn nếu cần. Xem [kiểm tra và thu hồi](OPERATIONS.md#dong-bo-quyen-superset).
 
 ### Mốc lịch sử
 
