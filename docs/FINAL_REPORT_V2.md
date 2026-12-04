@@ -14,228 +14,289 @@ Hệ thống gồm nguồn FastAPI và PostgreSQL, bộ sinh dữ liệu giao d�
 
 ---
 
+<a id="chuong-1"></a>
+
 # **CHƯƠNG 1. TỔNG QUAN ĐỀ TÀI**
+
+<a id="muc-1-1"></a>
 
 ## **1.1. Tính cấp thiết của đề tài**
 
-Khi bán đồng thời qua kênh thương mại điện tử (TMĐT) và tại cửa hàng, doanh nghiệp bán lẻ thời trang cần tổng hợp và đối soát dữ liệu phát sinh liên tục từ cả hai kênh. Dữ liệu giao dịch có cấu trúc gồm đơn hàng, thanh toán và tồn kho theo biến thể màu sắc, kích cỡ. Nhật ký hành vi người dùng có cấu trúc bán phần, ghi nhận các thao tác xem sản phẩm, tìm kiếm, thêm vào giỏ và đặt hàng.
+Trong mô hình bán lẻ thời trang của đề tài, website và quầy POS dùng chung danh mục sản phẩm nhưng lấy hàng từ hai nơi khác nhau: kho trung tâm cho đơn trực tuyến, chi nhánh cho đơn tại quầy. Khi phát sinh thanh toán, giao nhận, hủy đơn và trả hàng, cơ sở dữ liệu nguồn phải giữ đúng trạng thái của từng giao dịch. Báo cáo lại cần đọc lịch sử và tổng hợp trên nhiều đơn. Nếu xử lý hai tải công việc trên cùng nguồn mà không tách phạm vi, truy vấn thống kê có thể cạnh tranh tài nguyên với luồng ghi đơn. Ngay cả khi nguồn hoạt động bình thường, báo cáo của hai bộ phận vẫn có thể lệch nhau nếu dùng ngày nghiệp vụ hoặc định nghĩa chỉ tiêu khác nhau.
 
-Để phân tích và đối soát dữ liệu từ nhiều kênh, hệ thống cần vừa tiếp nhận dữ liệu có cấu trúc khác nhau, vừa duy trì tính nhất quán khi truy vấn. Kho dữ liệu (Data Warehouse) hỗ trợ giao dịch ACID và tối ưu truy vấn phân tích (OLAP), song có thể tốn kém khi mở rộng lưu trữ dữ liệu bán cấu trúc hoặc tiếp nhận dữ liệu dạng luồng. Hồ dữ liệu (Data Lake) dùng lưu trữ đối tượng (Object Storage) để lưu dữ liệu thô với chi phí thấp. Khi thiếu cơ chế kiểm soát giao dịch và quản trị dữ liệu, hồ dữ liệu có thể trở thành “vũng lầy dữ liệu” (Data Swamp), làm suy giảm chất lượng dữ liệu và hiệu năng truy vấn.
+Các sai lệch có thể xảy ra ngay cả khi dữ liệu nguồn đúng: đếm trùng đơn hàng khi nối bảng đầu đơn với bảng chi tiết dòng hàng, ghi nhận doanh thu sai kỳ báo cáo đối với đơn giao vắt qua cuối tháng, hoặc cộng dồn tồn kho qua nhiều ngày như một đại lượng cộng tính. Bên cạnh đó, yêu cầu phân tách quyền truy cập dữ liệu theo từng chi nhánh đặt ra bài toán vừa đảm bảo tính mở của nền tảng phân tích, vừa kiểm soát được phạm vi dữ liệu hiển thị cho từng nhóm người dùng.
 
-Kiến trúc **Data Lakehouse** kết hợp lưu trữ đối tượng với cơ chế quản lý bảng và giao dịch ACID cần cho phân tích. Đề tài áp dụng kiến trúc này để hợp nhất dữ liệu bán trực tuyến và bán tại quầy (POS), theo dõi doanh thu, vận hành đơn và tồn kho. Yêu cầu trọng tâm là có thể lần theo chỉ số phân tích về giao dịch nguồn. Phân tích hành vi trước khi đặt hàng từ access log nằm trong phạm vi thiết kế mở rộng.
+Đề tài chọn xây dựng một luồng Data Lakehouse tách khỏi ứng dụng giao dịch. Hệ thống OLTP tiếp tục xử lý đơn, thanh toán và tồn kho; dữ liệu được nạp theo lô để phục vụ các truy vấn phân tích (OLAP). Nạp theo lô là cách nhận dữ liệu, không phải định nghĩa của OLAP. Để báo cáo có thể kiểm tra, mỗi chỉ tiêu giữ quy tắc tính, mức chi tiết và ngày nghiệp vụ từ lúc thiết kế mô hình đến lúc trình bày.
+
+<a id="muc-1-2"></a>
 
 ## **1.2. Mục tiêu nghiên cứu**
 
-Đề tài hướng tới hai nhóm mục tiêu:
+Mục tiêu tổng quát của đề tài là xây dựng một mô hình tham chiếu cho hệ thống bán lẻ thời trang đa kênh mô phỏng tại Việt Nam, kết nối xuyên suốt từ lớp giao dịch nghiệp vụ đến lớp phân tích kinh doanh trên kiến trúc Data Lakehouse triển khai thử nghiệm cục bộ. Hệ thống không hướng tới mô phỏng thị trường thực tế hay đánh giá hiệu năng cụm phân tán, mà tập trung chứng minh tính đúng đắn về nghiệp vụ, tính nhất quán dữ liệu và khả năng kiểm soát chất lượng xuyên suốt đường ống dữ liệu.
 
-1. **Mục tiêu tổng quát**:
-   * Nghiên cứu, thiết kế và xây dựng một hệ thống Data Lakehouse đầu cuối (End-to-End) cho lĩnh vực TMĐT thời trang, gồm thu thập, lưu trữ phân tầng, xử lý, quản trị quyền truy cập và trực quan hóa các chỉ số kinh doanh.
+Các mục tiêu cụ thể và tiêu chí có thể kiểm chứng được xác định như sau:
 
-2. **Mục tiêu cụ thể**:
-   * Xây dựng hệ thống giao dịch nguồn: API nghiệp vụ FastAPI cho bán hàng trực tuyến, bán hàng tại quầy (POS), kho, giao vận và đổi trả, dùng chung một cơ sở dữ liệu PostgreSQL 16 gồm 28 bảng.
-   * Thiết kế và triển khai Data Lakehouse phân tầng Medallion (Staging – Bronze – Silver – Gold) trên định dạng bảng mở Apache Iceberg, lưu trữ MinIO S3 và catalog Apache Polaris (Iceberg REST Catalog).
-   * Xây dựng năm DAG Airflow: nạp toàn bộ (init), nạp danh mục hằng ngày (full daily), nạp giao dịch gia tăng hằng ngày (incremental daily), đồng bộ dòng bị xóa và thay đổi lược đồ (sync), và xóa dòng đã đánh dấu (purge). Thiết kế theo khóa và mốc tiến độ để hỗ trợ chạy lại.
-   * Xây dựng mô hình dữ liệu phân tích Star Schema bằng dbt trên Trino, gồm 7 bảng Dimension, 6 bảng Fact và 14 Data Mart, kèm đối soát với nguồn và kiểm tra chất lượng dữ liệu.
-   * Tự quản trị quyền truy cập Lakehouse: mỗi workload một danh tính Polaris, credential lưu trữ tạm cấp theo từng bảng, Trino tách quyền đọc/ghi; trực quan hóa bằng Apache Superset.
+1. **Bảo đảm tính toàn vẹn nghiệp vụ tại lớp giao dịch:** Các thao tác tạo đơn, cập nhật thanh toán, giao nhận, hủy đơn và trả hàng trong kịch bản API phải đi qua lớp dịch vụ ứng dụng để kiểm tra xác thực, phân quyền theo chủ đơn hoặc chi nhánh và quy tắc chuyển trạng thái; cập nhật tồn kho và sổ biến động phải thực hiện trong cùng một giao dịch cơ sở dữ liệu có khóa dòng nhằm ngăn tranh chấp tồn kho. Tiêu chí kiểm chứng là khi chạy các kịch bản xung đột đồng thời hoặc gửi lại yêu cầu checkout hợp lệ với khóa chống lặp, hệ thống không bán quá lượng tồn khả dụng và không tạo đơn trùng lặp.
+2. **Chuẩn hóa hệ thống chỉ số phân tích (KPI) theo đúng bản chất nghiệp vụ:** Phân biệt rõ ngày đặt đơn, ngày đủ cả điều kiện hoàn tất và thanh toán, và ngày hoàn tiền theo múi giờ Việt Nam với đơn vị tiền tệ VND; tách bạch doanh thu hàng hóa, phí vận chuyển, giảm giá phân bổ theo dòng và lãi gộp điều chỉnh giá vốn hàng trả đạt kiểm định. Tiêu chí kiểm chứng là số liệu tổng hợp tại tầng phân tích khớp với kết quả tính toán đối chứng trên dữ liệu nguồn theo cùng quy tắc định nghĩa.
+3. **Thiết lập đường ống Data Lakehouse phân tầng có kiểm soát chất lượng:** Dữ liệu từ nguồn giao dịch đi qua các tầng Staging, Bronze, Silver và Gold với cơ chế nạp khởi tạo có đối soát và nạp gia tăng theo cửa sổ thời gian; các lỗi khóa giữa tầng Bronze và Silver phải chặn tiến trình để bảo vệ tầng phân tích, trong khi kiểm thử dữ liệu sau tầng Gold phát cảnh báo kịp thời.
+4. **Cung cấp lớp trực quan hóa có kiểm soát truy cập:** Xây dựng các tập dữ liệu và bảng điều khiển phục vụ theo dõi vận hành và chỉ số theo đúng trục thời gian nghiệp vụ, kết hợp phân quyền truy cập bảng điều khiển (RBAC) và giới hạn dòng dữ liệu theo chi nhánh (RLS).
+
+<a id="muc-1-3"></a>
 
 ## **1.3. Nhiệm vụ nghiên cứu**
 
-* **Nhiệm vụ 1: Khảo sát nghiệp vụ và cơ sở lý thuyết**: Tìm hiểu quy trình bán hàng thời trang đa kênh, vòng đời đơn hàng, hạch toán doanh thu – giá vốn, quản lý tồn kho đa điểm và hệ thống KPI. Nghiên cứu Iceberg, MinIO, Polaris, PyIceberg, dbt, Airflow, Trino và Superset cho OLTP Lakehouse, cùng Kafka và Flink cho phương án access log.
-* **Nhiệm vụ 2: Xây dựng hệ thống giao dịch nguồn**: Thiết kế cơ sở dữ liệu PostgreSQL 28 bảng sinh từ ORM SQLAlchemy, phát triển API FastAPI với xác thực, phân quyền và middleware ghi nhật ký truy cập có che dữ liệu cá nhân; xây dựng Console Streamlit mô phỏng mua hàng qua API.
-* **Nhiệm vụ 3: Thiết kế và triển khai Data Lakehouse**: Thiết lập lưu trữ đối tượng, catalog Polaris, các namespace phân tầng và mô hình phân quyền theo workload.
-* **Nhiệm vụ 4: Xây dựng đường ống dữ liệu và kiểm soát chất lượng**: Trích xuất theo bảng bằng PyIceberg trong Airflow, dựng Silver và Gold bằng dbt, đối soát với nguồn và kiểm chứng các kịch bản đồng bộ, retry, chạy bù.
-* **Nhiệm vụ 5: Sinh dữ liệu mô phỏng, trực quan hóa và kiểm thử**: Xây dựng bộ sinh dữ liệu `datagen` có căn cứ thống kê từ dữ liệu công khai, dashboard Superset và kiểm thử pipeline trên dữ liệu mô phỏng.
+Để đạt được các mục tiêu đề ra, đề tài thực hiện các nhiệm vụ trọng tâm sau:
+
+- **Phân tích nghiệp vụ bán lẻ thời trang đa kênh:** Làm rõ luồng xử lý đơn hàng trực tuyến và tại quầy, cơ chế trừ kho phân tách giữa kho trung tâm và chi nhánh, vòng đời thanh toán (bao gồm COD và mô phỏng VietQR), quy trình giao nhận, hủy đơn, trả hàng có kiểm định chất lượng và hoàn tiền theo điều kiện.
+- **Thiết kế và đánh giá cơ chế giao dịch OLTP:** Nghiên cứu tổ chức dịch vụ API kiểm soát xác thực bằng JWT trong cookie HttpOnly, chống giả mạo yêu cầu trên các thao tác ghi, kiểm soát quyền theo chủ đơn và chi nhánh, cũng như cơ chế khóa dòng và khóa chống lặp cho luồng checkout.
+- **Nghiên cứu kiến trúc Data Lakehouse phân tầng:** Tìm hiểu vai trò của kho lưu trữ đối tượng, định dạng bảng mở quản lý snapshot và manifest, danh mục REST quản lý quyền và cấp thông tin lưu trữ tạm theo bảng, cùng công cụ truy vấn SQL phân tán tách bạch kết nối đọc và ghi.
+- **Thiết kế mô hình dữ liệu chiều và quy trình nạp biến đổi theo lô:** Áp dụng kỹ thuật mô hình hóa chiều theo hạt dữ liệu (grain) rõ ràng cho các bảng sự kiện đơn hàng, dòng đơn hàng, vận đơn, dòng trả hàng, đánh giá và ảnh chụp tồn kho; thiết kế cơ chế nạp khởi tạo đối soát trước Bronze, nạp gia tăng theo cửa sổ nửa mở, đồng bộ schema và khóa, cùng cơ chế điều phối phụ thuộc bằng Asset.
+- **Thiết kế lớp trực quan hóa và đối soát kiểm thử:** Xác định cách tổ chức tập dữ liệu từ tầng mart và siêu dữ liệu, xây dựng bảng điều khiển vận hành theo hiện trạng và phân tích cơ chế phân quyền theo vai trò kết hợp giới hạn dữ liệu theo chi nhánh.
+
+<a id="muc-1-4"></a>
 
 ## **1.4. Đối tượng và phạm vi nghiên cứu**
 
-* **Đối tượng nghiên cứu**:
-  * Kiến trúc Data Lakehouse, định dạng bảng mở Apache Iceberg và catalog chuẩn mở Apache Polaris.
-  * Quy trình thu thập, xử lý và tích hợp hai loại dữ liệu: dữ liệu giao dịch có cấu trúc (OLTP) và dữ liệu sự kiện nhật ký bán cấu trúc (Access Log).
-  * Mô hình hóa đa chiều Kimball Star Schema và Data Mart phục vụ khai thác kinh doanh.
-  * Các KPI kinh doanh, kho vận, giao vận và phễu tương tác trong TMĐT.
+**Đối tượng nghiên cứu** của đề tài là dữ liệu và quy trình xử lý trong hệ thống bán lẻ thời trang đa kênh mô phỏng tại Việt Nam, bao gồm: danh mục sản phẩm và biến thể theo màu sắc, kích cỡ; luồng giao dịch đơn hàng, thanh toán, vận chuyển, hủy và trả hàng; sổ biến động tồn kho; và chuỗi xử lý phân tích từ cơ sở dữ liệu quan hệ đến kho dữ liệu Lakehouse và giao diện trực quan hóa. Nguồn PostgreSQL có 28 bảng nghiệp vụ; luồng phân tích chọn 19 bảng. Thông tin xác thực không thuộc tập dữ liệu cần nạp.
 
-* **Phạm vi nghiên cứu**:
-  * *Phạm vi nghiệp vụ*: chu trình bán lẻ thời trang gồm danh mục sản phẩm theo biến thể (màu, size), giỏ hàng, đặt hàng trực tuyến, bán tại quầy POS, tồn kho đa vị trí, giao hàng COD, đổi trả – hoàn tiền và theo dõi tương tác người dùng.
-  * *Phạm vi kỹ thuật*: triển khai ứng dụng nguồn, pipeline OLTP, quản trị quyền và BI trên một máy chủ bằng Docker Compose. Access log có hai đầu ra hiện hữu là JSON từ API và tệp Parquet mô phỏng. Nạp access log vào Lakehouse bằng streaming là hướng phát triển của khóa luận: thiết kế đã hoàn thành và được giữ lại (mục 4.8.3). Phân cụm chịu lỗi cao (High Availability), tự động co giãn và học máy thuộc phạm vi mở rộng.
+**Phạm vi nghiên cứu** được giới hạn rõ ràng nhằm bảo đảm tính tập trung và trung thực khoa học:
+
+- **Về dữ liệu:** Hệ thống sử dụng 12 tháng dữ liệu lịch sử tổng hợp và các kịch bản sinh dữ liệu qua API. Các kết quả phân tích chỉ phục vụ mục đích kiểm chứng mô hình kỹ thuật, không đại diện cho số liệu thị trường thực tế.
+- **Về tích hợp ngoại vi:** Không kết nối cổng thanh toán thật hay đơn vị vận chuyển thật; phương thức thanh toán VietQR chỉ dừng ở mức mô phỏng trạng thái, còn đơn thanh toán khi nhận hàng (COD) chưa ghi nhận thu tiền tại thời điểm mới xác nhận đơn.
+- **Về hạ tầng triển khai:** Toàn bộ kiến trúc được đóng gói và triển khai thử nghiệm cục bộ trên môi trường một nút thông qua Compose. Đề tài không thực hiện đo kiểm hiệu năng cụm đa nút và không đưa ra khẳng định về khả năng chịu tải ở môi trường sản xuất.
+- **Về phân quyền:** Quyền xem dashboard và giới hạn dòng theo chi nhánh đã được thiết kế và áp dụng, nhưng báo cáo không khẳng định mọi tổ hợp vai trò đã qua nghiệm thu.
+
+<a id="muc-1-5"></a>
 
 ## **1.5. Tổng quan các công trình liên quan**
 
-Trong các tài liệu được khảo sát, Data Warehouse tập trung theo Inmon hoặc Kimball là cách tổ chức dữ liệu phục vụ báo cáo và phân tích. Các triển khai này chú trọng tính toàn vẹn dữ liệu, hỗ trợ giao dịch ACID và tối ưu truy vấn phân tích. Tuy nhiên, chi phí lưu trữ trên hệ thống chuyên dụng có thể tăng đáng kể khi khối lượng nhật ký clickstream tăng [1], [7].
+Armbrust và cộng sự đề xuất kiến trúc Lakehouse để kết hợp lưu trữ bằng định dạng tệp mở với khả năng quản lý và truy vấn thường dùng trong kho dữ liệu.[1] Đề tài vận dụng cách tách lưu trữ khỏi công cụ tính toán và dùng lớp quản lý bảng trên kho đối tượng; không tái lập phép đo hiệu năng của công trình.
 
-Các hệ thống Data Lake dùng hệ thống tệp phân tán như HDFS trong hệ sinh thái Hadoop hoặc lưu trữ đối tượng như S3 để giảm chi phí lưu trữ ở quy mô lớn. Nếu thiếu cơ chế quản lý giao dịch, truy vấn có thể đọc dữ liệu đang được ghi dở. Hạn chế này cũng gây khó khăn cho việc cập nhật hoặc xóa dữ liệu theo yêu cầu về quyền riêng tư như GDPR và có thể làm giảm hiệu năng truy vấn báo cáo.
+Về phương pháp tổ chức dữ liệu phục vụ phân tích, nhóm nghiên cứu Kimball Group đã chuẩn hóa hệ thống kỹ thuật mô hình hóa chiều, trong đó nhấn mạnh việc xác định chính xác mức độ chi tiết nhỏ nhất của bảng sự kiện (grain), phân loại các đại lượng cộng tính, bán cộng tính và phi cộng tính, cũng như tổ chức bảng chiều chia sẻ dùng chung giữa nhiều quy trình nghiệp vụ.[2] Những nguyên tắc này giúp nhận diện và tránh đếm trùng khi nối nhiều cấp chi tiết và sai lệch cộng dồn tồn kho theo thời gian.
 
-Apache Iceberg, Delta Lake và Apache Hudi là các định dạng bảng mở hỗ trợ triển khai Data Lakehouse. Apache Iceberg quản lý trạng thái bảng bằng snapshot, cho phép truy vấn phiên bản trước (time travel), hỗ trợ tiến hóa lược đồ (schema evolution) và tách lớp lưu trữ khỏi công cụ tính toán [9]. Các tài liệu được khảo sát cũng mô tả cách tổ chức dữ liệu theo kiến trúc Medallion (Bronze – Silver – Gold) [7], [11].
+Đặc tả Apache Iceberg mô tả snapshot, manifest list và manifest làm căn cứ để công cụ đọc xác định tập tệp thuộc một trạng thái bảng. Một commit công bố thay đổi ở cấp bảng, không tạo giao dịch nguyên tử cho nhiều bảng trong đường nạp.[3]
 
-Các tài liệu được khảo sát chủ yếu trình bày kiến trúc, đánh giá trên bộ dữ liệu chuẩn như TPC-DS và TPC-H hoặc mô tả từng thành phần. Vì vậy, chúng cung cấp ít hướng dẫn về cách nối hệ thống giao dịch bán lẻ đa kênh với lớp phân tích và đối soát số liệu với nguồn. Đề tài hướng tới xây dựng luồng từ ứng dụng giao dịch và bộ sinh dữ liệu mô phỏng có căn cứ thống kê đến lớp trực quan hóa, với pipeline xử lý theo lô được thiết kế để chạy lại an toàn, đồng bộ thay đổi từ nguồn và quản trị quyền truy cập.
+Trong điều phối đường ống dữ liệu, tài liệu về Airflow Asset Definitions giới thiệu cách tiếp cận điều phối hướng dữ liệu thông qua khái niệm Asset [4]. Thay vì chỉ phụ thuộc cứng nhắc vào lịch thời gian cố định, các tác vụ hạ nguồn có thể kích hoạt dựa trên sự kiện cập nhật dữ liệu hoàn tất từ luồng thượng nguồn, giúp giảm độ trễ và tránh chạy phân tích trên dữ liệu chưa sẵn sàng.
+
+Đối với tầng khai thác và bảo mật trực quan hóa, tài liệu của Apache Superset trình bày quy trình kết nối tập dữ liệu phân tích để xây dựng biểu đồ và bảng điều khiển [5], đồng thời làm rõ sự phân tách giữa cơ chế phân quyền dựa trên vai trò (RBAC) nhằm kiểm soát quyền mở tài nguyên và cơ chế bảo mật cấp dòng (RLS) nhằm lọc dữ liệu theo ngữ cảnh người dùng [6].
+
+Kế thừa các nền tảng lý thuyết và công nghệ trên, đề tài tập trung vào việc tích hợp đồng bộ toàn bộ chuỗi từ một hệ thống OLTP có ràng buộc giao dịch chặt chẽ sang kiến trúc Lakehouse phân tầng, đồng thời làm rõ các đánh đổi kỹ thuật khi vận hành nạp gia tăng thay cho CDC thời gian thực trong điều kiện thử nghiệm cục bộ.
+
+<a id="muc-1-6"></a>
 
 ## **1.6. Kết quả dự kiến đạt được**
 
-Các nhóm dưới đây mô tả đầu ra kỳ vọng. Mục 4.8.1 đối chiếu chúng với những gì đã triển khai, cùng dữ liệu và mốc mã của từng lần kiểm chứng.
+Sau khi hoàn thành nghiên cứu và thử nghiệm mô hình, đề tài kỳ vọng đạt được các kết quả cụ thể như sau (phân biệt rõ giữa mục tiêu kỳ vọng của thiết kế và phạm vi kết quả kiểm chứng thực tế trên môi trường thử nghiệm):
 
-1. **Sản phẩm phần mềm ứng dụng**:
-   * API nghiệp vụ FastAPI cho mua hàng trực tuyến (giỏ hàng, checkout VietQR/COD), POS, kho, nhập hàng, giao vận, đổi trả và đánh giá.
-   * Console Streamlit (Platform Console) gồm màn hình mô phỏng mua hàng qua API thật và màn hình quản trị quyền Lakehouse.
-   * Middleware ghi JSON theo hợp đồng `ecommerce.access` v1.0.0 ra stdout và che dữ liệu nhạy cảm.
+- **Về mặt lý thuyết và phương pháp:** Xây dựng được đặc tả nghiệp vụ và dữ liệu cho bài toán bán lẻ thời trang đa kênh, bao gồm ma trận quy tắc trạng thái đơn hàng, công thức chuẩn hóa các chỉ số KPI tài chính – vận hành và kiến trúc chuyển đổi dữ liệu từ mô hình quan hệ chuẩn hóa sang mô hình chiều Kimball trên nền tảng Lakehouse.
+- **Về hệ thống nguồn:** Hoàn thiện API nghiệp vụ và giao diện mô phỏng gọi API. Kiểm tra đầu ra bằng mã đơn, trạng thái và biến động tồn; phép thử đồng thời và gửi lại checkout là tiêu chí nghiệm thu riêng.
+- **Về mặt đường ống dữ liệu và phân tích:** Vận hành thông suốt chuỗi nạp khởi tạo và nạp gia tăng theo lô từ cơ sở dữ liệu nguồn qua các tầng Staging, Bronze, Silver, Gold trên kho đối tượng và danh mục quản lý bảng, phục vụ truy vấn SQL và hiển thị các chỉ số cốt lõi trên bảng điều khiển trực quan với cơ chế chặn lỗi khóa và cảnh báo chất lượng dữ liệu. Về BI, báo cáo cần cho phép đối soát KPI theo một kỳ đã xác định và kiểm tra riêng vai trò mở dashboard với phạm vi dữ liệu được xem.
 
-2. **Sản phẩm hạ tầng và nền tảng dữ liệu**:
-   * Data Lakehouse bốn namespace (`staging`, `bronze`, `silver`, `gold`) trên MinIO S3 và Apache Iceberg, quản lý bởi Polaris.
-   * Năm DAG Airflow gồm `lakehouse_oltp_init`, `lakehouse_oltp_full_daily`, `lakehouse_oltp_incremental_daily`, `lakehouse_oltp_sync` và `lakehouse_oltp_purge`; mỗi bảng và mỗi model dbt là một task riêng.
-   * Quản trị quyền tự vận hành với ba workload Polaris: `batch-airflow`, `trino-reader` và `trino-writer`. Polaris cấp credential lưu trữ tạm theo bảng.
-
-3. **Sản phẩm phân tích và báo cáo (BI)**:
-   * Mô hình Star Schema gồm 7 dimension, 6 fact và 14 mart, cùng 2 seed (`delivery_sla`, `calendar_events`).
-   * Tám dashboard Apache Superset được đồng bộ và công bố bằng `make superset-sync`, gồm 67 biểu đồ và 24 định nghĩa dataset trên 14 mart OLTP Gold và các nguồn kỹ thuật Lakehouse/Bronze. Dashboard dùng giao diện D&K Preset Teal với logo D&K Analytics, thẻ KPI so sánh tháng trước kèm đường xu hướng, bố cục theo tab, bộ lọc tích hợp, RBAC theo vai trò và RLS theo cửa hàng. Dashboard nghiệp vụ có thể giới hạn ngày báo cáo theo lịch sử do generator sinh bằng `SUPERSET_HISTORY_END`.
-
-4. **Sản phẩm tài liệu kỹ thuật**:
-   * Báo cáo đồ án, tài liệu kiến trúc, hợp đồng dữ liệu, cài đặt, vận hành và thiết kế trong thư mục `docs/`.
-
----
+<a id="chuong-2"></a>
 
 # **CHƯƠNG 2. CƠ SỞ LÝ THUYẾT VÀ CÔNG NGHỆ ÁP DỤNG**
 
+<a id="muc-2-1"></a>
+
 ## **2.1. Tổng quan về thương mại điện tử và bán hàng đa kênh**
+
+<a id="muc-2-1-1"></a>
 
 ### **2.1.1. Mô hình thương mại điện tử và bán hàng đa kênh**
 
-Thương mại điện tử là phương thức kinh doanh trong đó giao dịch mua bán hàng hóa và dịch vụ được tiến hành qua mạng máy tính và phương tiện điện tử [1]. Trong mô hình B2C (Business-to-Consumer), doanh nghiệp tương tác trực tiếp với người tiêu dùng qua web hoặc ứng dụng di động.
+Trong phạm vi đề tài, bán hàng đa kênh nghĩa là nhận giao dịch từ website và quầy POS rồi theo dõi chúng trên cùng nền dữ liệu. Hai kênh dùng chung định danh sản phẩm và biến thể, nhưng không hợp nhất mọi quy trình giao hàng, hoàn tất đơn hay quan hệ khách hàng. Đề tài không tích hợp sàn hoặc nhận diện hành trình của một khách xuyên kênh.
 
-Bán hàng đa kênh (Omnichannel) kết hợp website với các cửa hàng vật lý. Khi dữ liệu phân tán giữa các kênh, doanh nghiệp có thể bán vượt tồn kho và gặp khó khăn khi tổng hợp doanh thu. Đề tài tích hợp kênh trực tuyến và POS trên cùng một Backend, dùng chung cơ sở dữ liệu giao dịch để quản lý sản phẩm, giá bán, khách hàng và tồn kho.
+Trong bài toán bán lẻ thời trang, đặc trưng nổi bật là cấu trúc biến thể sản phẩm (SKU) theo hai chiều thuộc tính phổ biến là màu sắc và kích cỡ. Một mẫu áo hoặc quần có thể phát sinh hàng chục biến thể khác nhau, mỗi biến thể lại có mức tồn kho và tốc độ luân chuyển riêng biệt. Việc dùng chung danh mục biến thể giữa kênh trực tuyến và kênh bán tại quầy (POS) giúp doanh nghiệp quản lý giá niêm yết thống nhất và theo dõi sức mua tổng thể của từng mẫu mã. Tuy nhiên, về mặt vật lý kho vận, hai kênh lại đòi hỏi quy tắc phân bổ nguồn hàng khác nhau: đơn đặt trực tuyến thường được điều phối xuất từ kho trung tâm để tách tồn phục vụ giao hàng khỏi số dư tại quầy, trong khi giao dịch tại quầy phải trừ tồn trực tiếp tại chi nhánh phát sinh hóa đơn để phản ánh đúng lượng hàng thực tế trên kệ.
+
+Sự khác biệt này tạo ra yêu cầu chặt chẽ đối với kiến trúc hệ thống: cơ sở dữ liệu phải phân tách rõ khái niệm vị trí lưu trữ (kho trung tâm và từng chi nhánh) gắn với từng biến thể sản phẩm, đồng thời gắn mỗi đơn hàng với kênh phát sinh và vị trí xuất hàng tương ứng ngay từ thời điểm khởi tạo giao dịch.
+
+<a id="muc-2-1-2"></a>
 
 ### **2.1.2. Quy trình quản lý bán hàng, đơn hàng và tồn kho**
 
-Để quản lý hàng thời trang theo màu sắc và kích cỡ, hệ thống theo dõi từng biến thể bằng SKU. Khi thanh toán trực tuyến hoặc bán tại POS, hệ thống đều kiểm tra giá bán và tồn kho khả dụng. Kênh trực tuyến cho phép áp dụng mã giảm giá hợp lệ. POS ghi nhận giá bán tại quầy với số tiền giảm giá bằng 0.
+Đơn online có vòng đời từ đặt hàng đến giao nhận và hoàn tất, hoặc chuyển sang nhánh hủy hay trả hàng. Không phải mọi trạng thái đều làm phát sinh tiền hoặc biến động kho. Chẳng hạn, xác nhận COD chưa phải thu tiền, và yêu cầu trả hàng chưa phải một khoản hoàn.
 
-Vòng đời đơn hàng tách ba luồng trạng thái liên kết với nhau:
-1. **Trạng thái đơn hàng** (chờ xử lý, đã xác nhận, đang xử lý, hoàn thành, đã hủy).
-2. **Trạng thái thanh toán** (chờ thanh toán, thành công, thất bại). Các khoản hoàn tiền được lưu riêng và liên kết với bản ghi thanh toán.
-3. **Trạng thái giao nhận** (chờ lấy hàng, đang giao, giao thành công, giao thất bại).
+Khi kiểm và trừ tồn, hệ thống cần phân biệt giữa lượng hàng vật lý đang có trong kho và lượng hàng khả dụng có thể bán. Khi nhiều khách hàng cùng đặt mua một biến thể có số lượng giới hạn, nếu ứng dụng chỉ đọc số lượng tồn rồi mới tính toán cập nhật mà không có cơ chế khóa phù hợp, hiện tượng tranh chấp đồng thời có thể dẫn đến bán quá tồn. Tương tự, tại khâu thanh toán, các phương thức khác nhau mang lại trạng thái dòng tiền khác nhau: thanh toán khi nhận hàng (COD) tại thời điểm xác nhận đơn mới chỉ ghi nhận cam kết mua hàng chứ chưa phát sinh dòng tiền thu vào; VietQR trong đồ án ghi nhận thanh toán mô phỏng nội bộ, không chờ xác nhận từ ngân hàng.
 
-Việc tách các luồng trạng thái giúp xác định thời điểm ghi nhận doanh thu khi xử lý đơn COD, đơn hủy và đổi trả. Sổ cái `inventory_transactions` ghi các biến động do nhập hàng, bán trực tuyến, bán tại quầy, hoàn trả và điều chỉnh. Số dư tồn của từng biến thể tại mỗi vị trí bằng tồn đầu cộng tổng biến động trong sổ cái.
+Khi đơn được hủy ở trạng thái cho phép, hệ thống hoàn lượng tồn đã trừ. Đơn COD chưa thu không phát sinh hoàn tiền; đơn đã thu được xử lý hoàn theo điều kiện. Với trả hàng, hệ thống tách các bước yêu cầu, nhận hàng, kiểm định và quyết định hoàn. Chỉ số lượng đạt kiểm định mới được hoàn vào tồn và làm căn cứ tính phần tiền hoàn trong luồng đã triển khai. Sổ biến động giúp kiểm tra phần thay đổi tồn tại đúng vị trí.
+
+<a id="muc-2-1-3"></a>
 
 ### **2.1.3. Vai trò của phân tích dữ liệu trong hoạt động kinh doanh**
 
-Dữ liệu giao dịch là cơ sở để tính doanh thu thuần, số đơn, tỷ lệ hủy và lợi nhuận gộp, đồng thời theo dõi tồn kho. Các chỉ số này phản ánh kết quả đã ghi nhận. Việc phân tích hành vi trước khi đặt hàng cần thêm dữ liệu về lượt tương tác của khách.
+Nếu hệ thống giao dịch trả lời câu hỏi "đơn hàng này đang ở trạng thái nào và kho còn bao nhiêu sản phẩm", thì hệ thống phân tích dữ liệu trả lời câu hỏi "kênh nào đang tăng trưởng bền vững, tỷ lệ hoàn trả tập trung ở biến thể nào và lợi nhuận gộp thực tế sau hoàn trả là bao nhiêu". Trong môi trường bán lẻ thời trang có tính mùa vụ cao và tỷ lệ đổi trả lớn, quyết định nhập hàng hoặc điều chuyển tồn kho giữa kho trung tâm và các chi nhánh nếu chỉ dựa vào cảm tính hoặc số liệu tổng hợp thô rất dễ gây ứ đọng vốn hoặc thiếu hụt hàng bán chạy.
 
-Nhật ký truy cập có thể dùng để phân tích lưu lượng theo giờ, xác định sản phẩm được xem nhiều và nhận diện bước khách thường rời khỏi phễu từ giỏ hàng đến thanh toán. Để giảm tranh chấp tài nguyên với các giao dịch ngắn trên OLTP, đề tài đồng bộ dữ liệu giao dịch sang Lakehouse và thực hiện truy vấn tổng hợp tại đó.
+Phân tích dữ liệu đóng vai trò kết nối các mảng nghiệp vụ rời rạc thành bức tranh nhất quán. Chẳng hạn, kết hợp dữ liệu bán hàng theo dòng sản phẩm với dữ liệu giao nhận giúp phát hiện những khu vực có tỷ lệ giao hàng trễ cao dẫn đến tỷ lệ hủy đơn hoặc trả hàng tăng vọt. Tuy nhiên, để phân tích đạt độ tin cậy, dữ liệu phục vụ báo cáo cần được tách khỏi cơ sở dữ liệu vận hành nhằm tránh ảnh hưởng hiệu năng giao dịch, đồng thời phải trải qua quá trình làm sạch, chuẩn hóa quy tắc thời gian và kiểm tra tính nhất quán khóa trước khi đưa tới tay người ra quyết định.
+
+<a id="muc-2-1-4"></a>
 
 ### **2.1.4. Hệ thống chỉ số KPI trong thương mại điện tử**
 
-| Nhóm KPI | Chỉ số cốt lõi | Ý nghĩa nghiệp vụ |
-|---|---|---|
-| **Kinh doanh (Sales)** | Số đơn, giá trị đặt hàng, doanh thu hàng hóa, hoàn tiền, doanh thu thuần, giá vốn, lợi nhuận gộp | Sức khỏe tài chính sau giảm giá và hoàn tiền; doanh thu ghi nhận vào ngày muộn hơn giữa hoàn tất và thanh toán đủ |
-| **Kho vận (Inventory)** | Tồn theo vị trí, giá trị tồn, số biến thể còn/hết hàng, bán trung bình 28 ngày | Cảnh báo thiếu hàng hoặc ứ đọng vốn tại từng điểm bán |
-| **Vận hành (Operations)** | Tỷ lệ giao đúng hạn theo SLA thành phố, thời gian giao, đơn tồn đọng theo tuổi, tiền COD, hủy và đổi trả | Hiệu quả giao vận và rủi ro dòng tiền thu hộ |
-| **Khách hàng và Marketing** | Hiệu quả coupon, đánh giá theo giao đúng hạn/trễ, cohort mua lại, giá trị khách hàng, phễu xem → giỏ → checkout → đặt đơn | Hiệu quả khuyến mại, chất lượng dịch vụ và giữ chân khách |
-| **Kỹ thuật** | Lưu lượng request, tỷ lệ lỗi HTTP, độ trễ theo route | Độ ổn định của hệ thống nguồn |
+Xây dựng hệ thống chỉ số hiệu suất cốt lõi (KPI) đòi hỏi sự thống nhất tuyệt đối về định nghĩa toán học, hạt dữ liệu và trục thời gian ghi nhận (theo múi giờ Việt Nam và đơn vị tiền tệ VND). Dưới đây là các chỉ số trọng tâm và những bẫy tính toán thường gặp:
 
-Định nghĩa chi tiết từng chỉ số nằm trong [DATA.md](DATA.md).
+- **Số đơn hiệu lực và giá trị đặt hàng:** Số đơn hiệu lực tính theo ngày đặt hàng bao gồm cả những đơn sau đó bị hủy, phản ánh lượt đặt hàng, không phải lượt bán thành công. Giá trị đặt hàng bao gồm cả phí giao hàng mà khách hàng phải trả.
+- **Doanh thu hàng hóa:** Khác với giá trị đặt hàng, doanh thu hàng hóa loại trừ phí vận chuyển và trừ đi các khoản giảm giá được phân bổ về từng dòng sản phẩm. Ngày ghi nhận doanh thu hàng hóa là ngày muộn hơn giữa ngày hoàn tất đơn hàng và ngày thanh toán thành công, theo quy tắc ghi nhận của đồ án.
+- **Hoàn tiền thành công và doanh thu thuần:** Chỉ những giao dịch hoàn tiền thành công gắn với đơn hàng trước đó đã từng được ghi nhận vào doanh thu mới được tính giảm trừ, và khoản này được ghi nhận theo ngày thực hiện hoàn tiền. Doanh thu thuần được xác định bằng doanh thu hàng hóa trừ đi hoàn tiền thành công trong cùng kỳ quan sát.
+- **Lãi gộp:** Được tính từ doanh thu thuần trừ đi giá vốn hàng bán đã điều chỉnh cho phần hàng trả lại đạt kiểm định nhập kho. Cần nhấn mạnh rằng lãi gộp không phải là lợi nhuận ròng do chưa trừ chi phí vận hành, tiếp thị, nhân sự.
+- **Tồn chốt cuối kỳ:** Được xác định theo tổ hợp ngày, vị trí kho và biến thể sản phẩm. Đây là đại lượng bán cộng tính (semi-additive): có thể cộng qua các biến thể hoặc các kho trong cùng một ngày, nhưng tuyệt đối không được cộng dồn qua nhiều ngày liên tiếp.
+- **Tỷ lệ giao hàng đúng hạn:** Được tính bằng tổng số vận đơn giao đúng hạn chia cho tổng số vận đơn đã giao thành công trong kỳ, không tính bằng cách lấy trung bình cộng các tỷ lệ của từng ngày hoặc từng chi nhánh vì sẽ làm sai lệch trọng số quy mô.
+
+Để minh họa cơ chế ghi nhận theo thời gian và phân bổ dòng hàng, xét ví dụ giả định sau: Một đơn hàng trực tuyến được đặt vào ngày 30 tháng 11 gồm hai dòng sản phẩm: Áo sơ mi (đơn giá 500.000 VND, giá vốn 300.000 VND) và Quần tây (đơn giá 500.000 VND, giá vốn 300.000 VND), tổng giá trị hàng trước giảm giá là 1.000.000 VND. Đơn được áp dụng mã giảm giá toàn đơn 100.000 VND (tỷ lệ 10%, phân bổ đều mỗi dòng 50.000 VND) và phí giao hàng 30.000 VND. Tại thời điểm ngày 30 tháng 11, khách chọn COD nên đơn mới xác nhận, chưa giao và chưa thu tiền. Sang ngày 02 tháng 12, đơn được giao thành công và thu tiền COD hoàn tất; giả sử ngày 05 tháng 12 khách trả lại Áo sơ mi, qua kiểm định hàng đạt chuẩn nhập lại kho và hệ thống hoàn tiền thành công 450.000 VND.
+
+Khi hạch toán KPI theo giả định trên:
+- Trong **tháng 11** (theo ngày đặt 30/11): hệ thống ghi nhận 1 đơn hiệu lực với giá trị đặt hàng là 930.000 VND (1.000.000 - 100.000 + 30.000). Doanh thu hàng hóa tháng 11 bằng 0 VND vì ngày muộn hơn giữa hoàn tất và thanh toán rơi vào tháng 12.
+- Trong **tháng 12**: vào ngày 02/12, doanh thu hàng hóa ghi nhận 900.000 VND (đã loại phí ship 30.000 VND và trừ giảm giá phân bổ 100.000 VND). Vào ngày 05/12, hoàn tiền thành công ghi nhận 450.000 VND. Như vậy doanh thu thuần tháng 12 của đơn này là 450.000 VND. Do Áo sơ mi trả lại đạt kiểm định, giá vốn được hoàn lại 300.000 VND, nên giá vốn thực chịu chỉ còn 300.000 VND của Quần tây, cho lãi gộp là 150.000 VND.
+
+Một sai sót phổ biến khác là lỗi đếm trùng khi nối bảng (fan-trap). Nếu bảng đầu đơn có 1 dòng chứa mã đơn và phí giao hàng 30.000 VND được nối trực tiếp (JOIN) với bảng chi tiết gồm 2 dòng sản phẩm như ví dụ trên rồi thực hiện đếm số dòng hoặc tính tổng phí giao hàng, kết quả sẽ bị nhân đôi thành 2 đơn hàng và 60.000 VND phí giao hàng. Do đó, mọi phép tổng hợp bắt buộc phải tách riêng theo đúng cấp hạt dữ liệu của từng bảng sự kiện.
+
+<a id="muc-2-2"></a>
 
 ## **2.2. Kiến trúc và công nghệ phát triển hệ thống thương mại điện tử**
 
+<a id="muc-2-2-1"></a>
+
 ### **2.2.1. Kiến trúc Web Client–Server và REST API**
 
-Hệ thống nguồn tổ chức theo kiến trúc Client–Server, trong đó giao diện gọi RESTful API để sử dụng các chức năng nghiệp vụ của Backend [3]. Backend dùng **FastAPI** trên Python 3.11, kiểm tra dữ liệu đầu vào bằng Pydantic, sinh tài liệu OpenAPI và dùng Dependency Injection để cung cấp các phụ thuộc về xác thực, phân quyền và phiên giao dịch.
+Hệ thống bán lẻ đa kênh được tổ chức theo mô hình Client–Server tách biệt hoàn toàn lớp giao diện người dùng với lớp xử lý nghiệp vụ thông qua giao diện lập trình ứng dụng REST API. Trong kiến trúc này, máy chủ ứng dụng đóng vai trò cổng kiểm soát duy nhất (single gatekeeper) tiếp nhận yêu cầu HTTP, xác thực danh tính, kiểm tra tính hợp lệ của dữ liệu đầu vào và thực thi các quy tắc chuyển trạng thái đơn hàng trước khi tương tác với cơ sở dữ liệu.
 
-Platform Console dùng **Streamlit** [2] và chạy cùng container với FastAPI. Console gọi API của hệ thống qua HTTP để phục vụ hai tác vụ là mô phỏng mua hàng trực tuyến và quản trị quyền truy cập Lakehouse. Đề tài đã gỡ giao diện bán hàng Next.js để tập trung vào nền tảng dữ liệu.
+FastAPI kiểm tra lược đồ đầu vào, danh tính và điều kiện nghiệp vụ, sau đó trả dữ liệu hoặc lỗi cho Streamlit. Ví dụ, giá và tồn hiển thị trên giỏ chỉ giúp khách chọn; khi xác nhận, dịch vụ phải tính lại từ dữ liệu hiện tại trước khi ghi đơn. Kịch bản đi qua API vì cần kiểm chứng các quy tắc này, không sửa bảng nguồn trực tiếp để tạo kết quả mong muốn.
+
+Một nguyên tắc quan trọng tại lớp API là xử lý tính chống lặp (idempotency) có chọn lọc. Đối với thao tác tạo đơn tại bước checkout, mạng không ổn định có thể khiến trình khách gửi lại cùng một yêu cầu hợp lệ nhiều lần. Bằng cách gắn một khóa chống lặp duy nhất cho mỗi yêu cầu tạo đơn, máy chủ có thể nhận diện yêu cầu gửi lại và trả về kết quả của giao dịch đã xử lý thành công thay vì tạo thêm đơn hàng mới. Tuy nhiên, cần lưu ý giới hạn kỹ thuật: cơ chế chống lặp chỉ áp dụng theo khóa cho những thao tác ghi được thiết kế hỗ trợ, không thể suy diễn rằng mọi thao tác trên API đều tự động chống lặp, và càng không thể coi một chuỗi nhiều yêu cầu API liên tiếp là một khối nguyên tử dùng chung một giao dịch cơ sở dữ liệu.
+
+<a id="muc-2-2-2"></a>
 
 ### **2.2.2. Cơ sở dữ liệu giao dịch OLTP**
 
-Hệ thống dùng **PostgreSQL 16** [4] để xử lý giao dịch theo ACID, khóa ở mức dòng và cung cấp ảnh chụp dữ liệu nhất quán qua MVCC (Multi-Version Concurrency Control). Cơ sở dữ liệu lưu thời điểm dưới dạng `TIMESTAMPTZ` (UTC), dùng kiểu UUID gốc cho định danh và áp dụng các ràng buộc CHECK, khóa ngoại và UNIQUE để bảo đảm tính toàn vẹn dữ liệu.
+PostgreSQL là nguồn OLTP, dùng giao dịch và các ràng buộc toàn vẹn tham chiếu để giữ quan hệ giữa đơn, dòng hàng, thanh toán và tồn. Tạo đơn cần công bố đủ các thay đổi liên quan hoặc hoàn tác khi có lỗi; nó khác với truy vấn báo cáo đọc nhiều dòng lịch sử mà không ghi dữ liệu nguồn. Đề tài dùng một tài khoản chỉ đọc riêng để trích xuất dữ liệu phân tích.
 
-Tầng ứng dụng dùng **SQLAlchemy 2.0 ORM** [5] để sinh lược đồ `database/schema.sql`. Mục 4.2.1 trình bày lệnh đối chiếu lược đồ. Để hạn chế bán vượt tồn khi nhiều lượt mua diễn ra đồng thời, hệ thống xử lý checkout trong một giao dịch READ COMMITTED và khóa dòng tồn kho bằng `SELECT ... FOR UPDATE`. Hệ thống tự thử lại có giới hạn khi xảy ra deadlock, lỗi tuần tự hóa hoặc không lấy được khóa. Kết quả commit có thể chưa xác định khi mất kết nối, nên hệ thống không tự thử lại trong trường hợp này.
+Cơ chế cốt lõi bảo vệ tính toàn vẹn là gom nhóm các thao tác liên quan chặt chẽ vào trong cùng một giao dịch cơ sở dữ liệu kết hợp khóa mức dòng (row-level locking). Ví dụ, khi xác nhận trừ tồn kho cho một đơn hàng, hệ thống khóa dòng tương ứng của cặp biến thể và vị trí kho, kiểm tra số lượng khả dụng, cập nhật giảm tồn kho và đồng thời ghi thêm một bản ghi vào bảng sổ biến động kho trong cùng giao dịch đó. Nếu quá trình ghi sổ biến động gặp sự cố, toàn bộ thao tác trừ tồn kho sẽ được hoàn tác (rollback), không để thao tác này làm thay đổi số dư mà thiếu dòng sổ kho. Việc dùng khóa mức dòng giúp ngăn chặn hiệu quả tình trạng tranh chấp ghi (race condition) khi hai đơn hàng đồng thời mua cùng một biến thể cuối cùng trong kho, dù có thể tạo ra thời gian chờ khóa khi lưu lượng truy cập tập trung vào cùng một mã hàng phổ biến.
+
+<a id="muc-2-2-3"></a>
 
 ### **2.2.3. Xác thực, phân quyền và bảo mật hệ thống**
 
-Hệ thống băm mật khẩu bằng **Argon2id**, một biến thể của Argon2, thuật toán thắng Password Hashing Competition. Cơ chế băm này làm tăng chi phí dò mật khẩu bằng GPU. Thông tin đăng nhập được lưu riêng trong bảng `customer_credentials`, nằm ngoài phạm vi dữ liệu nạp vào Lakehouse.
+Bảo mật ở lớp ứng dụng giao dịch được thiết kế theo mô hình phòng thủ nhiều lớp nhằm ngăn chặn truy cập trái phép và giả mạo thao tác ghi:
 
-Hệ thống lưu JSON Web Token (JWT) trong **cookie HttpOnly** để hạn chế nguy cơ mã JavaScript bị chèn qua XSS đọc token. Các yêu cầu ghi dùng phiên xác thực qua cookie phải kèm CSRF token [6]. Hệ thống áp dụng RBAC theo phạm vi cửa hàng. Mỗi tài khoản có một trong các vai trò `customer`, `admin`, `system_admin`, `store_manager`, `sales_manager`, `marketing_manager`, `inventory_manager` và `operations_manager`. Route kiểm tra vai trò và phạm vi cửa hàng được phân công trước khi cho phép truy cập.
+- **Xác thực bằng JWT trong cookie HttpOnly:** Máy chủ dùng JWT để nhận diện phiên; thuộc tính HttpOnly ngăn JavaScript đọc trực tiếp cookie, nhưng không thay cho kiểm soát quyền hoặc bảo vệ yêu cầu ghi.
+- **Bảo vệ chống giả mạo yêu cầu liên trang (CSRF):** Cookie có thể đi kèm yêu cầu do trình duyệt gửi. Trên các tuyến ghi được bảo vệ, máy chủ đối chiếu token CSRF của phiên với token được gửi trong yêu cầu để chặn yêu cầu không có token phù hợp.
+- **Phân quyền theo tài nguyên:** Đăng nhập không cấp quyền trên mọi bản ghi. Khách chỉ xem và yêu cầu hủy đơn của mình khi đủ điều kiện; quyền bán POS và điều chỉnh tồn cửa hàng được kiểm tra theo vai trò và phạm vi chi nhánh của từng thao tác.
+
+<a id="muc-2-3"></a>
 
 ## **2.3. Kiến trúc và công nghệ lưu trữ Data Lakehouse**
 
+<a id="muc-2-3-1"></a>
+
 ### **2.3.1. Tổng quan về kiến trúc Data Lakehouse**
 
-Data Lakehouse kết hợp lưu trữ đối tượng của Data Lake với khả năng quản lý bảng của Data Warehouse [7]. Tầng siêu dữ liệu hỗ trợ giao dịch ACID theo bảng, truy vấn snapshot trước đó (time-travel) và một số thay đổi lược đồ mà không cần ghi lại dữ liệu. Trong đề tài, cơ chế quản lý bảng này cho phép các công cụ nạp theo lô và truy vấn SQL dùng chung bảng. Kiến trúc cũng hỗ trợ các công cụ xử lý luồng tương thích.
+Lakehouse kết hợp dữ liệu lưu theo định dạng mở với lớp quản lý bảng dùng cho truy vấn phân tích. Công trình của Armbrust và cộng sự trình bày đây là một cách phục vụ nhiều tải phân tích trên cùng nền lưu trữ, thay vì duy trì thêm các bản sao chỉ để đáp ứng riêng từng công cụ.[1] Đề tài dùng hướng tiếp cận đó cho truy vấn BI, không đánh giá chi phí hay hiệu năng so với kho dữ liệu truyền thống.
+
+PostgreSQL vẫn là nguồn ghi giao dịch. Lakehouse chỉ nhận các bảng và cột được chọn, rồi công bố bảng phân tích theo lô để Trino và Superset truy vấn. Vì vậy, một đơn có thể đã tồn tại ở ứng dụng nhưng chưa xuất hiện trong báo cáo; Lakehouse phản ánh dữ liệu đã xử lý, không phản ánh tức thời mọi thao tác ở nguồn.
+
+<a id="muc-2-3-2"></a>
 
 ### **2.3.2. Mô hình kiến trúc dữ liệu phân tầng Medallion**
 
-```text
-[PostgreSQL] ──► [Staging] ──► [Bronze] ──► [Silver] ──► [Gold]
-                 bản trích     dòng nguồn    kiểu chuẩn    Star Schema
-                 xuất mới nhất hiện tại      hóa           và Data Mart
-```
+Để kiểm soát chất lượng dữ liệu khi đi qua nhiều bước xử lý, kiến trúc Lakehouse trong đề tài được tổ chức theo mô hình phân tầng Medallion kết hợp tầng đệm trung gian: PostgreSQL → Staging → Bronze → Silver → Gold → Superset (truy vấn qua Trino). Mỗi tầng đảm nhận một trách nhiệm rõ ràng và có đánh đổi thiết kế riêng:
 
-* **Staging**: bản trích xuất của lần chạy gần nhất, kèm `_ingested_at`. Mỗi lần nạp xoá trắng rồi ghi lại, nên chạy lại cho cùng kết quả.
-* **Bronze**: dòng nguồn giữ nguyên kiểu dữ liệu của PostgreSQL, là phiên bản hiện tại theo khóa chính, kèm cờ xoá mềm `_is_deleted`, `_deleted_at`.
-* **Silver**: cùng tập dòng với Bronze, kiểu dữ liệu chuẩn hóa (UUID 16 byte, timestamp có múi giờ), merge theo khóa chính.
-* **Gold**: mô hình hình sao gồm dimension, fact và mart tổng hợp sẵn theo câu hỏi nghiệp vụ.
+- **Tầng Staging:** Đóng vai trò vùng hạ cánh tạm thời tiếp nhận dữ liệu trích xuất từ PostgreSQL. Dữ liệu tại tầng này bị thay thế hoàn toàn theo từng lượt chạy nhằm đơn giản hóa thao tác nạp và giảm chi phí quản lý trạng thái tại vùng đệm.
+- **Tầng Bronze:** Lưu trữ dữ liệu phản ánh cấu trúc từ nguồn nhưng đã chuyển sang định dạng bảng mở phục vụ quản trị Lakehouse. Một đánh đổi quan trọng trong thiết kế của đề tài là tầng Bronze lưu giữ phiên bản hiện tại theo khóa chính và áp dụng cơ chế xóa mềm (soft-delete) đối với các giao dịch bị xóa, chứ không lưu toàn bộ lịch sử mọi lần cập nhật (full audit history). Cách tổ chức này giảm số phiên bản phải giữ trong tập dữ liệu hiện hành và đơn giản hóa đối soát theo khóa, phù hợp với bài toán phân tích hiện trạng và chuỗi thời gian nghiệp vụ chuẩn hóa, nhưng đồng nghĩa không thể tái tạo lại mọi trạng thái trung gian trong quá khứ của một bản ghi nếu bản ghi đó đã bị ghi đè nhiều lần giữa các kỳ nạp.
+- **Tầng Silver:** Chuẩn hóa kiểu định danh và thời gian, giữ cùng mức chi tiết và dấu xóa để đối chiếu với Bronze. Phép kiểm chặn so tập khóa hai chiều, kể cả khóa xóa mềm; nó không so mọi giá trị của từng cột. Ngày nghiệp vụ ở Gold được xác định theo giờ Việt Nam, còn timestamp vẫn giữ UTC.
+- **Tầng Gold:** Tổ chức dữ liệu theo mô hình chiều phục vụ trực tiếp cho các bài toán kinh doanh, bao gồm các bảng sự kiện (fact), bảng chiều (dimension) và các bảng tổng hợp chuyên biệt (mart) tối ưu cho từng nhóm báo cáo trên Superset.
 
-Dữ liệu cá nhân không bị băm; thay vào đó chỉ các cột được duyệt trong danh sách cho phép mới được nạp (mục 3.5.5).
+<a id="muc-2-3-3"></a>
 
 ### **2.3.3. Lưu trữ Object Storage và định dạng bảng mở Apache Iceberg**
 
-Lưu trữ đối tượng dùng **MinIO**, tương thích Amazon S3 API [8], hỗ trợ chính sách IAM và dịch vụ STS cấp credential tạm.
+Tầng lưu trữ vật lý sử dụng MinIO làm kho lưu trữ đối tượng tương thích giao thức S3, nơi chứa toàn bộ các tệp dữ liệu dạng cột Parquet và hệ thống tệp siêu dữ liệu. Định dạng Parquet giúp nén dữ liệu hiệu quả theo từng cột và hỗ trợ đọc chọn lọc cột (column pruning), rất phù hợp với các truy vấn phân tích thường chỉ đọc một số trường nhất định trên tập dữ liệu lớn.
 
-Đề tài chọn **Apache Iceberg** [9] làm định dạng bảng. Iceberg quản lý bảng bằng cây siêu dữ liệu gồm metadata file, manifest list và manifest file. Thao tác ghi dữ liệu công bố snapshot mới bằng commit nguyên tử (atomic commit), nên truy vấn đọc một snapshot hoàn chỉnh trong khi thao tác ghi khác đang diễn ra (snapshot isolation). Iceberg hỗ trợ thêm cột và mở rộng kiểu dữ liệu (int → long, float → double, tăng độ chính xác decimal) mà không cần ghi lại dữ liệu hiện có.
+Parquet quy định cách lưu dữ liệu trong một tệp, không tự công bố một trạng thái bảng. Iceberg dùng snapshot, manifest list và manifest để mô tả tập tệp cần đọc. Tác vụ có thể ghi tệp mới trước; chỉ sau commit metadata, trạng thái mới của bảng mới được công bố. Người đọc dùng snapshot đã xác định thay vì quét toàn bộ thư mục MinIO. Tính nhất quán này áp dụng cho từng bảng, không đồng nghĩa mọi bảng trong một báo cáo được cập nhật cùng lúc.[3]
 
-**Apache Polaris** là catalog trung tâm theo Iceberg REST Catalog Specification [10], cho phép PyIceberg và Trino dùng chung bảng. Polaris quản lý quyền theo vai trò (RBAC) và **cấp credential lưu trữ tạm (credential vending)**. Khi một engine mở bảng, Polaris kiểm tra quyền rồi xin MinIO STS credential giới hạn trong đường dẫn lưu trữ được phép.
+Để quản lý các bảng Iceberg và kiểm soát quyền truy cập tập trung, hệ thống sử dụng Polaris đóng vai trò REST Catalog. Thay vì để các công cụ xử lý tự do truy cập trực tiếp vào toàn bộ kho lưu trữ đối tượng bằng khóa tĩnh, Polaris quản lý danh mục bảng, kiểm tra quyền và cấp phát thông tin xác thực lưu trữ tạm thời theo phạm vi từng bảng cụ thể. Một điểm cần lưu ý về mặt kiến trúc là tính nguyên tử (atomicity) được đảm bảo ở cấp độ từng bảng Iceberg riêng lẻ, không tự động mở rộng thành một giao dịch nguyên tử cho toàn bộ nhiều bảng trong cùng một luồng chạy. Do đó, tầng điều phối phải chịu trách nhiệm xử lý thứ tự phụ thuộc và khôi phục nếu một bảng trong chuỗi bị lỗi giữa chừng.
+
+<a id="muc-2-3-4"></a>
 
 ### **2.3.4. Mô hình dữ liệu phân tích Kimball**
 
-Tầng Gold theo phương pháp mô hình hóa đa chiều của Ralph Kimball [11]:
-* **Bảng chiều (Dimension)**: thuộc tính mô tả ngữ cảnh (ngày, thành phố, cửa hàng, sản phẩm, biến thể, khách hàng, nhân viên) để cắt lát và gom nhóm.
-* **Bảng sự kiện (Fact)**: độ đo tại một mức chi tiết (grain) xác định, ví dụ một dòng đơn hàng, một vận đơn hay tồn kho của một biến thể tại một vị trí trong một ngày.
-* **Data Mart**: bảng tổng hợp sẵn từ fact và dimension theo câu hỏi của từng nhóm người xem, giúp dashboard không phải JOIN bảng lớn khi truy vấn.
+Tại Gold, đề tài dùng mô hình chiều của Kimball để tổ chức dữ liệu theo câu hỏi phân tích. Fact chứa sự kiện hoặc số dư đã định nghĩa rõ mức chi tiết; dimension cung cấp thuộc tính dùng để lọc và nhóm. Hệ thống nguồn tiếp tục dùng mô hình quan hệ để thực hiện giao dịch. Hai cách tổ chức phục vụ hai mục tiêu khác nhau.[2]
+
+Nguyên tắc nền tảng trong thiết kế Kimball là xác định rõ mức hạt dữ liệu (grain) cho từng bảng sự kiện trước khi chọn khóa chiều và thước đo [2]. Trong hệ thống bán lẻ thời trang, thay vì gộp chung mọi thông tin vào một bảng giao dịch duy nhất, tầng Gold tách riêng các bảng sự kiện theo đúng bản chất hạt của chúng:
+- Bảng sự kiện cấp **đơn hàng**: mỗi dòng là một đơn hàng, chứa phí giao hàng và trạng thái tổng thể để đếm số đơn hiệu lực và giá trị đặt hàng mà không bị nhân bản bởi số lượng mặt hàng.
+- Bảng sự kiện cấp **dòng đơn hàng**: mỗi dòng là một biến thể sản phẩm trong đơn, chứa số lượng bán, đơn giá, giảm giá phân bổ và giá vốn để tính doanh thu hàng hóa và lãi gộp.
+- Bảng sự kiện cấp **vận đơn**: mỗi dòng là một vận đơn, không phải một lần thử giao; dùng để phân tích kết quả giao và tỷ lệ đúng hạn.
+- Bảng sự kiện cấp **dòng trả hàng** và **đánh giá**: phản ánh chi tiết từng sản phẩm bị hoàn trả (kèm trạng thái kiểm định) và phản hồi của khách hàng.
+- Bảng sự kiện **ảnh chụp tồn kho (snapshot tồn)**: mỗi dòng ghi nhận lượng tồn chốt theo tổ hợp ngày, vị trí kho và biến thể sản phẩm, tuân thủ chặt chẽ tính chất bán cộng tính của chỉ số tồn kho.
+
+Các bảng chiều dùng chung (conformed dimensions) như chiều thời gian, chiều sản phẩm biến thể, chiều chi nhánh/kho hàng và chiều khách hàng được chia sẻ giữa các bảng sự kiện có cùng trục phân tích. Từ các bảng nền tảng này, hệ thống xây dựng thêm các bảng mart tổng hợp theo nhu cầu đặc thù của từng bảng điều khiển để biểu đồ không phải nối lại mọi bảng giao dịch trên mỗi lần truy vấn.
+
+<a id="muc-2-4"></a>
 
 ## **2.4. Công nghệ thu thập và xử lý dữ liệu lớn**
 
+<a id="muc-2-4-1"></a>
+
 ### **2.4.1. Thu thập và xử lý dữ liệu theo lô với PyIceberg và dbt**
 
-Triển khai một máy sử dụng hai công cụ để xử lý lô và chuyển đổi SQL:
+Quá trình đưa dữ liệu từ nguồn vào Lakehouse được thực hiện theo mô hình xử lý theo lô (batch processing) gồm hai giai đoạn tách biệt: nạp dữ liệu thô bằng PyIceberg và biến đổi dữ liệu bằng dbt.
 
-* **PyIceberg** [12]: thư viện Python đọc ghi bảng Iceberg qua Polaris. Pipeline đọc PostgreSQL bằng con trỏ phía server (server-side cursor), gom thành lô Apache Arrow và ghi vào staging và Bronze; Bronze dùng `upsert` theo khóa chính và `overwrite` cho lần nạp toàn bộ, mỗi thao tác là một commit Iceberg.
-* **dbt** [13] trên **Trino**: mỗi model Silver và Gold là một câu SQL; dbt dựng bảng theo thứ tự phụ thuộc `ref()`, dùng chiến lược incremental `merge` theo khóa và chạy data test sau khi dựng.
+Ở pha nạp dữ liệu, tác vụ trích xuất đọc PostgreSQL bằng tài khoản chỉ đọc; PyIceberg ghi dữ liệu trích vào Staging rồi cập nhật Bronze qua catalog Polaris. Lần khởi tạo lấy một mốc chung, đối soát số dòng, tổng tiền và sổ kho trước khi ghi Bronze. Sau đó, dữ liệu danh mục được chụp lại toàn bộ; các bảng giao dịch được đọc theo thời điểm tạo hoặc cập nhật trong cửa sổ nửa mở `[đầu, cuối)` và cập nhật theo khóa. Nhờ loại mốc cuối, bản ghi nằm đúng ranh giới được xét ở kỳ kế tiếp, không phải cả hai kỳ.
 
-### **2.4.2. Đồng bộ thay đổi nguồn và định hướng xử lý nhật ký truy cập**
+Ở pha biến đổi dữ liệu từ Bronze sang Silver và Gold, dbt (data build tool) được sử dụng để tổ chức toàn bộ logic chuyển đổi dưới dạng các mô hình SQL có quản lý phụ thuộc. Các mô hình dbt không tự lưu trữ hay tính toán trên máy chủ dbt mà biên dịch thành câu lệnh SQL phù hợp với Trino thực thi trực tiếp trên động cơ truy vấn Trino. Cách tiếp cận này giúp tách định nghĩa phép biến đổi khỏi thao tác ghi tệp, hỗ trợ kiểm thử tự động và tái tạo lại bảng phân tích một cách nhất quán.
 
-Change Data Capture (CDC) theo nhật ký giao dịch có thể ghi nhận thay đổi gần thời gian thực. Chẳng hạn, Debezium đọc WAL của PostgreSQL và cần cấu hình `wal_level = logical`. Đề tài đồng bộ theo lô và dùng một DAG riêng để xử lý các thay đổi nằm ngoài phạm vi nạp gia tăng theo `updated_at` (mục 3.5.2). DAG chỉ đọc dữ liệu nguồn, đối chiếu khóa chính để phát hiện dòng đã xóa và so sánh lược đồ để phát hiện thay đổi cột. Cách này dùng các dịch vụ hiện có.
+<a id="muc-2-4-2"></a>
 
-API hiện xuất nhật ký có cấu trúc qua stdout. Xử lý nhật ký truy cập theo luồng là hướng phát triển của khóa luận (mục 4.8.3). Theo phương án đề xuất, Apache Kafka [14] tiếp nhận sự kiện và Apache Flink [15] ghi từng lô sự kiện vào Iceberg theo checkpoint. Cấu hình Compose hiện tại chưa có hai dịch vụ này.
+### **2.4.2. Đồng bộ thay đổi nguồn**
+
+Một điểm cần phân tích kỹ về mặt đánh đổi kiến trúc là cơ chế nạp gia tăng theo cửa sổ thời gian `[đầu, cuối)` kết hợp cập nhật theo khóa không đồng nhất với cơ chế thu thập dữ liệu thay đổi thời gian thực (Change Data Capture – CDC) đọc từ nhật ký giao dịch của cơ sở dữ liệu.
+
+Ưu điểm của phương pháp nạp gia tăng theo cửa sổ là kiến trúc gọn nhẹ, dễ kiểm soát điểm dừng khi triển khai cục bộ và không tạo áp lực đọc liên tục lên nhật ký ghi trước (WAL) của PostgreSQL. Tuy nhiên, nó mang theo các giới hạn kỹ thuật rõ ràng:
+1. **Độ trễ dữ liệu:** Dữ liệu chỉ đến báo cáo sau khi bản ghi thuộc kỳ nạp đã được xử lý và mart đã công bố. Độ trễ phụ thuộc thời điểm phát sinh, thời điểm chạy lô và thời gian xử lý; không có cam kết cập nhật tức thì.
+2. **Xử lý khóa mất hoặc xuất hiện lại:** Trích theo thời điểm cập nhật không thấy khóa đã bị xóa vật lý. Đồng bộ so khóa nguồn với Bronze để đánh dấu xóa mềm cho khóa mất và nạp lại khóa xuất hiện trở lại. Với bảng danh mục, lượt nạp đầy đủ phản ánh tập khóa hiện tại.
+3. **Giới hạn với thay đổi lược đồ và giao dịch trễ:** Cơ chế đồng bộ hiện tại được thiết kế an toàn theo hướng không tự động nạp các cột mới chưa được phê duyệt để tránh phá vỡ hợp đồng dữ liệu ở tầng dưới; đồng thời, nếu một giao dịch dài mở trước mốc `cuối` nhưng thực hiện commit sau khi cửa sổ nạp đã quét qua (late commit), cửa sổ gia tăng thông thường có thể bỏ sót nếu không có khoảng gối đầu hoặc bước đối soát bổ sung.
+
+<a id="muc-2-4-3"></a>
 
 ### **2.4.3. Điều phối luồng dữ liệu tự động với Apache Airflow**
 
-**Apache Airflow 3** [16] điều phối pipeline dưới dạng DAG viết bằng Python. Đề tài dùng các khái niệm:
-* **Data interval** (`data_interval_start`, `data_interval_end`): DAG dùng cặp mốc này để xác định cửa sổ trích xuất của một kỳ nạp gia tăng.
-* **TaskGroup**: mỗi tầng là một nhóm, mỗi bảng hoặc model dbt là một task; lỗi chỉ ra đúng bảng, và **Clear** chạy lại đúng task đó.
-* **Asset**: task cuối của DAG incremental phát Asset `lakehouse_oltp_loaded`, kích hoạt DAG đồng bộ.
-* **Pool và retry**: các task dùng chung pool `lakehouse_oltp` 4 slot, tự thử lại hai lần.
+Airflow điều phối lịch, tác vụ phụ thuộc và trạng thái lượt chạy. Tác vụ được chia theo bảng hoặc mô hình để người vận hành xác định nơi lỗi. Asset biểu diễn đầu ra logic; sự kiện cập nhật Asset có thể làm điều kiện lập lịch cho luồng sau, nhưng không vận chuyển các bản ghi.[4]
+
+Hai luồng nạp định kỳ khởi động lúc 03:00 giờ Việt Nam. Luồng danh mục chụp lại các bảng tương ứng; luồng giao dịch đọc theo cửa sổ gia tăng. Trước khi xây Gold giao dịch, tác vụ chờ kiểm tra lượt danh mục cùng kỳ đã hoàn tất. Điểm chờ này không phải sự kiện Asset. Sau khi luồng gia tăng hoàn tất thành công, tác vụ cuối mới phát Asset để lập lịch đồng bộ lược đồ và khóa. Khi chạy bù nhiều kỳ, tạm dừng đồng bộ rồi chạy lại sau để tránh các lượt ghi chồng lấn lên Staging.
+
+<a id="muc-2-4-4"></a>
 
 ### **2.4.4. Kiểm soát chất lượng dữ liệu và quản lý lỗi**
 
-Mô hình chất lượng dữ liệu ISO/IEC 25012 [17] mô tả các đặc tính như tính đầy đủ, chính xác, nhất quán và kịp thời. Đề tài dựa vào các đặc tính này để xác định những bước cần kiểm tra chặn khi sai lệch có thể ảnh hưởng đến số liệu. Các biện pháp kiểm tra dưới đây dựa trên những ràng buộc đã được bảo đảm tại nguồn.
+Chất lượng dữ liệu trong đường ống Lakehouse được kiểm soát thông qua chiến lược phân cấp mức độ nghiêm trọng của lỗi thay vì xử lý đồng nhất. Không phải mọi cảnh báo đều nên làm dừng toàn bộ hệ thống báo cáo, nhưng một số lỗi mang tính nền tảng bắt buộc phải chặn ngay lập tức để ngăn lan truyền dữ liệu sai lệch.
 
-* PostgreSQL đã bảo đảm khóa chính, trường bắt buộc, khóa ngoại và CHECK, nên pipeline không kiểm tra lại.
-* **Đối soát với nguồn** (lần nạp toàn bộ): so số dòng, tổng tiền (`orders`, `payments`, `refunds`) và số dư sổ kho của bản trích xuất với PostgreSQL tại cùng một mốc, trước khi Bronze thay đổi.
-* **Silver khớp Bronze**: test `matches_bronze` chặn khi tập khóa của hai tầng lệch nhau.
-* **Kiểm tra sau Gold** (chỉ cảnh báo, không chặn): phân bổ giảm giá bảo toàn tổng, đơn Gold khớp Silver, các mart doanh thu khớp nhau, tồn kho khớp sổ cái.
-* **Thay đổi lược đồ nguồn** được phân loại; thay đổi có thể làm sai số liệu (bỏ cột, đổi loại) dừng pipeline với thông báo cách xử lý.
+Cụ thể, hệ thống phân chia làm hai tuyến kiểm soát chính:
+- **Kiểm tra chặn:** Lần nạp đầu đối soát với nguồn trước khi ghi Bronze. Sau khi dựng Silver, so tập khóa của từng bảng Silver với Bronze tương ứng; hai tập phải khớp theo cả hai chiều. Kiểm tra này không chứng minh rằng mọi thuộc tính đã được chuyển đổi đúng.
+- **Kiểm tra cảnh báo sau Gold:** Kiểm tra ràng buộc khóa, tổng giảm giá phân bổ, đối soát đơn với Silver, doanh thu giữa các mart và tồn với sổ kho. Các sai lệch ghi cảnh báo để điều tra; chúng không tự thu hồi dữ liệu Gold đã công bố.
 
-Kết quả kiểm tra nằm trong log của task Airflow; task trượt kiểm tra chặn sẽ lỗi và tầng sau giữ nguyên bản cũ.
+<a id="muc-2-5"></a>
 
 ## **2.5. Công nghệ phân tích và trực quan hóa dữ liệu**
 
+<a id="muc-2-5-1"></a>
+
 ### **2.5.1. Công cụ truy vấn dữ liệu phân tán Apache Trino**
 
-**Trino** [18] là engine SQL phân tán cho truy vấn tương tác trên hồ dữ liệu. Trino đọc bảng Iceberg qua Polaris, dùng siêu dữ liệu Iceberg để cắt tỉa phân vùng (partition pruning) và bỏ qua tệp theo thống kê min/max, giảm lượng dữ liệu đọc từ MinIO.
+Apache Trino là công cụ truy vấn SQL phân tán, được lựa chọn làm lớp tính toán trung gian kết nối giữa tầng lưu trữ bảng mở Iceberg và các công cụ khai thác dữ liệu như dbt hay Superset. Điểm mạnh của Trino nằm ở khả năng đọc trực tiếp các tệp Parquet thông qua siêu dữ liệu Iceberg mà không cần di chuyển dữ liệu vào định dạng lưu trữ độc quyền, đồng thời hỗ trợ chuẩn SQL phong phú cho các phép nối và hàm cửa sổ phức tạp.
 
-Trino đọc snapshot Iceberg đã commit để dashboard sử dụng dữ liệu nhất quán trong từng truy vấn. Hai catalog cùng trỏ đến một warehouse. Catalog `lakehouse` cung cấp quyền chỉ đọc cho truy vấn phân tích, còn `lakehouse_etl` cho phép dbt ghi vào `silver` và `gold`.
+Trong kiến trúc triển khai của đề tài, Trino được cấu hình tách bạch hai luồng kết nối: kết nối có quyền ghi phục vụ riêng cho tiến trình biến đổi dữ liệu của dbt khi tạo và cập nhật các bảng Silver, Gold; và kết nối chỉ đọc phục vụ cho công cụ trực quan hóa Superset. Việc tách kết nối đọc và ghi giúp giảm thiểu rủi ro thao tác nhầm từ lớp hiển thị làm thay đổi dữ liệu tầng Gold, đồng thời tạo tiền đề tách biệt tài nguyên phục vụ nếu mở rộng hệ thống trong tương lai. Tuy nhiên, cần nhấn mạnh rằng trong phạm vi thử nghiệm cục bộ bằng Compose, Trino chỉ vận hành trên một nút đơn lẻ; do đó mọi quan sát về thời gian phản hồi truy vấn chỉ có ý nghĩa kiểm chứng tính đúng đắn về mặt logic và kết nối, không thể ngoại suy sang hiệu năng của một cụm phân tán đa nút.
+
+<a id="muc-2-5-2"></a>
 
 ### **2.5.2. Trực quan hóa dữ liệu và xây dựng Dashboard với Apache Superset**
 
-**Apache Superset** [20] là nền tảng BI mã nguồn mở, kết nối Trino qua SQLAlchemy, định nghĩa dataset trên bảng và dựng chart, dashboard. Thiết kế dashboard theo nguyên tắc của Stephen Few [19]: chỉ số chính ở đầu, xu hướng theo thời gian, rồi phân rã theo chiều.
+Apache Superset đảm nhiệm vai trò giao diện khai thác và trực quan hóa dữ liệu cuối cùng cho người dùng nghiệp vụ. Theo quy trình chuẩn từ tài liệu hướng dẫn xây dựng bảng điều khiển của Superset [5], Superset tổ chức dataset truy vấn 14 mart Gold và các nguồn vận hành qua Trino. Tám dashboard dùng các dataset này cho báo cáo nghiệp vụ và theo dõi độ mới của nền tảng, từ đó xây dựng các biểu đồ và gom nhóm thành các bảng điều khiển theo từng chủ đề quản trị.
 
-Tệp mã khai báo dataset, biểu đồ và bố cục. Lệnh `make superset-sync` dùng các khai báo này để tạo hoặc cập nhật siêu dữ liệu của những dashboard do kho mã quản lý trong Superset. Mỗi thẻ KPI hiển thị giá trị, đơn vị, kỳ báo cáo và mức so sánh với kỳ trước. Chỉ số dạng tỷ lệ được tính bằng tổng tử số chia cho tổng mẫu số. Mỗi danh mục, trạng thái đơn hoặc mức sao dùng cùng một màu trên các biểu đồ.
+Mỗi KPI dùng cột ngày thích hợp: số đơn theo ngày đặt, doanh thu hàng hóa theo ngày đủ điều kiện ghi nhận, hoàn tiền theo ngày hoàn và tồn theo ngày chốt. Báo cáo nghiệp vụ có thể dừng ở mốc cuối lịch sử mô phỏng: giao dịch đã có ở Gold nhưng sau mốc này không hiện. Màn hình Vận hành nền tảng đọc độ mới và sự hiện diện của bảng theo trạng thái hiện tại, không dùng mốc lịch sử nghiệp vụ.
 
----
+Về mặt an toàn thông tin, Superset tách biệt rõ hai cơ chế kiểm soát truy cập theo tài liệu bảo mật chính thức [6]:
+- **Phân quyền theo vai trò (RBAC):** Quy định vai trò nào được mở dashboard hoặc dùng các chức năng BI. Quyền mở dashboard không đồng nghĩa được xem mọi dòng thuộc dataset.
+- **Bảo mật cấp dòng (RLS):** Giới hạn các dòng mà truy vấn được trả. Dashboard Cửa hàng của tôi dùng phạm vi cửa hàng được ánh xạ vào vai trò; người xem không tự chọn được phạm vi đó bằng bộ lọc.
+
+Bộ lọc người dùng chỉ thu hẹp tập dữ liệu đã được cấp, không thay cho quyền ở lớp BI. Một ảnh chụp có dữ liệu đúng chi nhánh là bằng chứng hiển thị ở tài khoản được thử; để nghiệm thu quyền còn phải so hai tài khoản có phạm vi khác nhau, thử truy cập ngoài quyền và đối chiếu số liệu trả về. Đề tài không suy ra mọi tổ hợp vai trò đã qua kiểm thử.
 
 # **CHƯƠNG 3. PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG**
 
@@ -1378,25 +1439,18 @@ Trong phạm vi đề tài, nền tảng hiện phục vụ xử lý giao dịch
 
 ---
 
+<a id="tai-lieu-tham-khao"></a>
+
 # **TÀI LIỆU THAM KHẢO**
 
-[1] OECD, *OECD Handbook on Compiling Digital Supply and Use Tables*, OECD Publishing, Paris, 2023. DOI: https://doi.org/10.1787/11a0db02-en.  
-[2] Streamlit, *Streamlit Documentation*, Snowflake Inc., 2024. https://docs.streamlit.io.  
-[3] FastAPI, *FastAPI Framework Documentation*, Tiangolo, 2024. https://fastapi.tiangolo.com.  
-[4] PostgreSQL Global Development Group, *PostgreSQL 16 Documentation*, 2024. https://www.postgresql.org/docs/16/.  
-[5] SQLAlchemy, *SQLAlchemy 2.0 Documentation*, SQLAlchemy Authors, 2024. https://docs.sqlalchemy.org/en/20/.  
-[6] OWASP, *API Security Top 10 2023*, Open Web Application Security Project, 2023. https://owasp.org/API-Security/.  
-[7] M. Armbrust, A. Ghodsi, R. Xin, và M. Zaharia, "Lakehouse: A New Generation of Open Platforms that Unify Data Warehousing and Advanced Analytics," trong *Proceedings of the 11th Conference on Innovative Data Systems Research (CIDR)*, 2021.  
-[8] MinIO, *MinIO High Performance Object Storage Documentation*, MinIO, Inc., 2024. https://min.io/docs/minio/linux/index.html.  
-[9] Apache Iceberg, *Apache Iceberg Table Format Documentation*, Apache Software Foundation, 2024. https://iceberg.apache.org/docs/latest/.  
-[10] Apache Polaris, *Apache Polaris Documentation*, Apache Software Foundation, 2025. https://polaris.apache.org/.  
-[11] R. Kimball và M. Ross, *The Data Warehouse Toolkit: The Definitive Guide to Dimensional Modeling*, 3rd ed., Wiley, Indianapolis, 2013.  
-[12] Apache Iceberg, *PyIceberg Documentation*, Apache Software Foundation, 2025. https://py.iceberg.apache.org/.  
-[13] dbt Labs, *dbt Documentation*, dbt Labs, Inc., 2025. https://docs.getdbt.com/.  
-[14] Apache Kafka, *Apache Kafka Documentation*, Apache Software Foundation, 2024. https://kafka.apache.org/documentation/.  
-[15] Apache Flink, *Apache Flink Documentation: Stateful Stream Processing*, Apache Software Foundation, 2024. https://nightlies.apache.org/flink/flink-docs-stable/.  
-[16] Apache Airflow, *Apache Airflow Documentation*, Apache Software Foundation, 2025. https://airflow.apache.org/docs/apache-airflow/stable/.  
-[17] ISO/IEC, *ISO/IEC 25012:2008 - Software engineering -- Software product Quality Requirements and Evaluation (SQuaRE) -- Data quality model*, International Organization for Standardization, Geneva, 2008.  
-[18] Trino, *Trino Documentation: Iceberg Connector*, Trino Software Foundation, 2024. https://trino.io/docs/current/connector/iceberg.html.  
-[19] S. Few, *Information Dashboard Design: Displaying Data for At-a-Glance Monitoring*, 2nd ed., Analytics Press, Burlingame, 2013.  
-[20] Apache Superset, *Apache Superset Documentation*, Apache Software Foundation, 2025. https://superset.apache.org/docs/intro.
+[1] https://www.cidrdb.org/cidr2021/papers/cidr2021_paper17.pdf — Armbrust, M.; Ghodsi, A.; Xin, R.; Zaharia, M. (2021). Lakehouse: A New Generation of Open Platforms that Unify Data Warehousing and Advanced Analytics. CIDR.
+[2] https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques — Kimball Group. Dimensional Modeling Techniques.
+[3] https://iceberg.apache.org/spec — Apache Iceberg. Table Specification.
+[4] https://airflow.apache.org/docs/apache-airflow/3.3.2/authoring-and-scheduling/assets.html — Apache Airflow 3.3.2. Asset Definitions.
+[5] https://superset.apache.org/user-docs/6.1.0/using-superset/creating-your-first-dashboard — Apache Superset 6.1.0. Creating Your First Dashboard.
+[6] https://superset.apache.org/admin-docs/6.1.0/security — Apache Superset 6.1.0. Security Configurations.
+[7] https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/data — H&M Group. H&M Personalized Fashion Recommendations: Data. Kaggle.
+[8] https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce — Olist. Brazilian E-Commerce Public Dataset by Olist. Kaggle.
+[9] https://www.pwc.com/vn/vn/publications/vietnam-publications/voice-of-consumer-2024.html — PwC Việt Nam (2024). Khảo sát Người tiêu dùng tại Châu Á Thái Bình Dương: Báo cáo tại Việt Nam.
+[10] https://www.ipsos.com/en-vn/tet-2026-vietnam-festive-hearts-sharper-carts — Ipsos (2026). TẾT 2026 in Vietnam: Festive Hearts, Sharper Carts.
+[11] https://ghtk.vn/dich-vu-giao-hang/bang-gia-dich-vu-ghtk — Giao Hàng Tiết Kiệm. Bảng giá dịch vụ giao hàng.
