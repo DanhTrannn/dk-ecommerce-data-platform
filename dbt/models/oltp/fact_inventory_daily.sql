@@ -34,19 +34,16 @@ changed AS (
   WHERE inventory_date = (SELECT last_day FROM built)
 ),
 starts AS (
-  SELECT
-    s.location_type,
-    s.store_key,
-    s.variant_key,
-    s.start_day,
-    coalesce(t.closing_qty, 0) AS opening_qty
-  FROM (SELECT location_type, store_key, variant_key, min(start_day) AS start_day FROM changed GROUP BY 1, 2, 3) s
-  LEFT JOIN {{ this }} t
-    ON t.location_type = s.location_type
-    AND t.store_key IS NOT DISTINCT FROM s.store_key
-    AND t.variant_key = s.variant_key
-    AND t.inventory_date = date_add('day', -1, s.start_day)
-  WHERE s.start_day <= (SELECT last_day FROM bounds)
+  SELECT location_type, store_key, variant_key, min(start_day) AS start_day
+  FROM changed
+  WHERE start_day <= (SELECT last_day FROM bounds)
+  GROUP BY 1, 2, 3
+),
+-- Trino inlines CTEs. Keep the reused restart keys separate from the self-join for opening balances.
+opening_balances AS (
+  SELECT location_type, store_key, variant_key, inventory_date, closing_qty
+  FROM {{ this }}
+  WHERE inventory_date IN (SELECT date_add('day', -1, start_day) FROM starts)
 ),
 {% else %}
 bounds AS (
@@ -132,7 +129,7 @@ positions AS (
 balances AS (
   SELECT
     d.*,
-    {% if is_incremental() %}s.opening_qty{% else %}0{% endif %}
+    {% if is_incremental() %}coalesce(o.closing_qty, 0){% else %}0{% endif %}
       + sum(d.net_qty) OVER (PARTITION BY d.location_type, d.store_key, d.variant_key ORDER BY d.movement_date) AS closing_qty,
     max(d._ingested_at) OVER (PARTITION BY d.location_type, d.store_key, d.variant_key) AS position_ingested_at,
     coalesce(
@@ -143,6 +140,11 @@ balances AS (
   {% if is_incremental() %}
   JOIN starts s
     ON s.location_type = d.location_type AND s.store_key IS NOT DISTINCT FROM d.store_key AND s.variant_key = d.variant_key
+  LEFT JOIN opening_balances o
+    ON o.location_type = s.location_type
+    AND o.store_key IS NOT DISTINCT FROM s.store_key
+    AND o.variant_key = s.variant_key
+    AND o.inventory_date = date_add('day', -1, s.start_day)
   {% endif %}
 )
 SELECT
