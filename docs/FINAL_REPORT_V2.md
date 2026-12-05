@@ -6,9 +6,17 @@
 
 Đồ án xây dựng một Data Lakehouse cho nhà bán lẻ thời trang mô phỏng có hai kênh: website và điểm bán. PostgreSQL ghi nhận giao dịch; Airflow điều phối nạp theo lô vào các bảng Iceberg trên MinIO. Polaris quản lý catalog và quyền truy cập bảng, còn dbt và Trino phục vụ chuẩn hóa và tổng hợp trước khi Superset trình bày kết quả. Số đơn, doanh thu, hoàn tiền và tồn kho dùng những mốc thời gian khác nhau để không đánh đồng ngày đặt với ngày ghi nhận doanh thu hoặc cộng sai số dư tồn.
 
-Phần trực quan hóa dùng lịch sử tổng hợp preset 1m, gồm 997.667 đơn online và 149.650 đơn POS, tổng cộng 1.147.317 đơn đến hết ngày 30/06/2026. Tám dashboard được quan sát trên một môi trường cô lập đọc bản sao Iceberg. Số đơn, doanh thu thuần, giao đúng hạn và tồn kho được đối chiếu theo kỳ và đơn vị tương ứng. Kết quả là bằng chứng truy vấn và hiển thị trên dữ liệu mô phỏng, không đại diện cho doanh số thị trường hay năng lực chịu tải sản xuất.
+Tập minh chứng chính cho KPI, dashboard và phân quyền là lịch sử tổng hợp preset 1m, gồm 997.667 đơn online và 149.650 đơn POS, tổng cộng 1.147.317 đơn đến hết ngày 30/06/2026. Tám dashboard được quan sát trên một môi trường cô lập đọc bản sao Iceberg. Số đơn, doanh thu thuần, giao đúng hạn và tồn kho được đối chiếu theo kỳ và đơn vị tương ứng. Kết quả là bằng chứng truy vấn và hiển thị trên dữ liệu mô phỏng, không đại diện cho doanh số thị trường hay năng lực chịu tải sản xuất.
 
 Một phép thử riêng trên ba đơn tổng hợp xác nhận hai luồng nạp danh mục và nạp tăng dần chạy thành công cùng kỳ. Đơn có mốc cập nhật ở biên đầu vào Gold đúng một lần; đơn ở biên cuối không được nạp trong kỳ. Đối soát độc lập giữa PostgreSQL và Gold khớp cả số đơn và số tiền trong phạm vi phép thử.
+
+Một phép thử đầu cuối khác tạo một đơn online qua API nghiệp vụ bằng bộ chạy kịch bản Console. Sau khi nạp, PostgreSQL, Gold và API biểu đồ Superset khớp 1 đơn và 1.000.000 VND doanh thu thuần. Chạy lại cùng kỳ mà không phát sinh giao dịch mới không làm tăng hai chỉ tiêu.
+
+Trong một môi trường cô lập dựng từ preset 1m, đối soát PostgreSQL, Gold và Superset ghi nhận 1.000 đơn online và 197.525.000 VND doanh thu thuần cho ngày 04/12/2026. Trình duyệt hiển thị doanh thu làm tròn là 198 triệu VND. Luồng tăng dần đạt 61/64 tác vụ, dừng ở bước bảo trì sau Gold và có một cảnh báo đối soát tồn kho trên 19 dòng. Trạng thái cuối của DAG là `failed`. Phép thử dùng dữ liệu và lượt chạy riêng với phần minh họa dashboard lịch sử và benchmark Staging trên preset 100k.
+
+Hai phép thử vận hành bổ sung xác nhận một mart có thể còn ở phiên bản cũ khi tác vụ Gold khác đã ghi thành công, và hai kỳ tăng dần đều có thể xanh dù bỏ sót đơn commit sau trích xuất. Trong phạm vi thử, chạy lại đúng tác vụ và khởi tạo lại từ nguồn lần lượt khôi phục số liệu của hai ca.
+
+Trên tập 100k riêng cho benchmark PostgreSQL → Iceberg Staging, trung vị qua ba lượt của mỗi phương án là 2,61 giây khi nạp hằng ngày và 31,09 giây khi nạp lại toàn bộ. Phần dữ liệu cùng phạm vi khớp sau khi đọc lại; số đo chỉ phản ánh chặng Staging, không phải độ trễ toàn tuyến hay kết quả trên tập dashboard.
 
 Từ khóa: Data Lakehouse, Apache Iceberg, dữ liệu mô phỏng, xử lý theo lô, bán lẻ đa kênh, phân quyền cấp dòng.
 
@@ -119,6 +127,12 @@ Các tệp đối soát thô nằm trong `docs/evidence/` của gói báo cáo, 
   - [4.8. Đánh giá kết quả, giới hạn hệ thống và hướng phát triển](#muc-4-8)
     - [4.8.1. Đánh giá kết quả đạt được của đề tài](#muc-4-8-1)
       - [Kiểm chứng nạp tăng dần cùng kỳ từ PostgreSQL tới Gold](#kiem-chung-incremental-cung-ky)
+      - [Kiểm chứng đầu cuối từ Console đến Superset](#kich-ban-console-den-superset)
+      - [Kiểm chứng PostgreSQL đến trình duyệt Superset trên preset 1m](#kiem-chung-trinh-duyet-1m)
+      - [Tiêu chí nghiệm thu chất lượng và độ mới dữ liệu](#nghiem-thu-chat-luong-va-do-moi)
+      - [Phục hồi sau lỗi ghi một mart Gold](#phuc-hoi-loi-gold)
+      - [Phát hiện và nạp lại dữ liệu đến muộn](#du-lieu-den-muon)
+      - [So sánh nạp tăng dần và dựng lại toàn bộ cho dữ liệu bán hàng](#do-hieu-nang-theo-chang)
     - [4.8.2. Các giới hạn hiện tại của hệ thống](#muc-4-8-2)
     - [4.8.3. Hướng nghiên cứu và phát triển trong tương lai](#muc-4-8-3)
 - [KẾT LUẬN](#ket-luan)
@@ -207,6 +221,13 @@ Các tệp đối soát thô nằm trong `docs/evidence/` của gói báo cáo, 
 - [Bảng 4.4. Kết quả đối soát KPI trên dữ liệu mô phỏng preset 1m](#bang-4-4)
 - [Bảng 4.5. Đối chiếu mục tiêu nghiên cứu với bằng chứng](#bang-4-5)
 - [Bảng 4.6. Đối soát trước và sau lượt nạp tăng dần cùng kỳ](#bang-4-6)
+- [Bảng 4.7. Đối soát trước nạp, sau nạp và sau chạy lại cùng kỳ](#bang-4-7)
+- [Bảng 4.8. Đối soát đơn hàng và doanh thu đến trình duyệt Superset trên preset 1m](#bang-4-8)
+- [Bảng 4.9. Tín hiệu chất lượng và độ mới để nghiệm thu một kỳ](#bang-4-9)
+- [Bảng 4.10. Trạng thái dữ liệu trước, khi lỗi và sau phục hồi Gold](#bang-4-10)
+- [Bảng 4.11. Đối soát đơn đến muộn trước và sau khi nạp lại nguồn](#bang-4-11)
+- [Bảng 4.12. So sánh hai cách nạp đến mốc dữ liệu bán hàng](#bang-4-12)
+- [Bảng 4.13. Benchmark PostgreSQL → Iceberg Staging trên preset 100k](#bang-4-13)
 
 <a id="danh-muc-tu-viet-tat"></a>
 
@@ -298,7 +319,7 @@ Các mục tiêu cụ thể và tiêu chí có thể kiểm chứng được xá
 
 **Phạm vi nghiên cứu** được giới hạn rõ ràng nhằm bảo đảm tính tập trung và trung thực khoa học:
 
-- **Về dữ liệu:** Hệ thống sử dụng 12 tháng dữ liệu lịch sử tổng hợp và các kịch bản sinh dữ liệu qua API. Các kết quả phân tích chỉ phục vụ mục đích kiểm chứng mô hình kỹ thuật, không đại diện cho số liệu thị trường thực tế.
+- **Về dữ liệu:** Tập chính dùng để minh họa KPI, dashboard và phân quyền là lịch sử tổng hợp preset 1m trong 12 tháng đến hết 30/06/2026. H&M và Olist chỉ làm nguồn tham chiếu cho quy luật sinh. Các kịch bản tổng hợp nhỏ dùng để kiểm tính đúng và phục hồi; benchmark dùng các lượt nạp riêng trên dữ liệu sinh theo preset 1m hoặc 100k, không đo trên bản sao dùng để chụp dashboard. Các kết quả chỉ phục vụ kiểm chứng mô hình kỹ thuật, không đại diện cho số liệu thị trường thực tế.
 - **Về tích hợp ngoại vi:** Không kết nối cổng thanh toán thật hay đơn vị vận chuyển thật; phương thức thanh toán VietQR chỉ dừng ở mức mô phỏng trạng thái, còn đơn thanh toán khi nhận hàng (COD) chưa ghi nhận thu tiền tại thời điểm mới xác nhận đơn.
 - **Về hạ tầng triển khai:** Toàn bộ kiến trúc được đóng gói và triển khai thử nghiệm cục bộ trên môi trường một nút thông qua Compose. Đề tài không thực hiện đo kiểm hiệu năng cụm đa nút và không đưa ra khẳng định về khả năng chịu tải ở môi trường sản xuất.
 - **Về phân quyền:** Quyền xem dashboard và giới hạn dòng theo chi nhánh đã được thiết kế và áp dụng, nhưng báo cáo không khẳng định mọi tổ hợp vai trò đã qua nghiệm thu.
@@ -1503,6 +1524,8 @@ Cổng tiếp theo là kiểm khóa Bronze–Silver, chặn dựng Gold phụ th
 
 Khi lỗi cục bộ, xác định task và xử lý nguyên nhân trước khi dùng **Clear** cho task lỗi cùng các bước phụ thuộc cần làm lại. Staging tạo lại bản trích, Bronze so khóa và cursor, Silver và fact dùng watermark, còn dimension và mart thay kết quả thay vì cộng dồn. Các cơ chế này nhằm tránh nhân bản khi chạy lại, không bảo đảm dữ liệu nguồn vẫn giống lần đọc trước hoặc tất cả bảng cùng lùi lại khi một task lỗi. Nếu lỡ cửa sổ, có cập nhật commit muộn hoặc dữ liệu các tầng không còn nhất quán, dùng init để đọc lại nguồn và dựng lại các tầng theo runbook. Init khôi phục từ dữ liệu nguồn hiện còn, không dựng lại chính xác mọi trạng thái quá khứ.
 
+[Bảng 4.9](#bang-4-9) phân biệt các cổng được thực thi tự động với các phép đối soát người vận hành cần thực hiện trước khi coi số liệu của một kỳ là đủ tin cậy.
+
 <a id="muc-4-6"></a>
 
 ## **4.6. Xây dựng hệ thống Business Intelligence và phục vụ phân tích**
@@ -1816,9 +1839,9 @@ Số đơn đặt khớp thẻ Doanh thu bán lẻ. Sau quy đổi, doanh thu l�
 
 | Mục tiêu ở Chương 1 | Bằng chứng hiện có | Phạm vi đã xác minh |
 |---|---|---|
-| Toàn vẹn giao dịch nguồn | Kết quả đối soát sổ kho của các lượt sinh dữ liệu và minh họa Console. | Đã kiểm số dư, biến động và chứng từ trong các lượt sinh được ghi nhận. Chưa dùng các bằng chứng này để kết luận về checkout đồng thời hay chống lặp qua API. |
-| Chuẩn hóa chỉ số phân tích | Bảng 4.4 và tám màn hình Superset trên bản sao dữ liệu mô phỏng 1m; Bảng 4.6 đối chiếu nguồn và Gold trên tập nhỏ. | Đã kiểm các chỉ tiêu được chọn ở từng phép thử; chưa nghiệm thu mọi chỉ tiêu của tám dashboard trên cùng một luồng đầu cuối. |
-| Vận hành Lakehouse theo lô | Trạng thái Airflow, lần chờ cùng kỳ và đối soát PostgreSQL–Gold trong phép thử dưới đây. | Đã xác minh một kỳ, gồm điều kiện chờ danh mục và quy tắc lấy biên đầu, loại biên cuối. Chưa kiểm chứng chạy bù hàng loạt, lỗi giữa kỳ hay khôi phục trên tập 1m. |
+| Toàn vẹn giao dịch nguồn | Các lượt đối soát sổ kho của bộ sinh và một đơn COD đi từ API đến hoàn tất trong phép thử đầu cuối. | Ca COD ghi nhận thanh toán, giao hàng và xuất kho đúng theo số liệu đối soát. Chưa kiểm checkout đồng thời hoặc gửi lặp yêu cầu API. |
+| Chuẩn hóa chỉ số phân tích | Bảng 4.4 và tám màn hình trên bản sao 1m; Bảng 4.6 đối soát nguồn–Gold; Bảng 4.7 mở rộng đối soát đến API của hai biểu đồ Superset và Bảng 4.8 xác nhận hai chỉ tiêu trên trình duyệt ở lượt thử riêng trên preset 1m. | Đã kiểm các chỉ tiêu được chọn trong từng phép thử, chưa nghiệm thu mọi chỉ tiêu trên cùng một luồng đầu cuối. |
+| Vận hành Lakehouse theo lô | Trạng thái Airflow, cảm biến chờ danh mục, đối soát cùng kỳ, hai ca vận hành ở Bảng 4.10–4.11 và phép đo ở Bảng 4.12–4.13. | Đã kiểm hai biên thời gian, chạy lại không đếm trùng, phục hồi một lỗi Gold và nạp lại một đơn đến muộn trên các tập nhỏ. Đã đo lặp chặng Staging trên 100k; phép đo riêng trên 1m chỉ so được đến mốc bán hàng, chưa xác nhận độ trễ hay khôi phục toàn tuyến ở quy mô đó. Chưa kiểm chạy bù hàng loạt. |
 | Trực quan hóa có kiểm soát truy cập | Tám dashboard và phép kiểm hai tài khoản quản lý trên cùng URL ở mục 4.6.3. | Đã đối soát phạm vi chi nhánh, chặn dashboard ngoài vai trò, kiểm tài khoản thiếu phạm vi và xác nhận chuyển/thu hồi quyền trong cùng phiên. Chưa nghiệm thu mọi vai trò, quyền xuất hoặc môi trường gốc. |
 
 <a id="kiem-chung-incremental-cung-ky"></a>
@@ -1846,11 +1869,165 @@ Số đơn đặt khớp thẻ Doanh thu bán lẻ. Sau quy đổi, doanh thu l�
 
 Đối soát mart giới hạn ở ngày nghiệp vụ 25/11/2026, kênh online và nhóm cửa hàng, thành phố thử; mart đơn hàng lọc thêm phương thức VietQR. Có 33 dòng đối soát khớp giữa PostgreSQL và Trino khi tính cả trước, sau và chênh lệch. Kết quả kiểm chứng một lần nạp không rỗng và hành vi ở biên thời gian, không phải phép đo hiệu năng hoặc nghiệm thu tải 1m. Bộ minh chứng gồm trạng thái Airflow (`incremental-airflow-runs.csv`), số liệu thô (`incremental-reconciliation.csv`) và chi tiết cửa sổ, cảm biến, kết quả đọc lại (`incremental-evidence.json`).
 
+<a id="kich-ban-console-den-superset"></a>
+
+#### Kiểm chứng đầu cuối từ Console đến Superset
+
+**Tạo giao dịch qua API.** Ngày 05/12/2026, trên môi trường Docker cô lập, bộ chạy kịch bản Console gọi API nghiệp vụ để đặt, thanh toán COD và giao một đơn online gồm 8 sản phẩm. Phép thử khởi chạy bộ xử lý của Console, không thao tác từ giao diện Console. PostgreSQL ghi nhận đơn hoàn tất, vận đơn đã giao và thanh toán 1.000.000 VND; tồn của biến thể thử giảm từ 10 xuống 2. Không chèn đơn bằng SQL. Để chạy bù một kỳ đã đóng, chỉ dịch các dấu thời gian của đơn và bản ghi liên quan trong nguồn thử, giữ nguyên mã đơn, trạng thái, số lượng và số tiền. Ngày đặt và ngày ghi nhận sau khi dịch cùng là 04/12/2026.
+
+**Nạp và chạy lại cùng kỳ.** Sau khởi tạo (110/110 tác vụ), scheduler chạy nạp danh mục và nạp tăng dần cho ngày logic `2026-12-03 20:00 UTC`. Cửa sổ kéo dài từ 03:00 ngày 04/12 đến trước 03:00 ngày 05/12/2026 theo giờ Việt Nam. Cả lượt đầu lẫn lượt chạy lại đều đạt 30/30 tác vụ danh mục và 64/64 tác vụ tăng dần. Trong cả hai lượt, metadata cho thấy nạp danh mục kết thúc trước khi cảm biến báo thành công và trước khi tác vụ Gold tăng dần đầu tiên bắt đầu. Không phát sinh giao dịch mới giữa hai lượt.
+
+**Đối soát đến Superset.** Truy vấn độc lập đọc PostgreSQL và các bảng Gold qua Trino. Với dashboard **Doanh thu bán lẻ**, hai biểu đồ được kiểm tra qua API Superset có xác thực, lọc kênh online và ngày nghiệp vụ 04/12/2026: số đơn theo ngày đặt, doanh thu thuần theo ngày ghi nhận. Hai yêu cầu dữ liệu biểu đồ đều trả HTTP 200 ở cả ba thời điểm.
+
+<a id="bang-4-7"></a>
+
+*Bảng 4.7. Đối soát trước nạp, sau nạp và sau chạy lại cùng kỳ*
+
+| Điểm đối soát | Sau khởi tạo, trước tạo đơn | Sau nạp lần đầu | Sau chạy lại cùng kỳ |
+|---|---:|---:|---:|
+| PostgreSQL: số đơn / doanh thu thuần (VND) | 0 / 0 | 1 / 1.000.000 | 1 / 1.000.000 |
+| Gold: dòng còn hiệu lực trong `fact_order` theo mã đơn | 0 | 1 | 1 |
+| Gold: số đơn và giá trị đặt trong `mart_orders_daily` (VND) | 0 / 0 | 1 / 1.000.000 | 1 / 1.000.000 |
+| Gold: doanh thu thuần trong `mart_sales_daily` (VND) | 0 | 1.000.000 | 1.000.000 |
+| API Superset: số đơn / doanh thu thuần (triệu VND) | Không có dữ liệu cho cả hai | 1 / 1,0 | 1 / 1,0 |
+
+Kết quả xác nhận không đếm thêm đơn hoặc doanh thu khi nạp lại cùng kỳ trong ca thử này. Tệp `console-superset-e2e.json` lưu mã đơn, thời điểm gốc và cửa sổ thử, trạng thái Airflow, số liệu PostgreSQL–Gold và dữ liệu trả về của hai biểu đồ. Bằng chứng BI ở đây là phản hồi API, không phải ảnh giao diện sau nạp. Ca thử không dùng bản sao 1m, không đo hiệu năng và không xác nhận mọi kịch bản mua hàng hoặc mọi biểu đồ.
+
+<a id="kiem-chung-trinh-duyet-1m"></a>
+
+#### Kiểm chứng PostgreSQL đến trình duyệt Superset trên preset 1m
+
+Sandbox xây nền từ PostgreSQL tổng hợp gồm 997.667 đơn online và 149.650 đơn POS. Khởi tạo đạt 107 tác vụ dựng và kiểm tra dữ liệu, còn `maintenance.optimize` lỗi và hai tác vụ bảo trì phụ thuộc không chạy. Ca này dùng một lượt phát sinh tổng hợp riêng gồm 1.000 đơn online và một điều chỉnh kho. Tám ảnh dashboard lịch sử và các bảng benchmark ở phần sau thuộc các phép thử khác.
+
+Hai lượt chạy bù dùng ngày logic `2026-12-03 20:00 UTC`, với cửa sổ từ 03:00 ngày 04/12 đến trước 03:00 ngày 05/12/2026 theo giờ Việt Nam. Nạp danh mục đạt 30/30 tác vụ và nạp tăng dần ở trạng thái `failed` với 61/64 tác vụ thành công tại lần đọc cuối `2026-12-05T18:15:19Z`. Các tác vụ còn lại gồm `maintenance.expire` (`upstream_failed`), `maintenance.optimize` (`failed`), `maintenance.orphan` (`upstream_failed`). Tác vụ `gold.tests` hoàn tất với 4/5 phép kiểm đạt, 0 lỗi và 1 cảnh báo (`inventory_matches_ledger`, 19 dòng). Tiến trình dbt của `gold.mart_customer_cohort_monthly` thoát mã `-11` ở lần đầu và tác vụ thành công sau lần thử lại tự động của Airflow. `maintenance.optimize` ghi nhận 3 lần lỗi `GENERIC_INTERNAL_ERROR` do `java.io.IOException`. Chưa nghiệm thu toàn bộ lượt nạp hằng ngày. Metadata UTC cho thấy nạp danh mục kết thúc lúc `18:00:10.794292`, cảm biến `wait_full_daily` thành công lúc `18:00:48.945118` và tác vụ Gold tăng dần đầu tiên bắt đầu lúc `18:00:49.993564`, cùng ngày 05/12.
+
+<a id="bang-4-8"></a>
+
+*Bảng 4.8. Đối soát đơn hàng và doanh thu đến trình duyệt Superset trên preset 1m*
+
+| Điểm đối soát, kênh Online ngày 04/12/2026 | Mốc nền | Sau cập nhật Gold |
+|---|---:|---:|
+| PostgreSQL và `fact_order`, số đơn / giá trị đặt (VND) | 0 / 0 | 1.000 / 197.525.000 |
+| `mart_orders_daily`, số đơn / giá trị đặt (VND) | 0 / 0 | 1.000 / 197.525.000 |
+| PostgreSQL và `mart_sales_daily`, số đơn ghi nhận / doanh thu thuần (VND) | 0 / 0 | 1.000 / 197.525.000 |
+| Hai thẻ **Số đơn đặt** và **Doanh thu thuần** trên trình duyệt | `No data` ở cả hai | `1,000` đơn / `198` triệu VND |
+
+Tập mã đơn đã sắp xếp khớp SHA-256 giữa nguồn và fact ở cả hai mốc, với 1.000 mã duy nhất sau nạp. Tổng số đơn online tăng lên 998.667 và POS giữ ở 149.650. Cả hai truy vấn biểu đồ trả HTTP 200 với cùng bộ lọc Online, từ ngày 04/12 đến trước ngày 05/12. Phản hồi sau nạp là 1.000 đơn và 197,525 triệu VND. Thẻ doanh thu làm tròn đến triệu VND, hiển thị `198`. Ở kho trung tâm, `fact_inventory_daily` ghi biến thể 20 điều chỉnh +7 đơn vị như PostgreSQL, từ 151 đầu ngày lên 158 cuối ngày.
+
+Minh chứng trong `docs/evidence/` gồm `e2e-1m-verification.json` và hai ảnh trình duyệt `e2e-1m-before.png`, `e2e-1m-after.png`.
+
+<a id="nghiem-thu-chat-luong-va-do-moi"></a>
+
+#### Tiêu chí nghiệm thu chất lượng và độ mới dữ liệu
+
+Trước khi dùng số liệu của một kỳ, cần xác định cùng cửa sổ Airflow, phạm vi nghiệp vụ và mức chi tiết đối soát. Một DAG xanh chỉ xác nhận các tác vụ bắt buộc đã hoàn tất theo cấu hình; một snapshot mới chỉ xác nhận trạng thái của một bảng đã thay đổi. Không dùng một trong hai tín hiệu để thay cho phép đối soát số liệu.
+
+<a id="bang-4-9"></a>
+
+*Bảng 4.9. Tín hiệu chất lượng và độ mới để nghiệm thu một kỳ*
+
+| Điểm kiểm | Cách xử lý hiện có | Bằng chứng cần đọc trước khi dùng số liệu |
+|---|---|---|
+| PostgreSQL → Staging khi khởi tạo | Sai số dòng, tổng tiền hoặc sổ kho làm chặn toàn bộ nhóm nạp Bronze. | Đọc kết quả đối soát theo bảng trên Airflow. Nếu lệch, xác định mốc cắt và giao dịch nguồn có thể đã thay đổi giữa hai lần đọc. |
+| Bronze → Silver | Sai tập khóa làm thất bại tác vụ kiểm tra và chặn Gold phụ thuộc. | So tập khóa, số dòng thiếu hoặc thừa và trạng thái xóa mềm của bảng liên quan; không chỉ so tổng số dòng. |
+| Danh mục và giao dịch → Gold | Luồng tăng dần chờ nạp danh mục thành công đúng kỳ trước khi dựng Gold. | Đọc ngày logic, hai biên kỳ và thứ tự kết thúc của luồng danh mục, cảm biến chờ và tác vụ Gold đầu tiên. |
+| Chất lượng cuối Gold | Các phép kiểm dbt cuối Gold cảnh báo khi số liệu lệch; không hoàn tác những bảng đã ghi. | Đọc kết quả từng phép kiểm; đối chiếu lại số đơn, doanh thu hoặc tồn theo cùng ngày và nhóm nghiệp vụ nếu có cảnh báo. |
+| Độ mới kỹ thuật theo bảng | Dashboard vận hành hiển thị lần nạp Bronze và lần commit Iceberg gần nhất của từng mart. | Dùng các mốc này cùng trạng thái Airflow để khoanh vùng chặng cập nhật chậm; không suy ra dữ liệu của kỳ đã đủ. |
+| Kỳ gần nhất đã đối soát đạt | Tiêu chí nghiệm thu thủ công trong báo cáo, chưa có chỉ tiêu tự động trên dashboard. | Ghi mã lượt, cửa sổ, thời điểm kiểm và kết quả nguồn–Gold. Nếu một bảng vừa có snapshot mới nhưng chưa khớp nguồn, chưa nâng mốc nghiệm thu của kỳ. |
+
+Mốc độ mới kỹ thuật và mốc dữ liệu đã đối soát cần được đọc riêng. Ví dụ, một mart vừa dựng lại có thể vẫn thiếu đơn có mốc cập nhật trong kỳ cũ nhưng chỉ được commit sau khi trích xuất. Ngược lại, kỳ không có phát sinh không thể bị coi là lỗi chỉ vì số dòng không tăng.
+
+<a id="phuc-hoi-loi-gold"></a>
+
+#### Phục hồi sau lỗi ghi một mart Gold
+
+Ngày 05/12/2026, phép thử dùng một đơn COD tổng hợp có mã khóa `920001`, với dòng hàng và thanh toán cùng trị giá 125.000 VND. Cửa sổ nạp là từ 03:00 ngày 01/12 đến trước 03:00 ngày 02/12/2026 theo giờ Việt Nam. Phép thử chủ động thêm lỗi cú pháp SQL vào bản sao của mô hình mart doanh thu chỉ trong sandbox, không sửa mô hình dùng ở môi trường gốc. Luồng danh mục đạt 30/30 tác vụ. Ở luồng tăng dần, `fact_order` và mart đơn hàng đã commit, nhưng mart doanh thu lỗi sau ba lần thử. Lúc này 59 tác vụ thành công, một tác vụ lỗi và bốn tác vụ phụ thuộc không chạy.
+
+<a id="bang-4-10"></a>
+
+*Bảng 4.10. Trạng thái dữ liệu trước, khi lỗi và sau phục hồi Gold*
+
+| Điểm đối soát cho ngày 01/12/2026, kênh online | Trước nạp | Khi lượt chạy lỗi | Sau phục hồi |
+|---|---:|---:|---:|
+| PostgreSQL: số đơn và số tiền thanh toán (VND) | 1 / 125.000 | 1 / 125.000 | 1 / 125.000 |
+| Gold: dòng còn hiệu lực của đơn trong `fact_order` | 0 | 1 | 1 |
+| Gold: số đơn và giá trị đặt trong `mart_orders_daily` (VND) | 0 / 0 | 1 / 125.000 | 1 / 125.000 |
+| Gold: số đơn ghi nhận và doanh thu thuần trong `mart_sales_daily` (VND) | Không có dòng | Không có dòng | 1 / 125.000 |
+
+Sau khi bỏ lỗi, người vận hành dùng **Clear** đúng tác vụ lỗi và bốn tác vụ phụ thuộc, giữ nguyên mã lượt chạy và cửa sổ. Mart doanh thu thành công ở lần thử thứ tư; lượt tăng dần kết thúc với 64/64 tác vụ thành công. Hai tác vụ dựng fact và mart đơn hàng không chạy lại; mã đơn vẫn chỉ có một dòng hiệu lực. Iceberg ghi thêm một snapshot `replace` của fact trong bước gộp tệp, nhưng số liệu fact không đổi. Vì vậy, mốc commit mới không tự chứng minh có thêm dữ liệu nghiệp vụ. Phép thử xác minh khả năng phục hồi cục bộ và cho thấy các bảng Gold có thể bất nhất trong khoảng thời gian **trước khi** phục hồi; không chứng minh tính nguyên tử toàn pipeline.
+
+<a id="du-lieu-den-muon"></a>
+
+#### Phát hiện và nạp lại dữ liệu đến muộn
+
+Phép thử tiếp theo giữ một giao dịch chèn đơn `920002` cùng dòng hàng và thanh toán ở trạng thái chưa commit. Mốc `updated_at` của đơn được đặt trong kỳ nghiệp vụ 02/12/2026: `2026-12-02 02:00 UTC`. Lượt chạy bù đọc cửa sổ `[2026-12-01 20:00 UTC, 2026-12-02 20:00 UTC)`. Cả 12 tác vụ Staging kết thúc lúc `09:05:44 UTC` ngày 05/12/2026; đồng hồ PostgreSQL ngay sau commit ghi nhận `09:05:45 UTC` và truy vấn độc lập xác nhận đơn đã xuất hiện ở nguồn. Đến kỳ kế tiếp, mốc `updated_at` vẫn thuộc cửa sổ cũ nên đơn không được đọc lại. Cả hai kỳ đều đạt 30/30 tác vụ danh mục và 64/64 tác vụ tăng dần, dù Gold thiếu đơn.
+
+<a id="bang-4-11"></a>
+
+*Bảng 4.11. Đối soát đơn đến muộn trước và sau khi nạp lại nguồn*
+
+| Điểm đối soát cho ngày 02/12/2026, kênh online | Sau nạp kỳ của đơn | Sau nạp kỳ kế tiếp | Sau khởi tạo lại |
+|---|---:|---:|---:|
+| PostgreSQL: dòng đơn `920002` | 1 | 1 | 1 |
+| Staging và fact: dòng của đơn `920002` ở mỗi tầng | 0 | 0 | 1 |
+| Gold: số đơn và giá trị đặt (VND) | Không có dòng | Không có dòng | 1 / 125.000 |
+| Gold: số đơn ghi nhận và doanh thu thuần (VND) | Không có dòng | Không có dòng | 1 / 125.000 |
+
+Sau khi tạm dừng các luồng nạp định kỳ, chạy lại khởi tạo từ nguồn đạt 110/110 tác vụ. Đơn đến muộn xuất hiện đúng một lần ở Gold và số liệu của đơn đối chứng ngày 01/12 không đổi. Đây là nạp lại theo quy trình hiện có, không phải cơ chế tự phát hiện hoặc tự sửa dữ liệu đến muộn. Tệp `pipeline-resilience.json` lưu kết quả của hai phép thử, gồm cửa sổ, trạng thái tác vụ, snapshot, giao dịch nguồn và các truy vấn đối soát Gold.
+
+<a id="do-hieu-nang-theo-chang"></a>
+
+#### So sánh nạp tăng dần và dựng lại toàn bộ cho dữ liệu bán hàng
+
+Phép thử ngày 05/12/2026 kiểm tra mức giảm dữ liệu phải trích khi dùng đường nạp hằng ngày thay vì đọc lại toàn bộ lịch sử. Lịch sử sinh riêng bằng preset `1m` có 1.147.317 đơn và 17.791.057 dòng thuộc 19 bảng nguồn Airflow; đây không phải bản sao Iceberg dùng để chụp dashboard. Sau khi dựng dữ liệu nền, phép thử bổ sung 1.000 đơn COD tổng hợp, mỗi đơn có một dòng hàng và một khoản thanh toán. Cả 3.000 dòng mới thuộc cửa sổ từ 03:00 ngày 04/12 đến trước 03:00 ngày 05/12/2026 theo giờ Việt Nam. Không tạo biến động tồn kho cho ca thử bán hàng này. PostgreSQL giữ nguyên giữa lần nạp hằng ngày và lần dựng lại.
+
+Hai lượt chạy tuần tự trong cùng sandbox trên máy Ryzen 7 5700U, 16 luồng CPU logic và khoảng 22,8 GiB RAM hệ điều hành nhận diện. Airflow dùng LocalExecutor với mức song song 12; Trino một nút có giới hạn bộ nhớ cục bộ 1 GB cho mỗi truy vấn. Nhánh hằng ngày gồm cả DAG danh mục và DAG tăng dần. Mốc bắt đầu lấy từ lúc DAG đầu tiên bắt đầu thực thi; mốc kết thúc là khi cả `fact_order`, `mart_orders_daily` và `mart_sales_daily` đã dựng xong. Mốc này **không** bao gồm điều kiện thành công của toàn bộ Gold hay hoàn tất bảo trì. Thời gian Staging của mỗi nhóm là khoảng từ tác vụ đầu tiên bắt đầu đến tác vụ cuối cùng kết thúc; không cộng hai khoảng nếu chúng chạy chồng nhau.
+
+<a id="bang-4-12"></a>
+
+*Bảng 4.12. So sánh hai cách nạp đến mốc dữ liệu bán hàng*
+
+| Chỉ tiêu | Nạp hằng ngày: danh mục + tăng dần | Dựng lại toàn bộ |
+|---|---:|---:|
+| Số dòng ghi vào Staging theo log tác vụ | 5.540: 2.540 danh mục + 3.000 giao dịch | 17.794.057 |
+| Khoảng thực thi nhóm Staging (giây) | Danh mục: 3,86; giao dịch: 8,76 | 118,88 |
+| Thời gian từ lúc DAG đầu tiên bắt đầu đến khi ba bảng bán hàng dựng xong (giây) | 314,49 | 332,02 |
+| Đối soát phần phát sinh: số đơn / doanh thu thuần (VND) | 1.000 / 197.525.000 | 1.000 / 197.525.000 |
+| Trạng thái cuối của luồng chính | Lỗi ở `fact_inventory_daily`; kiểm thử cuối Gold không chạy | Dựng Gold xong, 5/5 phép kiểm đạt; lỗi ở bước gộp tệp sau Gold |
+
+Truy vấn đọc độc lập xác nhận 1.000 khóa đơn mới, mỗi khóa xuất hiện đúng một lần; tổng giá trị đơn, thanh toán và doanh thu thuần trong phạm vi thử đều khớp nguồn. Hai nhánh cũng khớp số dòng, các tổng và dấu kiểm tổng hợp trên những trường nghiệp vụ được chọn của fact và hai mart. Ở lần đo này, nạp hằng ngày ghi ít dòng vào Staging hơn rõ rệt, nhưng đến mốc bán hàng chỉ sớm hơn 17,53 giây (5,28%). Kết quả không cho thấy thời gian giảm theo tỷ lệ số dòng: cả hai nhánh vẫn có các bước phụ thuộc và dựng lại mart.
+
+Ở nhánh tăng dần, tác vụ tồn kho chạm giới hạn bộ nhớ Trino ở cả ba lần thử, làm hai mart tồn kho và bộ kiểm thử cuối Gold không chạy. Ở nhánh dựng lại, Trino không mở được một tệp S3 trong tác vụ gộp tệp sau Gold. Không xem hai kết quả này là lượt chạy toàn tuyến thành công. Mỗi nhánh chỉ đo một lượt, không xóa cache và stack chính khởi động trên cùng máy gần cuối phép đo bán hàng của nhánh tăng dần, sau đó tiếp tục chạy trong lượt dựng lại. Do đó 17,53 giây là chênh lệch quan sát được trong lần chạy này, không phải mức cải thiện ổn định hay cam kết về độ trễ. Minh chứng gồm metadata Airflow, số dòng Staging, phép đối soát và mã truy vấn Trino trong `pipeline-strategy-1m.json`.
+
+**Kiểm tra sau điều chỉnh.** Trên sandbox 1m ban đầu, phép đọc mô hình tồn kho trước khi chỉnh tái hiện lỗi vượt giới hạn 1 GB; toán tử dựng bảng băm dùng 752,75 MB tại thời điểm báo lỗi. Bản điều chỉnh tách tập khóa và ngày cần tính lại khỏi phép nối lấy số dư đầu kỳ, chỉ lấy số dư trong bước tính tồn. Với cùng mốc dữ liệu và giới hạn bộ nhớ, truy vấn đọc hoàn tất trong 8,58 giây theo đồng hồ máy khách và trả về 0 dòng cho kỳ không có thay đổi tồn cần ghi. Một tập thử riêng cho biến động đến muộn, nối sang ngày mới, đổi giá vốn và xóa biến động duy nhất cho 11 dòng khớp trước và sau điều chỉnh, gồm cả số dư đầu ngày, cuối ngày, giá trị và cờ xóa. Hai phép kiểm chưa xác nhận thao tác ghi vào Gold hay một lượt DAG hoàn chỉnh.
+
+Đọc trực tiếp từ MinIO lặp lại lỗi ở cùng vị trí trong tệp Parquet: chỉ nhận 37.748.736 trên 77.971.642 byte khi yêu cầu đọc toàn bộ. Một đối tượng multipart mới trên cùng dịch vụ đọc đủ và khớp checksum, nhưng không khôi phục tệp lỗi. Lượt dựng lại 1m đầu tiên trong sandbox mới dừng vì PostgreSQL báo lỗi checksum trang khi đếm bảng lịch sử trạng thái đơn. Chưa xác định hai lỗi đọc có chung nguyên nhân. Tệp `pipeline-retest-1m.json` lưu bằng chứng hai lỗi đọc và phép đối chiếu truy vấn tồn kho.
+
+Lượt dựng lại 1m tiếp theo dùng volume PostgreSQL mới và kho đối tượng tạm riêng. PostgreSQL quét 883.192 block và không ghi nhận lỗi checksum; tệp Parquet đối chứng đọc đủ, khớp SHA-256 và giải mã được. Mô hình tồn kho dựng thành công ở nhánh khởi tạo, nhưng JVM của Trino dừng với `SIGSEGV` và luồng khởi tạo chưa hoàn tất. Khi chạy lại đúng nhóm tác vụ bị ảnh hưởng, hai mart khách hàng khớp 897.403 đơn và 797.806.074.700 VND doanh thu thuần với fact; kiểm thử Gold đạt. Scheduler sau đó thoát với mã 139 trong lúc bảo trì. Tệp `pipeline-rebuild-1m.json` lưu kết quả kiểm toàn vẹn và phục hồi; các lần thử này không được tính vào thời gian so sánh.
+
+**Benchmark lặp lại ở chặng trích và ghi Staging.** Ngày 06/12/2026, nhóm chạy riêng logic nạp thực tế của 19 bảng trên preset `100k` (116.990 đơn lịch sử), cùng máy với phép thử 1m. Sandbox dùng PostgreSQL 16.8, Polaris và MinIO với vùng lưu trữ tạm trong bộ nhớ giới hạn 4 GiB. PostgreSQL quét 96.291 block không có lỗi checksum; đối tượng Parquet kiểm soát đọc lại đủ và khớp SHA-256. Tập nguồn giữ nguyên giữa hai cách nạp, gồm 1.000 đơn COD mới, 1.000 dòng hàng, 1.000 khoản thanh toán và một điều chỉnh kho +7 trong cửa sổ từ 03:00 ngày 04/12 đến trước 03:00 ngày 05/12/2026. Cách nạp hằng ngày đọc toàn bộ bảy bảng danh mục và chỉ đọc giao dịch trong kỳ; cách nạp lại đọc toàn bộ lịch sử đủ điều kiện ở cả 19 bảng đến cùng cận trên.
+
+Mỗi cách chạy ba lần theo cặp, đảo thứ tự ở cặp thứ hai, không xóa cache. Từng bảng được trích và ghi tuần tự; số đo là tổng thời gian các lần gọi trích và ghi Iceberg, không gồm khởi động, đọc lại, đối soát hay điều phối Airflow. Không chạy Trino trong các lượt đo. Hai cách nạp khớp tập khóa và dấu kiểm SHA-256 của nội dung bảy bảng danh mục và toàn bộ giao dịch trong cửa sổ, không tính cột thời điểm nạp. Đọc lại Staging xác nhận 1.000 đơn không trùng khóa, tổng giá trị đơn, dòng hàng và thanh toán đều là 306.074.000 VND, và điều chỉnh kho là +7. Nhánh nạp lại đối soát thêm số dòng đủ điều kiện của cả 19 bảng với PostgreSQL.
+
+<a id="bang-4-13"></a>
+
+*Bảng 4.13. Benchmark PostgreSQL → Iceberg Staging trên preset 100k*
+
+| Chỉ tiêu | Nạp hằng ngày | Nạp lại toàn bộ lịch sử |
+|---|---:|---:|
+| Số dòng ghi mỗi lượt | 4.070: 1.069 danh mục + 3.001 giao dịch | 1.838.215 |
+| Trung vị thời gian trích và ghi (giây) | 2,61 | 31,09 |
+| Khoảng quan sát qua ba lượt (giây) | 2,30–2,71 | 30,40–31,27 |
+
+Trong cấu hình này, nạp hằng ngày ghi ít hơn 99,78% số dòng; trung vị thời gian của nạp lại lớn gấp 11,91 lần. Đây là lợi ích ở chặng Staging, không phải hệ số tăng tốc toàn pipeline. Bảng 4.12 đo đến mốc bán hàng ở quy mô và điều kiện khác, nên không ghép thời gian của hai bảng. Tệp `pipeline-staging-benchmark-100k.json` lưu số đo từng bảng và lượt, đối chiếu nội dung và kiểm tra toàn vẹn.
+
+Trino không khởi động được lúc đầu vì bản Jetty trong image sandbox lỗi CRC ở một lớp. Thay riêng tệp đó trong sandbox bằng bản cùng phiên bản đã kiểm tra checksum, sau đó truy vấn Trino xác nhận lại 117.990 dòng đơn ở Staging, trong đó có đúng 1.000 đơn mới, 306.074.000 VND và điều chỉnh kho +7 như đối soát. Phép đọc này thực hiện sau khi đo, không tính vào số thời gian và không chứng minh lỗi JVM của lượt 1m có cùng nguyên nhân.
+
 <a id="muc-4-8-2"></a>
 
 ### **4.8.2. Các giới hạn hiện tại của hệ thống**
 
-Đây là triển khai một máy; chưa có số đo thông lượng, độ trễ hoặc hiệu năng đồng thời của toàn hệ thống, cũng chưa kiểm chứng khả năng chịu lỗi và khôi phục đồng bộ sau sự cố. Nạp tăng dần theo khoảng thời gian, không đọc lùi, nên ghi nguồn hoàn tất muộn có thể cần nạp lại. Chạy bù nhiều khoảng còn phải điều phối bước đồng bộ để tránh ghi đè vùng tạm đang dùng chung. Ở BI, báo cáo giới hạn đến ngày chốt lịch sử có thể không hiển thị đơn mới từ Console dù Gold đã cập nhật.
+Đây là triển khai một máy. Phép đo 1m chỉ so được đến mốc ba bảng bán hàng; phép đo 100k lặp lại chỉ bao quát Staging trong chế độ tuần tự trên kho đối tượng tạm. Hai phép đo không xác nhận độ trễ toàn tuyến hay năng lực chạy đồng thời. Phép thử 1m đã xác nhận ghi tăng dần cho một điều chỉnh tồn kho ở kho trung tâm. Tệp lỗi của lượt ban đầu vẫn chưa được khôi phục. Hai ca phục hồi đã xác minh trên dữ liệu nhỏ, chưa bao quát mất dịch vụ lưu trữ hoặc khôi phục đồng bộ toàn hệ thống. Ca dữ liệu đến muộn xác nhận rằng nạp tăng dần không đọc lùi có thể bỏ sót giao dịch dù DAG thành công. Chạy bù nhiều khoảng còn phải điều phối bước đồng bộ để tránh ghi đè vùng tạm đang dùng chung. Ở BI, báo cáo giới hạn đến ngày chốt lịch sử có thể không hiển thị đơn mới từ Console dù Gold đã cập nhật.
 
 Mẫu nước ngoài khác về thị trường và cách xác định một đơn hàng; các tỷ lệ COD, hủy, đổi trả và dùng mã giảm giá vẫn là giả định. Dashboard nghiệp vụ phản ánh giao dịch mô phỏng, không đo hành vi khách thật.
 
@@ -1858,7 +2035,7 @@ Mẫu nước ngoài khác về thị trường và cách xác định một đ�
 
 ### **4.8.3. Hướng nghiên cứu và phát triển trong tương lai**
 
-Mở rộng phép thử cùng kỳ từ tập nhỏ lên nhiều kỳ và quy mô 1m, lưu đối soát từ nguồn đến dashboard. Kiểm thử nạp lại sau lỗi, cập nhật muộn và xóa/khôi phục dòng. Với BI, mở rộng nghiệm thu sang các vai trò còn lại, quyền xuất và môi trường triển khai gốc. Đo riêng thời gian sinh, nạp, dựng mart và truy vấn, ghi quy mô, tài nguyên và số lần lặp. Diễn tập sao lưu, khôi phục trước khi triển khai công khai.
+Mở rộng đối soát đầu cuối trên preset 1m sang nhiều kỳ, kiểm thêm lỗi ở các tầng khác và chu trình xóa hoặc khôi phục dòng. Đánh giá cách phát hiện dữ liệu đến muộn mà không phải dựng lại toàn bộ mỗi lần. Với BI, mở rộng đối soát bộ lọc và KPI sau nạp sang các biểu đồ và vai trò còn lại, kiểm thử quyền xuất và môi trường triển khai gốc. Trước khi đo lại, kiểm tính toàn vẹn của nguồn và kho đối tượng, rồi đối soát thao tác ghi tồn kho của cả hai chiến lược trên cùng dữ liệu đầu vào. Lặp phép đo với tải nền được kiểm soát trước khi so độ trễ toàn tuyến. Diễn tập sao lưu, khôi phục trước khi triển khai công khai.
 
 Nếu thu được dữ liệu giao dịch Việt Nam có quyền sử dụng hợp lệ, cần đánh giá lại các tham số chuyển nguồn trên mẫu độc lập trước khi dùng kết quả để diễn giải hành vi hoặc hỗ trợ quyết định kinh doanh.
 
@@ -1873,6 +2050,14 @@ Các đầu ra đã thiết kế bao gồm cả câu hỏi nghiệp vụ và s�
 Trên cùng một dashboard, hai quản lý nhận đúng số liệu của hai chi nhánh theo truy vấn đối soát độc lập. Phép thử cũng xác nhận việc chuyển phạm vi và thu hồi quyền có hiệu lực với truy vấn mới trong phiên đang mở sau khi đồng bộ quyền.
 
 Phép thử cùng kỳ xác nhận trên tập nhỏ rằng luồng nạp tăng dần chờ nạp danh mục trước khi dựng Gold, đồng thời giữ đúng biên thời gian và cho kết quả khớp PostgreSQL. Minh chứng này bổ sung cho tám màn hình trên tập 1m, nhưng hai phép thử trả lời hai câu hỏi khác nhau: tính đúng của một lượt nạp từ nguồn và khả năng truy vấn, hiển thị các chỉ tiêu trên bản sao dữ liệu lớn hơn.
+
+Ở ca đầu cuối riêng, một đơn COD tạo qua API nghiệp vụ xuất hiện đúng một lần trong Gold; hai chỉ tiêu trên API biểu đồ Superset khớp PostgreSQL sau lượt nạp đầu và giữ nguyên sau khi chạy lại cùng kỳ.
+
+[Bảng 4.8](#bang-4-8) ghi nhận một lượt thử cô lập trên preset 1m cho ngày 04/12/2026. PostgreSQL và Gold khớp 1.000 đơn online và 197.525.000 VND doanh thu thuần. Trình duyệt Superset hiển thị 1.000 đơn và làm tròn doanh thu thành 198 triệu VND. Luồng nạp tăng dần ở trạng thái `failed` với 61/64 tác vụ thành công do lỗi bảo trì sau Gold. Kiểm tra sau Gold cảnh báo lệch tồn kho trên 19 dòng. Phạm vi xác nhận là hai chỉ tiêu bán hàng của kỳ thử trên môi trường cô lập. Tám dashboard lịch sử và benchmark Staging 100k dùng các lượt thử riêng.
+
+Các ca vận hành cho thấy hai dạng sai lệch cần đối soát riêng: Gold có thể chỉ cập nhật một phần khi tác vụ lỗi, và mart có thể mới về mặt kỹ thuật nhưng vẫn thiếu giao dịch đến muộn. Trong hai ca thử, chạy lại đúng tác vụ hoặc nạp lại từ nguồn giúp khôi phục số liệu đã đối chiếu.
+
+[Bảng 4.13](#bang-4-13) cho thấy trên tập benchmark 100k, nạp hằng ngày giảm từ 1.838.215 xuống 4.070 dòng cần ghi vào Staging; trung vị thời gian trích và ghi giảm từ 31,09 xuống 2,61 giây qua ba lượt đo cho mỗi phương án. Phần dữ liệu cùng phạm vi khớp sau khi đọc lại. Kết quả định lượng lợi ích của nạp tăng dần về khối lượng và thời gian ở chặng tiếp nhận dữ liệu. Phạm vi đo giới hạn ở Staging trên môi trường thử nghiệm.
 
 <a id="tai-lieu-tham-khao"></a>
 
