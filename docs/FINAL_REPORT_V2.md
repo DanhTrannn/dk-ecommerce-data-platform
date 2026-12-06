@@ -179,8 +179,15 @@ Bộ minh chứng riêng đi kèm báo cáo cung cấp số liệu đối soát,
 - [Hình 4.9. Vận hành nền tảng dữ liệu, tab Tổng quan: số bảng theo tầng, số dòng Bronze hiệu lực và số mart Gold hiện diện trong bản sao](#hinh-4-9)
 - [Hình 4.10. Kiểm chứng RLS: tài khoản quản lý A chỉ thấy D&K Hồ Chí Minh 1](#hinh-4-10)
 - [Hình 4.11. Kiểm chứng RLS: tài khoản quản lý B mở cùng dashboard nhưng chỉ thấy D&K Hồ Chí Minh 2](#hinh-4-11)
-- [Hình 4.12. KPI bán lẻ trên Superset trước và sau nạp trên preset 1m](#hinh-4-12)
-- [Hình 4.13. Thời gian trích và ghi PostgreSQL → Iceberg Staging qua ba lần lặp trên preset 100k](#hinh-4-13)
+- [Hình 4.12. Phân phối số lần mua H&M kênh online năm 2019 so với Log-series và Poisson](#hinh-4-12)
+- [Hình 4.13. Khoảng cách giữa hai lần mua trên dữ liệu H&M 2019](#hinh-4-13)
+- [Hình 4.14. Phân phối log lượng bán sản phẩm H&M 2019](#hinh-4-14)
+- [Hình 4.15. Số sản phẩm phân biệt mỗi nhóm khách–ngày H&M 2019](#hinh-4-15)
+- [Hình 4.16. Tỷ lệ đơn theo giờ địa phương trên dữ liệu Olist 2017](#hinh-4-16)
+- [Hình 4.17. Phân phối điểm đánh giá 1–5 sao theo nhóm trễ trên dữ liệu Olist 2017](#hinh-4-17)
+- [Hình 4.18. Khoảng thời gian giao theo vùng dùng để cấu hình bộ sinh](#hinh-4-18)
+- [Hình 4.19. KPI bán lẻ trên Superset trước và sau nạp trên preset 1m](#hinh-4-19)
+- [Hình 4.20. Thời gian trích và ghi PostgreSQL → Iceberg Staging qua ba lần lặp trên preset 100k](#hinh-4-20)
 
 <a id="danh-muc-bang"></a>
 
@@ -1715,17 +1722,25 @@ Khi diễn giải tham số, cần phân biệt ba mức căn cứ: số đo tr�
 
 **Olist, Brazil, năm 2017.** Tập dữ liệu có sẵn mã đơn và mốc thời gian, cho phép đối chiếu lịch đặt theo ngày và giờ mà không cần suy đơn từ nhóm khách–ngày.[8] Sau khi lọc năm phân tích, tập lịch đặt còn 45.101 đơn. Riêng phép phân tích số sao chỉ giữ lại các đơn đã giao và có đánh giá để so sánh thời điểm giao thực tế với ngày dự kiến; do hai phép đo có điều kiện lọc khác nhau, không được dùng số đơn của tập lịch làm mẫu số cho bảng điểm đánh giá. Ngoài ra, Olist là dữ liệu sàn tại Brazil, không phải mẫu cửa hàng thời trang một thương hiệu ở Việt Nam.
 
-**Nguồn đối chiếu trong nước.** Khảo sát PwC về kênh mua sắm và báo cáo Ipsos về mua sắm trước Tết chỉ dùng để giải thích bối cảnh, không dùng để hiệu chỉnh xác suất đặt đơn.[9][10] Các khoảng thời gian giao theo vùng được chọn từ bảng GHTK Express mà tài liệu phân tích gốc ghi hiệu lực ngày 10/11/2026. Bản hiện hiển thị trên trang GHTK có hiệu lực từ 12 giờ ngày 04/12/2026 và giữ cùng các khoảng ngày của những vùng được dùng trong mô phỏng.[11] Công bố của GHN chỉ dùng để đối chiếu, không dùng để đặt tham số. Đây đều là thời gian do hãng công bố, không phải phép đo trên vận đơn của đồ án.[12]
+**Nguồn đối chiếu trong nước.** Khảo sát PwC về kênh mua sắm và báo cáo Ipsos về mua sắm trước Tết chỉ dùng để giải thích bối cảnh, không dùng để hiệu chỉnh xác suất đặt đơn.[9][10] Các khoảng thời gian giao theo vùng được chọn từ bảng GHTK Express mà tài liệu phân tích gốc ghi hiệu lực ngày 10/11/2026 (Hình 4.18). Bản hiện hiển thị trên trang GHTK có hiệu lực từ 12 giờ ngày 04/12/2026 và giữ cùng các khoảng ngày của những vùng được dùng trong mô phỏng.[11] Công bố của GHN chỉ dùng để đối chiếu, không dùng để đặt tham số. Đây đều là thời gian do hãng công bố, không phải phép đo trên vận đơn của đồ án.[12]
 
 <a id="muc-4-7-3"></a>
 
 ### **4.7.3. Phân tích chi tiết các quy luật hành vi mua hàng OLTP (R01 – R07)**
+
+Các Hình 4.12–4.17 trình bày kết quả EDA trên mẫu tham chiếu H&M và Olist, không phải kết quả đối soát dữ liệu sinh trên preset 1m. Hình 4.18 trình bày tham số thời gian giao dùng trong bộ sinh.
 
 #### R01. Số đơn trên mỗi khách có mua
 
 Phân tích đếm số nhóm khách–ngày cho từng khách đã mua và loại người chưa mua khỏi mẫu. Trên tập H&M 12 tháng, có 42,0% khách chỉ mua đúng một lần. Khi khớp trên cùng tập dữ liệu, phân phối log-series có sai lệch lớn nhất khoảng 1,1 điểm phần trăm giữa các nhóm số đơn, thấp hơn mức 30,7 điểm phần trăm của phân phối Poisson vốn giả định mọi khách có cùng cường độ mua. Vì vậy, bộ sinh chọn log-series để giữ đồng thời nhóm mua một lần chiếm tỷ trọng lớn và nhóm mua nhiều lần nhỏ hơn, thay vì ấn định trước tỷ trọng cho từng nhóm khách.
 
 Tham số được biểu diễn theo công thức θ = T/(α + T), trong đó T là độ dài lịch sử tính theo năm và α = 0,1141 năm được ước lượng từ cửa sổ sáu tháng. Khi áp sang cửa sổ 12 tháng, mô hình dự báo tỷ lệ mua một lần là 39,4% so với mức quan sát 42,0%; phép so sánh này nhằm kiểm tra khả năng dùng chung tham số cho độ dài lịch sử khác nhau, không phải kiểm định trên một nhà bán lẻ độc lập. Với cơ chế này, tổng số đơn online là hệ quả từ số khách có mua và tần suất lấy mẫu, không phải chỉ tiêu ép tạo cho đủ.
+
+<a id="hinh-4-12"></a>
+
+![Tỷ lệ khách theo số lần mua trên kênh online H&M năm 2019, cùng hai đường Log-series và Poisson](../assets/report/eda-online-orders-per-customer.png)
+
+*Hình 4.12. Phân phối số lần mua H&M kênh online năm 2019 so với Log-series và Poisson. Mẫu chỉ gồm khách có mua; do dữ liệu không có mã đơn hàng, mỗi nhóm khách–ngày được dùng để xấp xỉ một lần mua. Trục ngang là số lần mua trên mỗi khách, trục đứng là tỷ lệ phần trăm khách.*
 
 Đường Log-series bám sát các cột quan sát H&M hơn đường Poisson đối chứng, đặc biệt ở nhóm khách chỉ mua một lần.
 
@@ -1735,11 +1750,23 @@ Tham số được biểu diễn theo công thức θ = T/(α + T), trong đó T
 
 Bên cạnh giá trị trung bình, phân tích còn kiểm tra tỷ lệ khoảng cách không quá 30 ngày. Ở nhóm hai đơn, dữ liệu gốc đạt 33,7%, trong khi mô hình đạt 28,3% — gần với thực tế hơn mức 21,9% của cách rải đều. Tuy vậy, mô hình vẫn thấp hơn quan sát 5,4 điểm phần trăm ở nhóm này, nên không thể dùng dữ liệu sinh để kết luận về tỷ lệ quay lại sớm của khách thật. Khi sinh dữ liệu, các khoảng cách được đặt lên trục thời gian có trọng số theo R05 trước khi ánh xạ sang ngày lịch, nên khoảng cách theo ngày cuối cùng còn chịu tác động của lịch khuyến mại và giới hạn kỳ.
 
+<a id="hinh-4-13"></a>
+
+![Khoảng cách trung bình giữa hai lần mua liên tiếp trên dữ liệu H&M, so với cách rải đều và mô hình hiệu chỉnh.](../assets/report/eda-repeat-purchase-interval.png)
+
+*Hình 4.13. Khoảng cách giữa hai lần mua trên dữ liệu H&M 2019. Với mỗi nhóm khách có cùng số lần mua, biểu đồ đối chiếu khoảng cách trung bình quan sát được với cách rải đều cả năm và mô hình hiệu chỉnh. Trục tung tính bằng ngày trên thang log.*
+
 #### R03. Mức độ tập trung nhu cầu theo sản phẩm
 
 Khi ước lượng độ lệch trên thang log, phân tích chỉ xét các sản phẩm có bán trong cả 12 tháng nhằm tránh đánh đồng hàng bày bán ngắn ngày với hàng ít người mua. Trọng số nhu cầu của từng sản phẩm được lấy từ phân phối log-normal với μ = 0, σ = 1,35 rồi nhân với hệ số nhóm hàng. Trong thiết kế này, tỷ trọng sản phẩm theo nhóm dùng để phân chia danh mục, còn hệ số nhu cầu dùng để điều chỉnh xác suất sản phẩm được chọn; hai tham số đảm nhiệm vai trò tách biệt.
 
 Khi so sánh trên danh mục mẫu 200 sản phẩm, nhóm 10% bán chạy nhất chiếm 54,5% tổng lượng bán ở mẫu H&M và 51,6% trong mô hình. Kết quả cho thấy mô hình tái hiện được mức độ tập trung nhu cầu, dù vẫn phân tán hơn mẫu gốc. Việc ánh xạ nhóm hàng H&M sang danh mục cửa hàng là một giả định, nên không dùng các tỷ trọng này để dự báo doanh số theo danh mục tại Việt Nam.
+
+<a id="hinh-4-14"></a>
+
+![Hai biểu đồ lượng bán trên thang log: toàn bộ sản phẩm ở bên trái và nhóm có bán ở cả 12 tháng ở bên phải, kèm đường phân phối chuẩn.](../assets/report/eda-product-demand-distribution.png)
+
+*Hình 4.14. Phân phối log lượng bán sản phẩm H&M 2019. Cả hai biểu đồ dùng log tự nhiên của lượng bán trên trục ngang. Biểu đồ trái đếm sản phẩm theo khoảng giá trị; biểu đồ phải biểu diễn mật độ của nhóm có bán ở cả 12 tháng, kèm đường phân phối chuẩn khớp với nhóm này.*
 
 #### R04. Cấu trúc giỏ hàng
 
@@ -1747,11 +1774,23 @@ Bộ sinh tách giỏ hàng thành ba đại lượng: số sản phẩm phân b
 
 Việc chọn H&M thay cho Olist để mô phỏng giỏ hàng của một cửa hàng thời trang dùng chung danh mục là một giả định chuyển nguồn, trong đó cách gộp theo ngày có thể làm giỏ hàng lớn hơn một đơn thực tế. Khi lấy mẫu, bộ sinh chọn sản phẩm theo trọng số R03 và không lặp lại sản phẩm trong cùng một giỏ, sau đó mới chọn từ các biến thể hiện có của sản phẩm và gán số lượng. Nhờ vậy, nếu giỏ gồm một mẫu áo với hai biến thể màu, hệ thống vẫn tính là một sản phẩm nhưng tạo ra hai dòng hàng để đối soát.
 
+<a id="hinh-4-15"></a>
+
+![Tỷ lệ nhóm khách–ngày theo số sản phẩm phân biệt trên dữ liệu H&M, đối chiếu với phân phối hình học.](../assets/report/eda-basket-size-distribution.png)
+
+*Hình 4.15. Số sản phẩm phân biệt mỗi nhóm khách–ngày H&M 2019. Các cột là tỷ lệ quan sát đối với nhóm có từ 1 đến 7 sản phẩm phân biệt; đường nối biểu diễn tỷ lệ tương ứng theo phân phối hình học. Hình không đếm số biến thể hay tổng số đơn vị hàng.*
+
 #### R05. Lịch đặt hàng và đợt khuyến mại
 
 Chỉ số đợt sale được tính bằng tỷ số giữa số đơn ngày sự kiện và trung vị số đơn ngày trong 28 ngày liền trước; riêng Black Friday đạt hệ số 5,55 ở H&M và 7,24 ở Olist. Cấu hình bộ sinh đặt hệ số ngày sale là 6,39 và giảm xuống 2,6 cho ba ngày kế tiếp. Do hai nguồn dữ liệu không thống nhất về mẫu hình theo thứ trong tuần, bộ sinh không áp hệ số riêng theo thứ; phân bố theo giờ được lấy từ Olist cho hai nhóm ngày thường và ngày sale, rồi áp dụng cho các dịp 11/11, Black Friday và 12/12 trong kịch bản như một quyết định chuyển nguồn.
 
 Hệ số sale đóng vai trò là trọng số phân bổ đơn lên ngày lịch, chứ không phải phép nhân làm tăng số khách hay bảo đảm đúng số đơn ngày sale. Khi tổng lượng đơn đã được xác định từ R01, việc tăng trọng số ở một ngày chỉ dồn tỷ phần lớn hơn của tổng đó vào ngày tương ứng. Do ngày đặt còn bị ràng buộc đồng thời bởi lịch và khoảng cách mua lại, phép kiểm cần đo số đơn sinh thực tế thay vì giả định đầu ra luôn khớp đúng hệ số đầu vào.
+
+<a id="hinh-4-16"></a>
+
+![Hai đường tỷ lệ đơn theo giờ địa phương trên dữ liệu Olist: Black Friday và các ngày còn lại.](../assets/report/eda-hourly-order-pattern.png)
+
+*Hình 4.16. Tỷ lệ đơn theo giờ địa phương trên dữ liệu Olist 2017. Mỗi đường dùng tổng số đơn của nhóm tương ứng làm mẫu số: nhóm Black Friday và nhóm các ngày còn lại (nhãn “ngày thường”). Hình thể hiện cách đơn phân bố theo giờ, không thể hiện số đơn tuyệt đối hay mức tăng của cả ngày.*
 
 #### R06. Mức đánh giá theo tình trạng giao
 
@@ -1759,11 +1798,23 @@ Phép đo trên 43.098 đơn Olist đã giao và có đánh giá ghi nhận tỷ
 
 Cần tách biệt xác suất khách viết đánh giá với phân bố số sao khi đã có đánh giá: xác suất viết đánh giá là giả định kịch bản, còn bảng điểm theo độ trễ được rút từ nhóm đơn đã giao và có phản hồi. Do mẫu không bao phủ mọi trường hợp mua, quan sát này không chứng minh giao trễ là nguyên nhân duy nhất gây điểm thấp; đồng thời, nhóm trễ do bộ sinh lấy mẫu cũng không thay thế phép tính SLA ở tầng Gold.
 
+<a id="hinh-4-17"></a>
+
+![Ảnh chụp bảng tỷ lệ đánh giá từ 1 đến 5 sao của các đơn đã giao và có đánh giá, chia theo bốn nhóm độ trễ.](../assets/report/eda-delivery-delay-ratings-notebook.png)
+
+*Hình 4.17. Phân phối điểm đánh giá 1–5 sao theo nhóm trễ trên dữ liệu Olist 2017. Ảnh chụp phần hiển thị của bảng kết quả EDA đã lưu. Tỷ lệ được tính riêng theo từng nhóm, chỉ trên các đơn đã giao và có đánh giá.*
+
 #### R07. Ngày lấy hàng và thời gian giao theo vùng
 
 Mô hình không lấy số ngày giao quan sát ở Brazil để áp cho thời gian giao tại Việt Nam. Với kho trung tâm ở TP.HCM, bộ sinh xác định ngày lấy hàng theo giờ bàn giao nội bộ: trước 10 giờ 30 lấy trong ngày, từ 10 giờ 30 trở đi lấy vào ngày kế tiếp. Sau đó, số ngày giao được lấy đều trong khoảng theo vùng nhận: TP.HCM 1–2, Bình Dương/Cần Thơ 2–4, Hà Nội 3–4 và Đà Nẵng/Hải Phòng 4–6 ngày; riêng các đơn rơi vào nhóm trễ ở R06 được cộng thêm số ngày trễ mô phỏng. Các khoảng cơ sở dựa trên công bố dịch vụ, còn giả định phân bố đều trong từng khoảng là lựa chọn thiết kế của đề tài.[11]
 
 Bộ sinh dùng mốc bàn giao và ngày lấy hàng để tạo thời gian giao, trong khi chỉ tiêu giao đúng hạn trên dashboard lại tính từ ngày đặt và SLA của thành phố nhận. Do đó, khi phân tích vận đơn, cần tính lại KPI từ các mốc ngày lưu ở nguồn thay vì dùng nhãn nhóm trễ của bộ sinh làm kết quả báo cáo.
+
+<a id="hinh-4-18"></a>
+
+![Ảnh chụp quy tắc xác định ngày lấy hàng theo mốc 10 giờ 30 và bảng bốn khoảng thời gian giao theo vùng, tính từ lúc lấy hàng.](../assets/report/eda-delivery-windows-notebook.png)
+
+*Hình 4.18. Khoảng thời gian giao theo vùng dùng để cấu hình bộ sinh. Ảnh chụp phần thuyết minh tham số: thời gian giao tính từ lúc lấy hàng, không phải số đo trên vận đơn thực tế hay KPI giao đúng hạn. Số hiệu trích dẫn trong ảnh thuộc tài liệu phân tích gốc.*
 
 <a id="muc-4-7-4"></a>
 
@@ -1928,11 +1979,11 @@ Hai lượt chạy bù dùng chung ngày logic `2026-12-03 20:00 UTC`, tương �
 
 Ở cả hai mốc đối soát, tập mã đơn sau khi sắp xếp cho mã băm SHA-256 khớp nhau giữa nguồn và bảng fact, với 1.000 mã đơn duy nhất sau nạp; tổng số đơn online tăng lên 998.667, còn kênh POS giữ nguyên 149.650. Cả hai truy vấn biểu đồ đều trả về mã HTTP 200 khi áp dụng cùng bộ lọc Online từ ngày 04/12 đến trước ngày 05/12, ghi nhận sau nạp 1.000 đơn và 197,525 triệu VND, trong khi thẻ doanh thu làm tròn đến triệu VND hiển thị `198`. Tại kho trung tâm, bảng `fact_inventory_daily` ghi nhận biến thể 20 có mức điều chỉnh +7 đơn vị khớp với PostgreSQL, tăng từ 151 đầu ngày lên 158 cuối ngày.
 
-<a id="hinh-4-12"></a>
+<a id="hinh-4-19"></a>
 
 ![Dashboard Doanh thu bán lẻ với bộ lọc Online ngày 04/12/2026. Trước nạp, thẻ số đơn đặt và doanh thu thuần đều báo No data. Sau nạp, hai thẻ hiển thị 1.000 đơn và 198 triệu VND.](../assets/report/end-to-end-superset-1m.png)
 
-*Hình 4.12. KPI bán lẻ trên Superset trước và sau nạp trên preset 1m, kênh Online ngày 04/12/2026. Doanh thu thuần 197.525.000 VND được làm tròn thành 198 triệu VND trên thẻ KPI.*
+*Hình 4.19. KPI bán lẻ trên Superset trước và sau nạp trên preset 1m, kênh Online ngày 04/12/2026. Doanh thu thuần 197.525.000 VND được làm tròn thành 198 triệu VND trên thẻ KPI.*
 
 Bộ minh chứng lưu kết quả kiểm tra tập mã đơn và các chỉ tiêu qua từng tầng dữ liệu, kèm hai ảnh chụp trình duyệt trước và sau nạp với cùng bộ lọc.
 
@@ -2039,11 +2090,11 @@ Mỗi phương án được chạy lặp lại ba lần theo từng cặp, đả
 | Trung vị thời gian trích và ghi (giây) | 2,61 | 31,09 |
 | Khoảng quan sát qua ba lượt (giây) | 2,30–2,71 | 30,40–31,27 |
 
-<a id="hinh-4-13"></a>
+<a id="hinh-4-20"></a>
 
 ![Biểu đồ cột có trục giây bắt đầu từ 0. Thời gian nạp hằng ngày và nạp lại toàn bộ lịch sử lần lượt là 2,61 và 30,40 giây ở lần 1, 2,71 và 31,27 giây ở lần 2, 2,30 và 31,09 giây ở lần 3.](../assets/report/staging-benchmark-100k.png)
 
-*Hình 4.13. Tổng thời gian trích và ghi tuần tự từ PostgreSQL vào Iceberg Staging qua ba lần lặp trên preset 100k. Phạm vi đo loại trừ thời gian đọc lại độc lập và các chặng còn lại của pipeline.*
+*Hình 4.20. Tổng thời gian trích và ghi tuần tự từ PostgreSQL vào Iceberg Staging qua ba lần lặp trên preset 100k. Phạm vi đo loại trừ thời gian đọc lại độc lập và các chặng còn lại của pipeline.*
 
 Trong cấu hình thử nghiệm này, luồng nạp hằng ngày ghi ít hơn 99,78% số dòng, còn trung vị thời gian của luồng nạp lại lớn gấp 11,91 lần. Mức chênh lệch này chỉ phản ánh hiệu quả riêng tại chặng Staging, không phải hệ số tăng tốc của toàn bộ pipeline. Vì Bảng 4.12 đo đến mốc bán hàng trên quy mô và điều kiện vận hành khác, không thể ghép trực tiếp số liệu thời gian giữa hai bảng. Bộ minh chứng lưu chi tiết số đo theo từng bảng và từng lượt chạy, kết quả so sánh dấu kiểm phần dữ liệu chung cùng kết quả kiểm tra tính toàn vẹn.
 
