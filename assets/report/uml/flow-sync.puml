@@ -4,7 +4,7 @@ title Sơ đồ hoạt động: đồng bộ thay đổi nguồn (lakehouse_oltp
 start
 :Nhận Asset lakehouse_oltp_loaded hoặc trigger tay;
 partition "schema (19 bảng)" {
-  :So cột nguồn với sources.py và Bronze;
+  :So cột nguồn với hợp đồng và Bronze;
   if (Thay đổi cột?) then (cột mới chưa duyệt)
     :Báo lỗi, chờ kỹ sư duyệt;
     end

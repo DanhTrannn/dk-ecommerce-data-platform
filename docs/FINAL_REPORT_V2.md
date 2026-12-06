@@ -1,10 +1,10 @@
-# **THIẾT KẾ VÀ TRIỂN KHAI DATA LAKEHOUSE PHỤC VỤ XỬ LÝ VÀ PHÂN TÍCH DỮ LIỆU CHO WEBSITE THƯƠNG MẠI ĐIỆN TỬ THỜI TRANG**
+# **Thiết kế và triển khai Data Lakehouse phục vụ xử lý và phân tích dữ liệu bán lẻ thời trang đa kênh**
 
 <a id="tom-tat"></a>
 
 ## TÓM TẮT
 
-Đồ án xây dựng một Data Lakehouse cho nhà bán lẻ thời trang mô phỏng có hai kênh: website và điểm bán. PostgreSQL ghi nhận giao dịch; Airflow điều phối nạp theo lô vào các bảng Iceberg trên MinIO. Polaris quản lý catalog và quyền truy cập bảng, còn dbt và Trino phục vụ chuẩn hóa và tổng hợp trước khi Superset trình bày kết quả. Số đơn, doanh thu, hoàn tiền và tồn kho dùng những mốc thời gian khác nhau để không đánh đồng ngày đặt với ngày ghi nhận doanh thu hoặc cộng sai số dư tồn.
+Đồ án xây dựng một Data Lakehouse để phân tích dữ liệu bán lẻ thời trang đa kênh trong môi trường mô phỏng, gồm đơn trực tuyến và giao dịch tại quầy (POS). Bộ sinh CLI lịch sử độc lập ghi thẳng dữ liệu vào PostgreSQL, còn Platform Console gọi HTTP API FastAPI để backend ghi giao dịch kiểm thử vào PostgreSQL. Airflow điều phối nạp theo lô vào các bảng Iceberg trên MinIO. Polaris quản lý catalog và quyền truy cập bảng, còn dbt và Trino phục vụ chuẩn hóa và tổng hợp trước khi Superset trình bày kết quả. Số đơn, doanh thu, hoàn tiền và tồn kho dùng những mốc thời gian khác nhau để không đánh đồng ngày đặt với ngày ghi nhận doanh thu hoặc cộng sai số dư tồn.
 
 Tập minh chứng chính cho KPI, dashboard và phân quyền là lịch sử tổng hợp preset 1m, gồm 997.667 đơn online và 149.650 đơn POS, tổng cộng 1.147.317 đơn đến hết ngày 30/06/2026. Tám dashboard được quan sát trên một môi trường cô lập đọc bản sao Iceberg. Số đơn, doanh thu thuần, giao đúng hạn và tồn kho được đối chiếu theo kỳ và đơn vị tương ứng. Kết quả là bằng chứng truy vấn và hiển thị trên dữ liệu mô phỏng, không đại diện cho doanh số thị trường hay năng lực chịu tải sản xuất.
 
@@ -20,7 +20,7 @@ Trên tập 100k riêng cho benchmark PostgreSQL → Iceberg Staging, trung vị
 
 Từ khóa: Data Lakehouse, Apache Iceberg, dữ liệu mô phỏng, xử lý theo lô, bán lẻ đa kênh, phân quyền cấp dòng.
 
-Các tệp đối soát thô nằm trong `docs/evidence/` của gói báo cáo, không lưu trong Git. Báo cáo bên dưới ghi tên các tệp tương ứng với từng phép thử.
+Bộ minh chứng riêng đi kèm báo cáo cung cấp số liệu đối soát, trạng thái thực thi và ảnh quan sát để kiểm tra lại các kết quả thực nghiệm.
 
 ## MỤC LỤC
 
@@ -41,8 +41,8 @@ Các tệp đối soát thô nằm trong `docs/evidence/` của gói báo cáo, 
     - [2.1.2. Quy trình quản lý bán hàng, đơn hàng và tồn kho](#muc-2-1-2)
     - [2.1.3. Vai trò của phân tích dữ liệu trong hoạt động kinh doanh](#muc-2-1-3)
     - [2.1.4. Hệ thống chỉ số KPI trong thương mại điện tử](#muc-2-1-4)
-  - [2.2. Kiến trúc và công nghệ phát triển hệ thống thương mại điện tử](#muc-2-2)
-    - [2.2.1. Kiến trúc Web Client–Server và REST API](#muc-2-2-1)
+  - [2.2. Kiến trúc và công nghệ của lớp giao dịch nguồn](#muc-2-2)
+    - [2.2.1. Dịch vụ giao dịch và giao diện REST API](#muc-2-2-1)
     - [2.2.2. Cơ sở dữ liệu giao dịch OLTP](#muc-2-2-2)
     - [2.2.3. Xác thực, phân quyền và bảo mật hệ thống](#muc-2-2-3)
   - [2.3. Kiến trúc và công nghệ lưu trữ Data Lakehouse](#muc-2-3)
@@ -88,22 +88,22 @@ Các tệp đối soát thô nằm trong `docs/evidence/` của gói báo cáo, 
     - [3.5.3. Thiết kế các tầng dữ liệu Medallion](#muc-3-5-3)
     - [3.5.4. Thiết kế mô hình dữ liệu Dimensional Model (Star Schema) và Data Marts](#muc-3-5-4)
     - [3.5.5. Thiết kế quy trình kiểm soát chất lượng dữ liệu và bảo mật thông tin](#muc-3-5-5)
-  - [3.6. Thiết kế giao diện người dùng và hệ thống Dashboard](#muc-3-6)
-    - [3.6.1. Thiết kế giao diện Console mô phỏng mua hàng](#muc-3-6-1)
-    - [3.6.2. Thiết kế giao diện quản trị quyền Lakehouse và nghiệp vụ Admin/POS](#muc-3-6-2)
+  - [3.6. Thiết kế Platform Console và Dashboard Superset](#muc-3-6)
+    - [3.6.1. Thiết kế màn hình Mô phỏng API trên Console](#muc-3-6-1)
+    - [3.6.2. Thiết kế màn hình Quản trị quyền Lakehouse trên Console](#muc-3-6-2)
     - [3.6.3. Thiết kế hệ thống Dashboard BI trên Superset](#muc-3-6-3)
 - [CHƯƠNG 4. TRIỂN KHAI VÀ ĐÁNH GIÁ THỰC NGHIỆM](#chuong-4)
   - [4.1. Môi trường và kiến trúc triển khai](#muc-4-1)
-    - [4.1.1. Cấu trúc dự án Monorepo và môi trường phát triển](#muc-4-1-1)
+    - [4.1.1. Tổ chức các thành phần và môi trường phát triển](#muc-4-1-1)
     - [4.1.2. Đóng gói và triển khai dịch vụ bằng Docker Compose](#muc-4-1-2)
     - [4.1.3. Cấu hình mạng, kết nối và phân bổ tài nguyên](#muc-4-1-3)
   - [4.2. Xây dựng Backend và cơ sở dữ liệu giao dịch](#muc-4-2)
     - [4.2.1. Khởi tạo cơ sở dữ liệu và quản lý lược đồ](#muc-4-2-1)
     - [4.2.2. Xây dựng dịch vụ xác thực, phân quyền và bảo mật API](#muc-4-2-2)
     - [4.2.3. Triển khai các module nghiệp vụ](#muc-4-2-3)
-  - [4.3. Xây dựng giao diện người dùng](#muc-4-3)
-    - [4.3.1. Giao diện Console mô phỏng mua hàng (Streamlit)](#muc-4-3-1)
-    - [4.3.2. Giao diện quản trị quyền Lakehouse (Streamlit)](#muc-4-3-2)
+  - [4.3. Xây dựng Platform Console](#muc-4-3)
+    - [4.3.1. Màn hình Mô phỏng API trên Console (Streamlit)](#muc-4-3-1)
+    - [4.3.2. Màn hình Quản trị quyền Lakehouse trên Console (Streamlit)](#muc-4-3-2)
   - [4.4. Xây dựng hệ thống thu thập dữ liệu](#muc-4-4)
     - [4.4.1. Thu thập dữ liệu giao dịch PostgreSQL theo lô bằng PyIceberg và Airflow](#muc-4-4-1)
     - [4.4.2. Đồng bộ dòng bị xoá và thay đổi cột ở nguồn](#muc-4-4-2)
@@ -150,7 +150,7 @@ Các tệp đối soát thô nằm trong `docs/evidence/` của gói báo cáo, 
 - [Hình 3.6. Trình tự xác nhận giao dịch ở nguồn và công bố dữ liệu sau kỳ nạp](#hinh-3-6)
 - [Hình 3.7. Từ xác thực principal đến commit snapshot của một bảng Bronze](#hinh-3-7)
 - [Hình 3.8. Trình tự kiểm tra quyền và đọc dữ liệu khi mở dashboard](#hinh-3-8)
-- [Hình 3.9. Ranh giới giữa ứng dụng giao dịch, Lakehouse và lớp tiêu thụ dữ liệu](#hinh-3-9)
+- [Hình 3.9. Hai đường ghi vào PostgreSQL và luồng dữ liệu đến lớp phân tích](#hinh-3-9)
 - [Hình 3.10. Console gọi các nhóm API nghiệp vụ và quản trị qua cùng ứng dụng nguồn](#hinh-3-10)
 - [Hình 3.11. Phân công giữa lưu trữ đối tượng, catalog, công cụ xử lý và công cụ truy vấn](#hinh-3-11)
 - [Hình 3.12. Quan hệ giữa đơn, dòng hàng và các thực thể tham chiếu của giao dịch bán](#hinh-3-12)
@@ -280,7 +280,7 @@ Các tệp đối soát thô nằm trong `docs/evidence/` của gói báo cáo, 
 
 ## **1.1. Tính cấp thiết của đề tài**
 
-Trong mô hình bán lẻ thời trang của đề tài, website và quầy POS dùng chung danh mục sản phẩm nhưng lấy hàng từ hai nơi khác nhau: kho trung tâm cho đơn trực tuyến, chi nhánh cho đơn tại quầy. Khi phát sinh thanh toán, giao nhận, hủy đơn và trả hàng, cơ sở dữ liệu nguồn phải giữ đúng trạng thái của từng giao dịch. Báo cáo lại cần đọc lịch sử và tổng hợp trên nhiều đơn. Nếu xử lý hai tải công việc trên cùng nguồn mà không tách phạm vi, truy vấn thống kê có thể cạnh tranh tài nguyên với luồng ghi đơn. Ngay cả khi nguồn hoạt động bình thường, báo cáo của hai bộ phận vẫn có thể lệch nhau nếu dùng ngày nghiệp vụ hoặc định nghĩa chỉ tiêu khác nhau.
+Trong mô hình bán lẻ thời trang mô phỏng của đề tài, đơn trực tuyến và đơn tại quầy dùng chung danh mục sản phẩm nhưng lấy hàng từ hai nơi khác nhau: kho trung tâm cho đơn trực tuyến, chi nhánh cho đơn tại quầy. Khi phát sinh thanh toán, giao nhận, hủy đơn và trả hàng, cơ sở dữ liệu nguồn phải giữ đúng trạng thái của từng giao dịch. Báo cáo lại cần đọc lịch sử và tổng hợp trên nhiều đơn. Nếu xử lý hai tải công việc trên cùng nguồn mà không tách phạm vi, truy vấn thống kê có thể cạnh tranh tài nguyên với luồng ghi đơn. Ngay cả khi nguồn hoạt động bình thường, báo cáo của hai bộ phận vẫn có thể lệch nhau nếu dùng ngày nghiệp vụ hoặc định nghĩa chỉ tiêu khác nhau.
 
 Các sai lệch có thể xảy ra ngay cả khi dữ liệu nguồn đúng: đếm trùng đơn hàng khi nối bảng đầu đơn với bảng chi tiết dòng hàng, ghi nhận doanh thu sai kỳ báo cáo đối với đơn giao vắt qua cuối tháng, hoặc cộng dồn tồn kho qua nhiều ngày như một đại lượng cộng tính. Bên cạnh đó, yêu cầu phân tách quyền truy cập dữ liệu theo từng chi nhánh đặt ra bài toán vừa đảm bảo tính mở của nền tảng phân tích, vừa kiểm soát được phạm vi dữ liệu hiển thị cho từng nhóm người dùng.
 
@@ -290,7 +290,7 @@ Các sai lệch có thể xảy ra ngay cả khi dữ liệu nguồn đúng: đ�
 
 ## **1.2. Mục tiêu nghiên cứu**
 
-Mục tiêu tổng quát của đề tài là xây dựng một mô hình tham chiếu cho hệ thống bán lẻ thời trang đa kênh mô phỏng tại Việt Nam, kết nối xuyên suốt từ lớp giao dịch nghiệp vụ đến lớp phân tích kinh doanh trên kiến trúc Data Lakehouse triển khai thử nghiệm cục bộ. Hệ thống không hướng tới mô phỏng thị trường thực tế hay đánh giá hiệu năng cụm phân tán, mà tập trung chứng minh tính đúng đắn về nghiệp vụ, tính nhất quán dữ liệu và khả năng kiểm soát chất lượng xuyên suốt đường ống dữ liệu.
+Mục tiêu tổng quát của đề tài là xây dựng một nền tảng Data Lakehouse triển khai thử nghiệm cục bộ cho bài toán phân tích bán lẻ thời trang đa kênh mô phỏng tại Việt Nam, kết nối xuyên suốt từ nguồn giao dịch nghiệp vụ đến lớp phân tích kinh doanh. Hệ thống không hướng tới mô phỏng thị trường thực tế hay đánh giá hiệu năng cụm phân tán, mà tập trung chứng minh tính đúng đắn về nghiệp vụ, tính nhất quán dữ liệu và khả năng kiểm soát chất lượng xuyên suốt đường ống dữ liệu.
 
 Các mục tiêu cụ thể và tiêu chí có thể kiểm chứng được xác định như sau:
 
@@ -320,6 +320,7 @@ Các mục tiêu cụ thể và tiêu chí có thể kiểm chứng được xá
 **Phạm vi nghiên cứu** được giới hạn rõ ràng nhằm bảo đảm tính tập trung và trung thực khoa học:
 
 - **Về dữ liệu:** Tập chính dùng để minh họa KPI, dashboard và phân quyền là lịch sử tổng hợp preset 1m trong 12 tháng đến hết 30/06/2026. H&M và Olist chỉ làm nguồn tham chiếu cho quy luật sinh. Các kịch bản tổng hợp nhỏ dùng để kiểm tính đúng và phục hồi; benchmark dùng các lượt nạp riêng trên dữ liệu sinh theo preset 1m hoặc 100k, không đo trên bản sao dùng để chụp dashboard. Các kết quả chỉ phục vụ kiểm chứng mô hình kỹ thuật, không đại diện cho số liệu thị trường thực tế.
+- **Về ứng dụng nguồn:** Đề tài triển khai API giao dịch và Console để mô phỏng nghiệp vụ, quản trị quyền; không triển khai trang bán hàng cho khách hoặc giao diện POS độc lập. Kênh trực tuyến và kênh tại quầy là hai luồng nghiệp vụ và hai nhóm dữ liệu phân tích.
 - **Về tích hợp ngoại vi:** Không kết nối cổng thanh toán thật hay đơn vị vận chuyển thật; phương thức thanh toán VietQR chỉ dừng ở mức mô phỏng trạng thái, còn đơn thanh toán khi nhận hàng (COD) chưa ghi nhận thu tiền tại thời điểm mới xác nhận đơn.
 - **Về hạ tầng triển khai:** Toàn bộ kiến trúc được đóng gói và triển khai thử nghiệm cục bộ trên môi trường một nút thông qua Compose. Đề tài không thực hiện đo kiểm hiệu năng cụm đa nút và không đưa ra khẳng định về khả năng chịu tải ở môi trường sản xuất.
 - **Về phân quyền:** Quyền xem dashboard và giới hạn dòng theo chi nhánh đã được thiết kế và áp dụng, nhưng báo cáo không khẳng định mọi tổ hợp vai trò đã qua nghiệm thu.
@@ -347,7 +348,7 @@ Kế thừa các nền tảng lý thuyết và công nghệ trên, đề tài t�
 Sau khi hoàn thành nghiên cứu và thử nghiệm mô hình, đề tài kỳ vọng đạt được các kết quả cụ thể như sau (phân biệt rõ giữa mục tiêu kỳ vọng của thiết kế và phạm vi kết quả kiểm chứng thực tế trên môi trường thử nghiệm):
 
 - **Về mặt lý thuyết và phương pháp:** Xây dựng được đặc tả nghiệp vụ và dữ liệu cho bài toán bán lẻ thời trang đa kênh, bao gồm ma trận quy tắc trạng thái đơn hàng, công thức chuẩn hóa các chỉ số KPI tài chính – vận hành và kiến trúc chuyển đổi dữ liệu từ mô hình quan hệ chuẩn hóa sang mô hình chiều Kimball trên nền tảng Lakehouse.
-- **Về hệ thống nguồn:** Hoàn thiện API nghiệp vụ và giao diện mô phỏng gọi API. Kiểm tra đầu ra bằng mã đơn, trạng thái và biến động tồn; phép thử đồng thời và gửi lại checkout là tiêu chí nghiệm thu riêng.
+- **Về hệ thống nguồn:** Hoàn thiện API giao dịch FastAPI và màn hình Mô phỏng API trên Platform Console. Kiểm tra đầu ra bằng mã đơn, trạng thái và biến động tồn; phép thử đồng thời và gửi lại checkout là tiêu chí nghiệm thu riêng.
 - **Về mặt đường ống dữ liệu và phân tích:** Vận hành thông suốt chuỗi nạp khởi tạo và nạp gia tăng theo lô từ cơ sở dữ liệu nguồn qua các tầng Staging, Bronze, Silver, Gold trên kho đối tượng và danh mục quản lý bảng, phục vụ truy vấn SQL và hiển thị các chỉ số cốt lõi trên bảng điều khiển trực quan với cơ chế chặn lỗi khóa và cảnh báo chất lượng dữ liệu. Về BI, báo cáo cần cho phép đối soát KPI theo một kỳ đã xác định và kiểm tra riêng vai trò mở dashboard với phạm vi dữ liệu được xem.
 
 <a id="chuong-2"></a>
@@ -362,7 +363,7 @@ Sau khi hoàn thành nghiên cứu và thử nghiệm mô hình, đề tài kỳ
 
 ### **2.1.1. Mô hình thương mại điện tử và bán hàng đa kênh**
 
-Trong phạm vi đề tài, bán hàng đa kênh nghĩa là nhận giao dịch từ website và quầy POS rồi theo dõi chúng trên cùng nền dữ liệu. Hai kênh dùng chung định danh sản phẩm và biến thể, nhưng không hợp nhất mọi quy trình giao hàng, hoàn tất đơn hay quan hệ khách hàng. Đề tài không tích hợp sàn hoặc nhận diện hành trình của một khách xuyên kênh.
+Trong phạm vi đề tài, bán lẻ đa kênh nghĩa là mô hình hóa giao dịch trực tuyến và giao dịch tại quầy (POS), rồi phân tích chúng trên cùng nền dữ liệu. Hai kênh dùng chung định danh sản phẩm và biến thể, nhưng có quy trình thực hiện và hoàn tất đơn riêng. Đề tài không tích hợp sàn hoặc nhận diện hành trình của một khách xuyên kênh.
 
 Trong bài toán bán lẻ thời trang, đặc trưng nổi bật là cấu trúc biến thể sản phẩm (SKU) theo hai chiều thuộc tính phổ biến là màu sắc và kích cỡ. Một mẫu áo hoặc quần có thể phát sinh hàng chục biến thể khác nhau, mỗi biến thể lại có mức tồn kho và tốc độ luân chuyển riêng biệt. Việc dùng chung danh mục biến thể giữa kênh trực tuyến và kênh bán tại quầy (POS) giúp doanh nghiệp quản lý giá niêm yết thống nhất và theo dõi sức mua tổng thể của từng mẫu mã. Tuy nhiên, về mặt vật lý kho vận, hai kênh lại đòi hỏi quy tắc phân bổ nguồn hàng khác nhau: đơn đặt trực tuyến thường được điều phối xuất từ kho trung tâm để tách tồn phục vụ giao hàng khỏi số dư tại quầy, trong khi giao dịch tại quầy phải trừ tồn trực tiếp tại chi nhánh phát sinh hóa đơn để phản ánh đúng lượng hàng thực tế trên kệ.
 
@@ -409,17 +410,17 @@ Một sai sót phổ biến khác là lỗi đếm trùng khi nối bảng (fan-
 
 <a id="muc-2-2"></a>
 
-## **2.2. Kiến trúc và công nghệ phát triển hệ thống thương mại điện tử**
+## **2.2. Kiến trúc và công nghệ của lớp giao dịch nguồn**
 
 <a id="muc-2-2-1"></a>
 
-### **2.2.1. Kiến trúc Web Client–Server và REST API**
+### **2.2.1. Dịch vụ giao dịch và giao diện REST API**
 
-Hệ thống bán lẻ đa kênh được tổ chức theo mô hình Client–Server tách biệt hoàn toàn lớp giao diện người dùng với lớp xử lý nghiệp vụ thông qua giao diện lập trình ứng dụng REST API. Trong kiến trúc này, máy chủ ứng dụng đóng vai trò cổng kiểm soát duy nhất (single gatekeeper) tiếp nhận yêu cầu HTTP, xác thực danh tính, kiểm tra tính hợp lệ của dữ liệu đầu vào và thực thi các quy tắc chuyển trạng thái đơn hàng trước khi tương tác với cơ sở dữ liệu.
+Lớp giao dịch nguồn sử dụng FastAPI để cung cấp các API cho nghiệp vụ giỏ hàng, đặt hàng trực tuyến, bán tại quầy (POS) và cập nhật trạng thái đơn; hệ thống không triển khai giao diện mua hàng cho khách hoặc màn hình POS riêng, nên các nghiệp vụ trực tuyến và POS đều được mô phỏng qua API. Streamlit Console đảm nhận việc chạy kịch bản mô phỏng bằng cách gọi HTTP API tới FastAPI (không ghi SQL trực tiếp) và dùng để quản trị quyền. Hai thành phần này chạy chung container nhưng tách biệt vai trò: Streamlit Console gửi yêu cầu HTTP để điều phối kịch bản hoặc thao tác quản trị quyền, còn FastAPI tiếp nhận, xác thực, kiểm tra quyền, áp dụng quy tắc nghiệp vụ và trả kết quả. Bên cạnh đó, bộ sinh lịch sử hoạt động như một luồng độc lập, ghi trực tiếp dữ liệu lịch sử tổng hợp vào PostgreSQL.
 
-FastAPI kiểm tra lược đồ đầu vào, danh tính và điều kiện nghiệp vụ, sau đó trả dữ liệu hoặc lỗi cho Streamlit. Ví dụ, giá và tồn hiển thị trên giỏ chỉ giúp khách chọn; khi xác nhận, dịch vụ phải tính lại từ dữ liệu hiện tại trước khi ghi đơn. Kịch bản đi qua API vì cần kiểm chứng các quy tắc này, không sửa bảng nguồn trực tiếp để tạo kết quả mong muốn.
+Giá bán và số lượng tồn kho hiển thị khi xem hoặc tra cứu chỉ là ảnh chụp dữ liệu tại thời điểm đọc. Khi thực hiện checkout, dịch vụ tính lại tiền theo giá hiện tại, đồng thời khóa dòng tồn kho trung tâm để kiểm tra đủ số lượng trước khi trừ tồn và ghi sổ. Việc tạo đơn, ghi bản ghi thanh toán, lưu lịch sử trạng thái và ghi nhận biến động tồn nằm trong cùng một giao dịch PostgreSQL, nên các lỗi phát sinh trong quá trình ghi trước khi commit (ví dụ thiếu tồn kho) sẽ làm PostgreSQL hoàn tác toàn bộ giao dịch; riêng lỗi kết nối có thể khiến kết quả commit không xác định. Ngược lại, các API được gọi riêng lẻ trong chuỗi kịch bản không dùng chung một giao dịch như vậy.
 
-Một nguyên tắc quan trọng tại lớp API là xử lý tính chống lặp (idempotency) có chọn lọc. Đối với thao tác tạo đơn tại bước checkout, mạng không ổn định có thể khiến trình khách gửi lại cùng một yêu cầu hợp lệ nhiều lần. Bằng cách gắn một khóa chống lặp duy nhất cho mỗi yêu cầu tạo đơn, máy chủ có thể nhận diện yêu cầu gửi lại và trả về kết quả của giao dịch đã xử lý thành công thay vì tạo thêm đơn hàng mới. Tuy nhiên, cần lưu ý giới hạn kỹ thuật: cơ chế chống lặp chỉ áp dụng theo khóa cho những thao tác ghi được thiết kế hỗ trợ, không thể suy diễn rằng mọi thao tác trên API đều tự động chống lặp, và càng không thể coi một chuỗi nhiều yêu cầu API liên tiếp là một khối nguyên tử dùng chung một giao dịch cơ sở dữ liệu.
+API checkout yêu cầu `Idempotency-Key` hợp lệ sau khi đã loại bỏ khoảng trắng hai đầu; bên gọi dùng lại cùng một khóa khi gửi lại cùng lần checkout và dùng khóa mới cho lần checkout mới. Sau khi qua các bước kiểm tra xác thực, phân quyền và điều kiện áp dụng, nếu khóa đã gắn với đơn của cùng khách hàng, hệ thống đọc từ bản ghi đơn và thanh toán hiện tại thay vì tạo thêm đơn mới, còn khóa thuộc khách hàng khác sẽ trả về xung đột HTTP 409. Cơ chế này không so sánh payload giữa bản gửi lại với bản ban đầu, không bảo đảm phản hồi giống hệt lần đầu và không áp dụng chung cho mọi API. Ngoài ra, Console runner không tự retry thao tác ghi khi gặp lỗi kết nối, mà giữ lại thông tin lượt chạy để đối soát khi chưa rõ dữ liệu đã được ghi hay chưa.
 
 <a id="muc-2-2-2"></a>
 
@@ -568,9 +569,9 @@ Bộ lọc người dùng chỉ thu hẹp tập dữ liệu đã được cấp,
 
 ### **3.1.1. Bối cảnh và phát biểu bài toán**
 
-D&K mô phỏng một nhà bán lẻ thời trang tại Việt Nam, nhận đơn trực tuyến và bán tại quầy. Hai kênh dùng chung danh mục nhưng xuất hàng từ các vị trí khác nhau: đơn online trừ tồn kho trung tâm, giao dịch POS trừ tồn chi nhánh. Một sản phẩm có nhiều biến thể theo màu và kích cỡ; vì vậy, tồn của sản phẩm không đủ để kết luận còn hàng đúng SKU tại nơi bán. Tương tự, một đơn đặt chưa chắc tạo doanh thu: đơn có thể bị hủy, giao thất bại hoặc được hoàn tiền sau khi đã ghi nhận.
+D&K mô phỏng một nhà bán lẻ thời trang tại Việt Nam với hai kênh nhận đơn trực tuyến và bán tại quầy. Hai kênh dùng chung danh mục nhưng xuất hàng từ vị trí khác nhau: đơn online trừ tồn kho trung tâm, còn giao dịch POS trừ tồn chi nhánh. Vì mỗi sản phẩm có nhiều biến thể theo màu và kích cỡ, tồn tổng của sản phẩm không đủ để kết luận còn hàng đúng SKU tại nơi bán. Tương tự, một đơn đã đặt chưa chắc tạo ra doanh thu do đơn có thể bị hủy, giao thất bại hoặc phát sinh hoàn tiền sau khi ghi nhận.
 
-Bài toán có hai phần liên quan nhưng khác mục đích. Nguồn giao dịch phải ghi nhất quán đơn, thanh toán, trạng thái và biến động kho. Nền tảng phân tích phải chuyển các dữ kiện đó thành chỉ số theo thời gian, kênh, cửa hàng và sản phẩm mà không truy vấn báo cáo trực tiếp lên nguồn. Chẳng hạn, ngày đặt dùng để đo nhu cầu; ngày đơn vừa hoàn tất vừa thu tiền dùng để ghi nhận doanh thu; ngày hoàn tiền dùng để ghi nhận khoản giảm trừ. Thiết kế tách các mốc này để cùng một đơn được diễn giải đúng trong từng báo cáo.
+Bài toán gồm hai phần liên kết nhưng khác mục đích: nguồn giao dịch cần ghi nhận nhất quán đơn hàng, thanh toán, trạng thái và biến động kho, trong khi nền tảng phân tích phải chuyển các dữ kiện đó thành chỉ số theo thời gian, kênh, cửa hàng và sản phẩm mà không truy vấn báo cáo trực tiếp lên nguồn. Cụ thể, ngày đặt dùng để đo nhu cầu, ngày đơn vừa hoàn tất vừa thu tiền dùng để ghi nhận doanh thu, còn ngày hoàn tiền dùng để ghi nhận khoản giảm trừ. Việc tách bạch các mốc thời gian này giúp cùng một đơn được diễn giải đúng ngữ nghĩa trong từng báo cáo.
 
 <a id="muc-3-1-2"></a>
 
@@ -582,13 +583,13 @@ Bài toán có hai phần liên quan nhưng khác mục đích. Nguồn giao d�
 
 | Tác nhân | Trách nhiệm và giới hạn |
 |---|---|
-| Khách mua online | Duyệt danh mục công khai; sau đăng nhập có thể quản lý giỏ, đặt hàng và thao tác trên đơn của mình. |
+| Khách mua online | Vai trò gọi API công khai để duyệt danh mục; sau khi xác thực có thể gọi API quản lý giỏ, đặt hàng và thao tác trên đơn của mình. |
 | Nhân sự điểm bán, quản lý cửa hàng | Bán tại quầy trong phạm vi được phép; quản lý cửa hàng có thể xem, điều chỉnh tồn và xử lý đơn thuộc chi nhánh được giao theo quyền API. |
 | Quản lý kho, marketing, quản trị viên nghiệp vụ | Quản lý kho phụ trách hàng hóa và nhập kho; marketing quản lý coupon và kiểm duyệt đánh giá; quản trị viên nghiệp vụ xử lý giao vận, đổi trả và tài khoản theo chức năng được cấp. |
 | Kỹ sư dữ liệu và quản trị nền tảng | Kỹ sư chạy mô phỏng, theo dõi lô và đồng bộ nguồn; quản trị nền tảng dùng tài khoản bootstrap để quản trị Polaris và cấp thông tin xác thực cho tiến trình dịch vụ. |
 | Người xem BI | Xem báo cáo được cấp theo vai trò; quản lý cửa hàng chỉ đọc dữ liệu chi nhánh của mình trên báo cáo dành cho cửa hàng. |
 
-Một người có thể đảm nhận nhiều nhiệm vụ, nhưng tài khoản ứng dụng, principal của dịch vụ và tài khoản BI không thay thế nhau. Nhân viên giao hàng là thực thể được gán cho vận đơn, không có kênh đăng nhập riêng. Phạm vi đồ án gồm API nghiệp vụ, Console mô phỏng và quản trị quyền, pipeline OLTP theo lô và BI. Thanh toán được ghi nhận nội bộ để mô phỏng; chưa có tích hợp xác nhận từ ngân hàng, cổng thanh toán hoặc hãng vận chuyển.
+Một người có thể đảm nhận nhiều vai trò, nhưng tài khoản tại API nguồn, principal của dịch vụ và tài khoản BI (Superset) không dùng thay thế cho nhau. Nhân viên giao hàng chỉ là thực thể được gán vào vận đơn và không có kênh đăng nhập riêng. Phạm vi đồ án bao gồm API giao dịch FastAPI, Platform Console (Streamlit nội bộ) với hai màn hình Mô phỏng API và Quản trị quyền, pipeline Lakehouse theo lô từ OLTP cùng lớp BI riêng; trong đó thanh toán được ghi nhận nội bộ để mô phỏng và chưa tích hợp xác nhận từ ngân hàng, cổng thanh toán hay hãng vận chuyển.
 
 <a id="muc-3-1-3"></a>
 
@@ -611,9 +612,9 @@ Một người có thể đảm nhận nhiều nhiệm vụ, nhưng tài khoản
 
 ### **3.1.4. Yêu cầu phi chức năng**
 
-Giao dịch ghi nhiều bảng phải toàn vẹn: lỗi giữa khi tạo đơn và trừ tồn không được để lại nửa giao dịch. Với những thao tác quy định khóa chống lặp, yêu cầu gửi lại hợp lệ không được tạo thêm giao dịch. Sau khi kết quả ghi không xác định, cần đọc lại trạng thái trước khi gửi lại; không mặc định lần trước đã thất bại.
+Các giao dịch ghi nhiều bảng phải bảo đảm tính toàn vẹn, tránh tình trạng lỗi giữa chừng khi tạo đơn và trừ tồn làm phát sinh dữ liệu dở dang. Đối với những thao tác có quy định khóa chống lặp, yêu cầu gửi lại hợp lệ không được tạo thêm giao dịch mới. Khi kết quả ghi chưa xác định, client cần đọc lại trạng thái trước khi gửi lại thay vì mặc định lần thực hiện trước đã thất bại.
 
-Luồng phân tích cần chạy lại theo bảng, model và kỳ; số liệu công bố phải có mốc ngày nghiệp vụ theo giờ Việt Nam và phân biệt với thời điểm nạp. Thiết kế dùng lịch hằng ngày, không cam kết nhìn thấy giao dịch tức thì. Mỗi dịch vụ chỉ được thực hiện thao tác thuộc trách nhiệm của nó; thông tin xác thực không đưa vào nhật ký, dữ liệu cá nhân không cần cho phân tích bị loại khỏi bản trích. Môi trường thiết kế là triển khai cục bộ bằng Docker Compose; tính sẵn sàng cao và khả năng chịu tải sản xuất không phải tiêu chí đã chứng minh.
+Luồng phân tích cần hỗ trợ chạy lại theo từng bảng, model và kỳ, đồng thời số liệu công bố phải gắn mốc ngày nghiệp vụ theo giờ Việt Nam và tách biệt với thời điểm nạp. Hệ thống thiết kế theo lịch chạy hằng ngày nên không cam kết hiển thị giao dịch tức thì. Mỗi dịch vụ chỉ được phép thực hiện các thao tác đúng phạm vi trách nhiệm; thông tin xác thực không được ghi vào nhật ký và dữ liệu cá nhân không phục vụ phân tích được loại khỏi bản trích. Kiến trúc hiện hướng tới triển khai cục bộ bằng Docker Compose, do đó tính sẵn sàng cao và khả năng chịu tải ở quy mô sản xuất chưa phải tiêu chí đã được chứng minh.
 
 <a id="muc-3-2"></a>
 
@@ -623,7 +624,7 @@ Luồng phân tích cần chạy lại theo bảng, model và kỳ; số liệu 
 
 ### **3.2.1. Sơ đồ use case tổng quát**
 
-Sơ đồ phân biệt người tạo giao dịch, người vận hành dữ liệu và người dùng báo cáo. Console thực thi kịch bản qua API như một client; nó không có đường ghi tắt vào cơ sở dữ liệu. Người xem BI đi qua một đường đọc khác và không làm thay đổi đơn hay tồn kho.
+Sơ đồ phân tách ba nhóm tác nhân: người tạo giao dịch, người vận hành dữ liệu và người dùng báo cáo. Các vai trò khách hàng, nhân sự cửa hàng và quản trị nghiệp vụ là vai trò tại API giao dịch FastAPI, không hàm ý có website khách hàng hay UI vận hành POS/quản trị cửa hàng riêng. Platform Console thực thi tám kịch bản thông qua HTTP API để backend ghi PostgreSQL, không ghi tắt vào cơ sở dữ liệu; người xem BI (Superset) đi qua luồng đọc riêng nên không làm thay đổi đơn hàng hay tồn kho.
 
 <a id="hinh-3-1"></a>
 
@@ -633,7 +634,7 @@ Sơ đồ phân biệt người tạo giao dịch, người vận hành dữ li�
 
 #### Đặc tả tổng quát theo mục tiêu
 
-Hình 3.1 gom các ca sử dụng theo kết quả mà tác nhân cần đạt. Bảng dưới đây đặc tả ở mức toàn hệ thống; các mục sau trình bày luồng và ngoại lệ chi tiết ngay dưới sơ đồ phân hệ tương ứng.
+Hình 3.1 nhóm các ca sử dụng theo kết quả mà từng tác nhân cần đạt được. Bảng dưới đây đặc tả các ca sử dụng ở mức toàn hệ thống, còn luồng xử lý và ngoại lệ chi tiết được trình bày ngay dưới sơ đồ của từng phân hệ tương ứng ở các mục sau.
 
 <a id="bang-3-3"></a>
 
@@ -641,8 +642,8 @@ Hình 3.1 gom các ca sử dụng theo kết quả mà tác nhân cần đạt. 
 
 | Ca sử dụng tổng quát | Tác nhân và tiền điều kiện | Luồng chính và kết quả | Ngoại lệ hoặc giới hạn | Ca chi tiết |
 |---|---|---|---|---|
-| Mua hàng trực tuyến | Khách có biến thể cần mua; phải đăng nhập trước khi dùng giỏ và đặt hàng. | Duyệt hàng → cập nhật giỏ → xác nhận đặt; nhận mã đơn và có thể theo dõi đơn. | Hết tồn, sai giá hoặc coupon không hợp lệ thì kiểm tra lại báo giá; không ghi đơn dở dang. | UC-01–UC-04 |
-| Bán hàng tại quầy | Quản lý cửa hàng hoặc nhân sự có quyền tại điểm bán. | Chọn hàng, kiểm tồn ở quầy và ghi thanh toán; đơn POS hoàn tất tại chi nhánh. | Sai chi nhánh hoặc thiếu tồn thì từ chối ghi. | UC-07 |
+| Mua hàng trực tuyến | Khách có biến thể cần mua; phải xác thực trước khi dùng API giỏ hàng và đặt hàng. | Gọi API duyệt hàng → cập nhật giỏ → xác nhận đặt; nhận mã đơn và có thể theo dõi đơn. | Hết tồn, sai giá hoặc coupon không hợp lệ thì kiểm tra lại báo giá; không ghi đơn dở dang. | UC-01–UC-04 |
+| Bán hàng tại quầy | Quản lý cửa hàng hoặc nhân sự có quyền tại điểm bán gọi API POS. | Gửi thông tin mặt hàng, kiểm tồn tại quầy và ghi thanh toán qua API; đơn POS hoàn tất tại chi nhánh. | Sai chi nhánh hoặc thiếu tồn thì API từ chối ghi. | UC-07 |
 | Quản lý tồn kho | Quản lý kho, quản lý cửa hàng hoặc quản trị viên, theo quyền của từng thao tác. | Nhập, điều chỉnh hoặc bổ sung hàng; số dư và sổ biến động thay đổi ở đúng vị trí. | Không điều chỉnh ngoài phạm vi, không chuyển quá số tồn ở kho nguồn. | UC-08, UC-15 |
 | Xử lý đơn hàng và đổi trả | Quản trị viên nghiệp vụ; đơn hay yêu cầu trả ở trạng thái phù hợp. | Xử lý vận đơn hoặc tiếp nhận, kiểm định hàng trả; ghi trạng thái và khoản hoàn nếu đủ điều kiện. | Không bỏ qua bước nghiệp vụ; không hoàn theo lượng không đạt kiểm định. | UC-06, UC-09, UC-10 |
 | Quản lý tài khoản khách hàng | Quản trị viên nghiệp vụ; tài khoản đích tồn tại. | Tra cứu, cập nhật trạng thái hoặc khôi phục quyền COD; đọc lại kết quả ở nguồn. | Thiếu quyền hoặc thao tác không hợp lệ thì không thay đổi tài khoản. | UC-13 |
@@ -655,9 +656,9 @@ Hình 3.1 gom các ca sử dụng theo kết quả mà tác nhân cần đạt. 
 
 ### **3.2.2. Phân hệ nguồn giao dịch**
 
-Khách chọn biến thể, đưa vào giỏ và xem báo giá. Khi đặt, API kiểm tra lại giỏ, tồn, khả năng bán, điều kiện coupon và phương thức thanh toán. Luồng COD tạo đơn đã xác nhận nhưng chưa thu tiền; thu COD được ghi khi hoàn tất đơn đã giao. VietQR mô phỏng ghi thành công ngay trong hệ thống. Khi không đủ tồn hoặc coupon không hợp lệ, API từ chối đặt thay vì tạo một đơn thiếu dữ kiện. Đơn POS đủ điều kiện hoàn tất tại quầy, gắn cửa hàng và nhân sự bán; khách vãng lai không bắt buộc có tài khoản thành viên.
+Bộ chạy Console tra cứu danh mục, tự chọn một biến thể đủ tồn từ phản hồi API, rồi gửi yêu cầu cập nhật giỏ hàng và lấy báo giá. Khi nhận yêu cầu đặt hàng, FastAPI kiểm tra lại giỏ hàng, tồn kho, khả năng bán, điều kiện coupon và phương thức thanh toán. Luồng COD tạo đơn đã xác nhận nhưng chưa thu tiền; hệ thống ghi thu COD khi hoàn tất đơn đã giao. VietQR mô phỏng ghi nhận thành công ngay trong hệ thống. Nếu thiếu tồn hoặc coupon không hợp lệ, API từ chối đặt thay vì tạo một đơn thiếu dữ kiện. Đơn POS đủ điều kiện được hoàn tất tại quầy, gắn cửa hàng và nhân sự bán; khách vãng lai không bắt buộc có tài khoản thành viên.
 
-Quản trị viên điều phối giao hàng và ghi kết quả từng lần thử. Hai lần giao thất bại đầu chưa đóng đơn; lần thứ ba kết thúc luồng thất bại và hoàn tồn theo nghiệp vụ. Hủy ở trạng thái cho phép trả hàng về tồn, giải phóng lượt coupon nếu có và chỉ hoàn tiền nếu đã thu. Khách chỉ yêu cầu trả hàng trên đơn của mình đã giao hoặc hoàn tất, trong cửa sổ bảy ngày và không vượt số lượng còn có thể trả. Sau khi duyệt và nhận hàng, quản trị viên kiểm định; chỉ lượng đạt mới được hoàn kho và làm căn cứ tính tiền hoàn. Lược đồ chứa loại đổi, nhưng luồng khách tự tạo hiện xử lý trả hàng hoàn tiền, không có thao tác đổi màu hoặc kích cỡ trọn vẹn.
+Quản trị viên điều phối giao hàng và ghi nhận kết quả từng lần thử. Hai lần giao thất bại đầu chưa đóng đơn; lần thứ ba kết thúc luồng thất bại và hoàn tồn theo nghiệp vụ. Hủy đơn ở trạng thái cho phép sẽ trả hàng về tồn, giải phóng lượt coupon nếu có và chỉ hoàn tiền khi đã thu. Khách chỉ được yêu cầu trả hàng với đơn của mình đã giao hoặc hoàn tất, trong cửa sổ bảy ngày và không vượt số lượng còn lại có thể trả. Sau khi duyệt và nhận hàng, quản trị viên kiểm định; chỉ lượng đạt mới được hoàn kho và tính tiền hoàn. Lược đồ có loại đổi, nhưng luồng khách tự tạo hiện chỉ xử lý trả hàng hoàn tiền, chưa hỗ trợ đổi màu hoặc kích cỡ trọn vẹn.
 
 <a id="hinh-3-2"></a>
 
@@ -676,7 +677,7 @@ Quản trị viên điều phối giao hàng và ghi kết quả từng lần th
 | Thành phần | Đặc tả |
 |---|---|
 | **Tác nhân và tiền điều kiện** | Khách hàng. Đăng ký cần email chưa được sử dụng; đăng nhập cần tài khoản đang hoạt động. |
-| **Luồng chính** | 1) Khách gửi thông tin đăng ký hoặc thông tin đăng nhập.<br>2) Hệ thống chuẩn hóa email, kiểm tra dữ liệu rồi tạo tài khoản khách mới hoặc xác thực tài khoản hiện có.<br>3) Hệ thống thiết lập phiên đăng nhập. |
+| **Luồng chính** | 1) Khách gửi yêu cầu API kèm thông tin đăng ký hoặc đăng nhập.<br>2) Backend chuẩn hóa email, kiểm tra dữ liệu rồi tạo tài khoản khách mới hoặc xác thực tài khoản hiện có.<br>3) Hệ thống thiết lập phiên xác thực qua cookie. |
 | **Luồng thay thế, ngoại lệ** | Email trùng thì không tạo tài khoản mới; thông tin xác thực sai hoặc tài khoản không còn hoạt động thì không cấp phiên. |
 | **Hậu điều kiện** | Khách có phiên hợp lệ để thao tác trên tài nguyên thuộc mình. |
 
@@ -689,7 +690,7 @@ Quản trị viên điều phối giao hàng và ghi kết quả từng lần th
 | Thành phần | Đặc tả |
 |---|---|
 | **Tác nhân và tiền điều kiện** | Khách hàng. Có thể duyệt danh mục khi chưa đăng nhập; đọc hoặc đổi giỏ cần đăng nhập. |
-| **Luồng chính** | 1) Khách tìm hoặc lọc sản phẩm rồi mở chi tiết.<br>2) Khách chọn biến thể và số lượng cần thêm, đổi hoặc xóa.<br>3) Hệ thống kiểm tra biến thể và trả giỏ đã cập nhật. |
+| **Luồng chính** | 1) Khách gọi API tra cứu, lọc danh mục sản phẩm và lấy chi tiết.<br>2) Khách gửi yêu cầu thêm, đổi số lượng hoặc xóa biến thể trong giỏ.<br>3) Hệ thống kiểm tra biến thể và trả về giỏ hàng đã cập nhật. |
 | **Luồng thay thế, ngoại lệ** | Biến thể không hợp lệ hoặc số lượng không đáp ứng điều kiện thì không cập nhật dòng giỏ. Thêm vào giỏ không giữ chỗ tồn kho. |
 | **Hậu điều kiện** | Giỏ lưu các lựa chọn hiện tại, chưa phát sinh đơn hay thanh toán. |
 
@@ -702,7 +703,7 @@ Quản trị viên điều phối giao hàng và ghi kết quả từng lần th
 | Thành phần | Đặc tả |
 |---|---|
 | **Tác nhân và tiền điều kiện** | Khách đã đăng nhập, có giỏ không rỗng và cung cấp thông tin giao hàng, phương thức thanh toán. |
-| **Luồng chính** | 1) Khách xem báo giá và chọn coupon nếu có.<br>2) Khi xác nhận, hệ thống kiểm tra lại biến thể, tồn, giá, coupon và điều kiện thanh toán.<br>3) Hệ thống ghi đơn, dòng hàng, thanh toán, lịch sử trạng thái và biến động tồn rồi trả mã đơn. |
+| **Luồng chính** | 1) Khách gọi API lấy báo giá kèm mã giảm giá nếu có.<br>2) Khi gửi yêu cầu đặt hàng, backend kiểm tra lại biến thể, tồn, giá, coupon và điều kiện thanh toán.<br>3) Hệ thống ghi đơn, dòng hàng, thanh toán, lịch sử trạng thái và biến động tồn rồi trả về mã đơn. |
 | **Luồng thay thế, ngoại lệ** | COD ghi thanh toán chờ; VietQR mô phỏng ghi nhận thanh toán nội bộ. Thiếu tồn, coupon hết hiệu lực hoặc yêu cầu không hợp lệ thì không tạo đơn dở dang. Gửi lại hợp lệ với cùng khóa chống lặp không tạo đơn thứ hai. |
 | **Hậu điều kiện** | Đơn tra cứu được theo mã; số lượng và tiền có bản ghi đối chiếu ở nguồn. |
 
@@ -715,7 +716,7 @@ Quản trị viên điều phối giao hàng và ghi kết quả từng lần th
 | Thành phần | Đặc tả |
 |---|---|
 | **Tác nhân và tiền điều kiện** | Khách đã đăng nhập và là chủ đơn. |
-| **Luồng chính** | 1) Khách mở danh sách rồi chọn một đơn.<br>2) Hệ thống trả chi tiết và trạng thái hiện tại.<br>3) Nếu cần, khách gửi yêu cầu hủy hoặc xác nhận hoàn tất; hệ thống chỉ chấp nhận nếu trạng thái cho phép và ghi chuyển trạng thái. |
+| **Luồng chính** | 1) Khách gọi API lấy danh sách đơn rồi truy vấn một mã đơn.<br>2) Hệ thống trả về chi tiết và trạng thái hiện tại.<br>3) Nếu cần, khách gửi yêu cầu hủy hoặc xác nhận hoàn tất qua API; hệ thống chỉ chấp nhận nếu trạng thái cho phép và ghi chuyển trạng thái. |
 | **Luồng thay thế, ngoại lệ** | Không trả chi tiết đơn của người khác. Không hủy hoặc hoàn tất bằng cách bỏ qua bước nghiệp vụ. Với đơn được hủy, xử lý hoàn tồn, lượt coupon và khoản tiền đã thu theo dữ kiện của đơn. |
 | **Hậu điều kiện** | Chi tiết phản ánh trạng thái đã lưu; chỉ thao tác chuyển trạng thái thành công mới thay đổi dữ liệu. |
 
@@ -728,7 +729,7 @@ Quản trị viên điều phối giao hàng và ghi kết quả từng lần th
 | Thành phần | Đặc tả |
 |---|---|
 | **Tác nhân và tiền điều kiện** | Khách sở hữu đơn đã hoàn tất; dòng hàng chưa được đánh giá. |
-| **Luồng chính** | 1) Khách chọn dòng hàng, nhập số sao và nội dung nếu có.<br>2) Hệ thống kiểm tra quyền sở hữu, trạng thái đơn và dòng hàng.<br>3) Hệ thống ghi đánh giá gắn với dòng hàng và sản phẩm. |
+| **Luồng chính** | 1) Khách gửi yêu cầu API kèm mã dòng hàng, số sao và nội dung đánh giá nếu có.<br>2) Hệ thống kiểm tra quyền sở hữu, trạng thái đơn và dòng hàng.<br>3) Hệ thống ghi đánh giá gắn với dòng hàng và sản phẩm rồi trả về kết quả. |
 | **Luồng thay thế, ngoại lệ** | Đơn chưa hoàn tất, dòng không thuộc đơn hoặc đã có đánh giá thì không tạo đánh giá mới. |
 | **Hậu điều kiện** | Có một đánh giá cho dòng hàng; đánh giá được công khai theo trạng thái duyệt hiện tại. |
 
@@ -741,7 +742,7 @@ Quản trị viên điều phối giao hàng và ghi kết quả từng lần th
 | Thành phần | Đặc tả |
 |---|---|
 | **Tác nhân và tiền điều kiện** | Khách sở hữu đơn đã giao hoặc hoàn tất, còn trong thời hạn bảy ngày và còn lượng hàng đủ điều kiện trả. |
-| **Luồng chính** | 1) Khách chọn dòng, số lượng và lý do.<br>2) Hệ thống đối chiếu thời hạn và lượng có thể trả.<br>3) Hệ thống ghi yêu cầu và trả mã để khách theo dõi. |
+| **Luồng chính** | 1) Khách gửi yêu cầu trả hàng kèm mã dòng, số lượng và lý do.<br>2) Hệ thống đối chiếu thời hạn và lượng có thể trả.<br>3) Hệ thống ghi yêu cầu và trả về mã theo dõi. |
 | **Luồng thay thế, ngoại lệ** | Quá hạn hoặc vượt lượng được trả thì từ chối. Khách chỉ hủy yêu cầu ở trạng thái còn cho phép. Chức năng khách tự gửi hiện là trả hàng hoàn tiền, chưa bao gồm một quy trình đổi màu hoặc kích cỡ. |
 | **Hậu điều kiện** | Có yêu cầu chờ xử lý; chưa phát sinh hoàn tồn hoặc hoàn tiền khi mới gửi. |
 
@@ -754,7 +755,7 @@ Quản trị viên điều phối giao hàng và ghi kết quả từng lần th
 | Thành phần | Đặc tả |
 |---|---|
 | **Tác nhân và tiền điều kiện** | Quản lý cửa hàng hoặc nhân sự có quyền POS tại điểm bán. Phạm vi cửa hàng được kiểm tra riêng bên cạnh quyền truy cập POS. |
-| **Luồng chính** | 1) Chọn cửa hàng và dò sản phẩm còn bán tại đó.<br>2) Nhập biến thể, số lượng, thông tin thanh toán và khách hàng nếu có.<br>3) Hệ thống kiểm tra tồn tại cửa hàng, ghi giao dịch hoàn tất và các biến động tồn tại quầy. |
+| **Luồng chính** | 1) Nhân sự gọi API truy vấn cửa hàng và sản phẩm còn bán tại đó.<br>2) Gửi yêu cầu bán POS kèm biến thể, số lượng, thông tin thanh toán và khách hàng nếu có.<br>3) Hệ thống kiểm tra tồn tại cửa hàng, ghi giao dịch hoàn tất và các biến động tồn tại quầy rồi trả về kết quả. |
 | **Luồng thay thế, ngoại lệ** | Có thể bán cho khách vãng lai. Sai phạm vi hoặc thiếu tồn thì không ghi giao dịch. Khi chưa rõ kết quả, kiểm tra giao dịch đã tạo trước khi gửi lại; POS không chống lặp theo khóa do khách gửi. |
 | **Hậu điều kiện** | Đơn POS có điểm bán, nhân sự thực hiện và thanh toán; tồn kho trung tâm không bị trừ thay cho tồn quầy. |
 
@@ -780,7 +781,7 @@ Quản trị viên điều phối giao hàng và ghi kết quả từng lần th
 | Thành phần | Đặc tả |
 |---|---|
 | **Tác nhân và tiền điều kiện** | Quản trị viên nghiệp vụ; đơn nguồn tồn tại và đang ở trạng thái phù hợp với thao tác. |
-| **Luồng chính** | 1) Quản trị viên mở chi tiết đơn.<br>2) Xác nhận nếu đơn còn chờ, xuất giao và gán thông tin giao phù hợp.<br>3) Ghi kết quả giao; hệ thống cập nhật vận đơn, lần giao và lịch sử đơn. |
+| **Luồng chính** | 1) Quản trị viên gọi API lấy chi tiết đơn.<br>2) Gửi yêu cầu xác nhận (nếu đơn còn chờ), xuất giao và gán thông tin giao phù hợp.<br>3) Gửi kết quả giao qua API; hệ thống cập nhật vận đơn, lần giao và lịch sử đơn. |
 | **Luồng thay thế, ngoại lệ** | Với lần giao thất bại thứ nhất hoặc thứ hai, đơn còn có thể được giao tiếp; lần thứ ba kết thúc luồng thất bại và hoàn tồn. Lệnh trái trạng thái bị từ chối; việc hủy đơn tuân theo điều kiện hủy. |
 | **Hậu điều kiện** | Trạng thái và lịch sử vận đơn truy xuất được. Giao thành công không đồng nghĩa COD đã được ghi thu trước bước hoàn tất đơn. |
 
@@ -793,7 +794,7 @@ Quản trị viên điều phối giao hàng và ghi kết quả từng lần th
 | Thành phần | Đặc tả |
 |---|---|
 | **Tác nhân và tiền điều kiện** | Quản trị viên nghiệp vụ; có yêu cầu trả hàng ở trạng thái phù hợp. |
-| **Luồng chính** | 1) Xem các dòng và duyệt yêu cầu.<br>2) Xác nhận đã nhận hàng.<br>3) Kiểm định từng dòng; hệ thống dùng lượng đạt để hoàn kho và tính phần tiền hoàn. |
+| **Luồng chính** | 1) Quản trị viên gọi API lấy danh sách yêu cầu trả hàng và gửi yêu cầu duyệt.<br>2) Gửi xác nhận đã nhận hàng qua API.<br>3) Gửi kết quả kiểm định từng dòng; hệ thống dùng lượng đạt để hoàn kho và tính phần tiền hoàn. |
 | **Luồng thay thế, ngoại lệ** | Quản trị viên có thể từ chối khi duyệt; lượng không đạt không được hoàn kho hoặc tính tiền hoàn theo lượng đạt. Thao tác nhận hoặc kiểm định sai thứ tự bị từ chối. |
 | **Hậu điều kiện** | Có kết quả xử lý theo từng dòng và, nếu đủ điều kiện, bản ghi hoàn kho và hoàn tiền mô phỏng. |
 
@@ -866,7 +867,7 @@ Quản trị viên điều phối giao hàng và ghi kết quả từng lần th
 
 ### **3.2.3. Phân hệ pipeline dữ liệu**
 
-Kỹ sư nạp ban đầu khi chưa có Lakehouse hoặc khi cần dựng lại từ nguồn. Hai luồng hằng ngày bắt đầu lúc 03:00 theo giờ Việt Nam: chụp lại danh mục và đọc giao dịch theo cửa sổ gia tăng. Khâu Gold của luồng gia tăng đợi luồng danh mục cùng kỳ hoàn thành; sau khi luồng gia tăng thành công, sự kiện Asset kích hoạt đồng bộ lược đồ và khóa nguồn theo cơ chế điều phối của Airflow [4]. Khi chạy bù nhiều kỳ, tạm dừng đồng bộ để tránh tiến trình khác thay staging trong lúc đang đọc; đồng bộ sau khi bắt kịp. Xóa cứng là thao tác riêng do người vận hành chủ động chạy khi các luồng ghi liên quan đã dừng.
+Kỹ sư thực hiện nạp ban đầu khi chưa có Lakehouse hoặc cần dựng lại từ nguồn. Hai luồng hằng ngày chạy lúc 03:00 theo giờ Việt Nam để chụp lại danh mục và đọc giao dịch theo cửa sổ gia tăng. Khâu Gold của luồng gia tăng chờ luồng danh mục cùng kỳ hoàn tất. Sau khi luồng gia tăng thành công, sự kiện Asset kích hoạt đồng bộ lược đồ và khóa nguồn theo cơ chế điều phối của Airflow [4]. Khi chạy bù nhiều kỳ, cần tạm dừng đồng bộ để tránh tiến trình khác thay staging lúc đang đọc, rồi đồng bộ lại sau khi bắt kịp. Xóa cứng là thao tác riêng do người vận hành chủ động chạy khi các luồng ghi liên quan đã dừng.
 
 <a id="hinh-3-3"></a>
 
@@ -958,7 +959,7 @@ Kỹ sư nạp ban đầu khi chưa có Lakehouse hoặc khi cần dựng lại 
 
 ### **3.2.4. Phân hệ quản trị quyền Lakehouse**
 
-Quản trị viên bootstrap tra cứu, tạo và quản lý principal, role, catalog; gán hoặc gỡ liên kết rồi cấp principal riêng cho Airflow, Trino đọc và Trino ghi. Một principal còn được cấp cho dịch vụ không thể bị xóa qua Console. Nếu có lỗi hoặc thay đổi đồng thời, người vận hành tải lại trạng thái trước khi thử tiếp. Gỡ cấp trên Console chỉ gỡ thông tin xác thực đã xuất cho dịch vụ; nếu muốn thu hồi quyền tại catalog, phải xử lý cả liên kết và thông tin xác thực đang có hiệu lực bên Polaris.
+Quản trị viên bootstrap thực hiện tra cứu, tạo và quản lý principal, role, catalog, thiết lập hoặc gỡ bỏ liên kết quyền rồi cấp principal riêng cho Airflow, Trino đọc và Trino ghi. Console không cho phép xóa một principal đang được cấp cho dịch vụ. Khi phát sinh lỗi hoặc có thay đổi đồng thời, người vận hành cần tải lại trạng thái hiện hành trước khi thao tác tiếp. Lưu ý rằng việc gỡ cấp trên Console chỉ xóa thông tin xác thực đã xuất cho dịch vụ; để thu hồi quyền tại catalog, quản trị viên phải xử lý cả liên kết quyền lẫn thông tin xác thực còn hiệu lực bên trong Polaris.
 
 <a id="hinh-3-4"></a>
 
@@ -1037,7 +1038,7 @@ Quản trị viên bootstrap tra cứu, tạo và quản lý principal, role, ca
 
 ### **3.2.5. Phân hệ BI**
 
-Người dùng đăng nhập Superset, mở dashboard được cấp, chọn khoảng ngày hoặc bộ lọc phù hợp rồi xem kết quả truy vấn Trino. Quyền xem dashboard khác với phạm vi dòng: điều kiện giới hạn chi nhánh đến từ vai trò, không đến từ giá trị người dùng tự chọn trên bộ lọc. Dashboard nghiệp vụ đọc dữ liệu Gold; báo cáo kỹ thuật theo dõi độ mới Bronze và sự hiện diện của bảng phân tích. Kết quả trống cần được phân biệt với bị từ chối truy cập, kỳ chưa nạp hoặc kỳ nằm ngoài mốc báo cáo.
+Người dùng đăng nhập Superset, mở dashboard được cấp, chọn khoảng ngày hoặc bộ lọc phù hợp để xem kết quả truy vấn Trino. Quyền xem dashboard tách biệt với phạm vi dòng: điều kiện giới hạn chi nhánh xuất phát từ vai trò, không từ giá trị bộ lọc do người dùng chọn. Dashboard nghiệp vụ đọc dữ liệu Gold, còn báo cáo kỹ thuật theo dõi độ mới Bronze và sự hiện diện của bảng phân tích. Cần phân biệt kết quả trống với trường hợp bị từ chối truy cập, kỳ chưa nạp hoặc kỳ nằm ngoài mốc báo cáo.
 
 <a id="hinh-3-5"></a>
 
@@ -1064,7 +1065,7 @@ Người dùng đăng nhập Superset, mở dashboard được cấp, chọn kho
 
 ### **3.2.6. Sơ đồ tuần tự các luồng chính**
 
-Luồng thứ nhất nối một lượt mô phỏng với lần nạp tiếp theo. Console gọi API để tạo giao dịch, sau đó đọc lại mã đơn, giỏ hoặc trạng thái để đối chiếu. Airflow lấy dữ liệu theo lịch, không do nút chạy kịch bản gọi trực tiếp. Giao dịch có thể đã tồn tại ở PostgreSQL nhưng chưa có ở Gold, hoặc đã có ở Gold nhưng nằm ngoài kỳ hiển thị BI.
+Luồng thứ nhất nối một lượt mô phỏng với lần nạp kế tiếp. Console gọi API tạo giao dịch, rồi đọc lại mã đơn, giỏ hoặc trạng thái để đối chiếu. Airflow lấy dữ liệu theo lịch, không do nút chạy kịch bản gọi trực tiếp. Giao dịch có thể đã có ở PostgreSQL nhưng chưa vào Gold, hoặc đã có ở Gold nhưng nằm ngoài kỳ hiển thị BI.
 
 <a id="hinh-3-6"></a>
 
@@ -1072,7 +1073,7 @@ Luồng thứ nhất nối một lượt mô phỏng với lần nạp tiếp th
 
 *Hình 3.6. Trình tự xác nhận giao dịch ở nguồn và công bố dữ liệu sau kỳ nạp.*
 
-Luồng thứ hai mô tả lúc tác vụ PyIceberg mở bảng Bronze. Polaris xác thực principal, kiểm tra quyền và cấp thông tin truy cập lưu trữ tạm theo bảng qua MinIO STS. Tác vụ ghi tệp rồi xác nhận snapshot mới. Ghi được tệp chưa đồng nghĩa bảng đã công bố phiên bản mới; điểm xác nhận là commit snapshot của bảng Iceberg [3].
+Luồng thứ hai diễn ra khi tác vụ PyIceberg mở bảng Bronze. Polaris xác thực principal, kiểm tra quyền và cấp thông tin truy cập lưu trữ tạm theo bảng qua MinIO STS. Tác vụ ghi tệp rồi xác nhận snapshot mới. Việc ghi được tệp chưa đồng nghĩa bảng đã công bố phiên bản mới; điểm xác nhận là commit snapshot của bảng Iceberg [3].
 
 <a id="hinh-3-7"></a>
 
@@ -1080,7 +1081,7 @@ Luồng thứ hai mô tả lúc tác vụ PyIceberg mở bảng Bronze. Polaris 
 
 *Hình 3.7. Từ xác thực principal đến commit snapshot của một bảng Bronze.*
 
-Luồng thứ ba bắt đầu từ phiên BI. Superset kiểm tra quyền đối với dashboard và áp điều kiện dòng khi dataset yêu cầu. Trino kết nối bằng danh tính đọc, lấy metadata qua Polaris, đọc các tệp thuộc snapshot của bảng rồi trả kết quả cho biểu đồ. Quyền đọc bảng của Trino không thay cho quyền của người dùng trên Superset.
+Luồng thứ ba bắt đầu từ phiên BI. Superset kiểm tra quyền trên dashboard và áp điều kiện dòng khi dataset yêu cầu. Trino kết nối bằng danh tính đọc, lấy metadata qua Polaris, đọc các tệp thuộc snapshot của bảng rồi trả kết quả cho biểu đồ. Quyền đọc bảng của Trino không thay thế quyền của người dùng trên Superset.
 
 <a id="hinh-3-8"></a>
 
@@ -1096,19 +1097,19 @@ Luồng thứ ba bắt đầu từ phiên BI. Superset kiểm tra quyền đối
 
 ### **3.3.1. Kiến trúc tổng thể toàn hệ thống**
 
-Kiến trúc tách nguồn giao dịch, xử lý dữ liệu, quản trị quyền và phục vụ BI. FastAPI ghi PostgreSQL; bộ sinh dữ liệu cũng nạp lịch sử mô phỏng vào nguồn nhưng không đi qua các thao tác của từng lượt Console. Airflow trích dữ liệu qua phiên chỉ đọc, dùng PyIceberg để ghi Staging và Bronze. dbt định nghĩa biến đổi Silver và Gold, Trino thực thi biến đổi và phục vụ truy vấn Superset. Sự phân tách này giữ truy vấn phân tích khỏi PostgreSQL nguồn, đồng thời cho phép dò nguyên nhân chênh lệch theo từng lớp.
+Kiến trúc tổng thể tách biệt bốn phần: nguồn giao dịch, xử lý dữ liệu Lakehouse, quản trị quyền và phục vụ BI. Platform Console gọi HTTP API FastAPI để backend ghi dữ liệu kiểm thử vào PostgreSQL, còn bộ sinh CLI lịch sử độc lập ghi thẳng dữ liệu lịch sử vào PostgreSQL mà không qua Platform Console hay FastAPI. Airflow trích xuất dữ liệu bằng phiên chỉ đọc và dùng PyIceberg ghi vào Staging cùng Bronze; tiếp đó dbt định nghĩa các phép biến đổi cho Silver và Gold để Trino thực thi cũng như phục vụ truy vấn cho Superset (BI riêng). Cách phân tách này giúp cách ly tải phân tích khỏi PostgreSQL nguồn, đồng thời cho phép truy vết nguyên nhân sai lệch theo từng lớp dữ liệu.
 
 <a id="hinh-3-9"></a>
 
 ![Kiến trúc tổng thể](../assets/report/architecture-overview.svg)
 
-*Hình 3.9. Ranh giới giữa ứng dụng giao dịch, Lakehouse và lớp tiêu thụ dữ liệu.*
+*Hình 3.9. Hai đường ghi vào PostgreSQL và luồng dữ liệu đến lớp phân tích. Console gọi FastAPI để tạo giao dịch; bộ sinh nạp trực tiếp lịch sử mô phỏng vào PostgreSQL.*
 
 <a id="muc-3-3-2"></a>
 
 ### **3.3.2. Thiết kế API nguồn dữ liệu**
 
-API chia thao tác theo tài nguyên và nghiệp vụ: danh mục, giỏ, đơn, thanh toán liên quan, kho, giao vận, hậu mãi và POS. Các lệnh như hủy hay hoàn tất thể hiện chuyển trạng thái có điều kiện, thay vì cho sửa trực tiếp trạng thái. Các tài nguyên công khai sử dụng mã công khai như UUID, slug hoặc mã đơn tùy nghiệp vụ. Khi xác thực, API dùng JWT qua cookie HttpOnly; thao tác ghi trong phiên được bảo vệ bằng CSRF theo tuyến. Ngoài kiểm tra vai trò, dịch vụ kiểm tra quyền sở hữu đơn hoặc chi nhánh; một mã đơn hợp lệ không trao quyền truy cập. API quản trị Polaris dùng chung ứng dụng nhưng yêu cầu đúng danh tính bootstrap.
+API phân chia thao tác theo tài nguyên và nghiệp vụ: danh mục, giỏ, đơn, thanh toán liên quan, kho, giao vận, hậu mãi và POS. Các lệnh như hủy hoặc hoàn tất thực hiện chuyển trạng thái có điều kiện, không cho sửa trực tiếp trạng thái. Tài nguyên công khai dùng mã công khai như UUID, slug hoặc mã đơn tùy nghiệp vụ. API xác thực bằng JWT qua cookie HttpOnly; thao tác ghi trong phiên được bảo vệ bằng CSRF theo tuyến. Ngoài vai trò, dịch vụ kiểm tra quyền sở hữu đơn hoặc chi nhánh; mã đơn hợp lệ không đồng nghĩa có quyền truy cập. API quản trị Polaris dùng chung ứng dụng nhưng đòi hỏi đúng danh tính bootstrap.
 
 <a id="hinh-3-10"></a>
 
@@ -1120,7 +1121,7 @@ API chia thao tác theo tài nguyên và nghiệp vụ: danh mục, giỏ, đơn
 
 ### **3.3.3. Kiến trúc nền tảng Data Lakehouse và phục vụ phân tích**
 
-MinIO giữ tệp dữ liệu và metadata bảng; Iceberg mô tả lược đồ, snapshot và tập tệp của từng phiên bản [3]. Polaris cung cấp REST Catalog và quản lý quyền theo principal, giúp PyIceberg và Trino mở cùng các bảng mà không phát khóa lưu trữ dài hạn cho từng dịch vụ. Trino có hai catalog kết nối cùng Lakehouse: `lakehouse` dùng để đọc phân tích và `lakehouse_etl` dùng cho dbt và bảo trì. Việc bật quyền ghi trên đường ETL không cấp quyền ghi cho Superset. Airflow theo dõi thứ tự thực thi và lỗi tác vụ; Superset quản lý dataset, biểu đồ và dashboard, không lưu bản sao dữ liệu báo cáo làm nguồn riêng [5].
+Trong hạ tầng Lakehouse, MinIO lưu trữ tệp dữ liệu và metadata bảng, còn Iceberg định nghĩa lược đồ, snapshot và tập tệp của từng phiên bản [3]. Polaris cung cấp REST Catalog và quản lý quyền theo principal, cho phép PyIceberg và Trino cùng truy cập các bảng mà không cần cấp khóa lưu trữ dài hạn cho từng dịch vụ. Trino cấu hình hai catalog cùng trỏ vào Lakehouse: `lakehouse` phục vụ đọc phân tích và `lakehouse_etl` phục vụ dbt cùng tác vụ bảo trì, nhờ vậy việc mở quyền ghi cho đường ETL không làm phát sinh quyền ghi từ phía Superset. Airflow điều phối thứ tự thực thi và ghi nhận lỗi tác vụ, trong khi Superset quản lý dataset, biểu đồ và dashboard mà không lưu bản sao dữ liệu báo cáo làm nguồn riêng [5].
 
 <a id="hinh-3-11"></a>
 
@@ -1132,7 +1133,7 @@ MinIO giữ tệp dữ liệu và metadata bảng; Iceberg mô tả lược đ�
 
 ### **3.3.4. Mô hình tương tác giữa các luồng dữ liệu**
 
-Luồng ghi nguồn chạy độc lập với luồng nạp. Luồng đọc BI truy vấn các bảng đã commit, không chờ từng yêu cầu đặt hàng. Cần phân biệt thời gian sự kiện nguồn, cửa sổ trích xuất và mốc chốt báo cáo: một giao dịch có thể đổi sau ngày đặt, một lần trích có thể chạy lại, còn số dư kho là trạng thái tại ngày chốt. Commit Iceberg theo bảng, không có commit chung cho tất cả bảng và dashboard; vì vậy khi đối soát phải ghi rõ kỳ và trạng thái tác vụ liên quan.
+Luồng ghi nguồn chạy độc lập với luồng nạp. Luồng đọc BI truy vấn các bảng đã commit, không chờ từng yêu cầu đặt hàng. Cần phân biệt thời gian sự kiện nguồn, cửa sổ trích xuất và mốc chốt báo cáo: giao dịch có thể đổi sau ngày đặt, một lần trích có thể chạy lại, còn số dư kho là trạng thái tại ngày chốt. Iceberg commit theo từng bảng, không có commit chung cho toàn bộ bảng và dashboard; vì vậy, khi đối soát phải ghi rõ kỳ và trạng thái tác vụ liên quan.
 
 <a id="muc-3-4"></a>
 
@@ -1142,13 +1143,13 @@ Luồng ghi nguồn chạy độc lập với luồng nạp. Luồng đọc BI t
 
 ### **3.4.1. Phân tích các cụm thực thể nghiệp vụ**
 
-Tài khoản, phân công cửa hàng và xác thực xác định ai được thao tác. Danh mục mô tả sản phẩm; biến thể là đơn vị định giá, kiểm tồn và ghi dòng đơn. Giỏ và danh sách yêu thích phản ánh ý định, còn đơn, thanh toán và hoàn tiền lưu giao dịch. Nhóm giao vận và hậu mãi ghi một vòng đời sau đặt hàng: lần thử giao thuộc vận đơn, yêu cầu trả tham chiếu đơn, từng món trả tham chiếu dòng mua. Nhóm tồn kho tách số dư phục vụ kiểm tra nhanh ở quầy và kho trung tâm khỏi sổ biến động dùng để đối soát. Phiếu nhập cũng cần tách đầu phiếu và dòng để cùng một lần nhập có nhiều SKU và giá nhập riêng.
+Tài khoản, phân công cửa hàng và xác thực xác định chủ thể được phép thao tác. Danh mục mô tả sản phẩm; biến thể là đơn vị định giá, kiểm tồn và ghi dòng đơn. Giỏ và danh sách yêu thích phản ánh ý định, còn đơn, thanh toán và hoàn tiền lưu giao dịch. Nhóm giao vận và hậu mãi ghi vòng đời sau đặt hàng: lần thử giao thuộc vận đơn, yêu cầu trả tham chiếu đơn, từng món trả tham chiếu dòng mua. Nhóm tồn kho tách số dư kiểm tra nhanh ở quầy và kho trung tâm khỏi sổ biến động dùng đối soát. Phiếu nhập cũng tách đầu phiếu và dòng để cùng một lần nhập chứa nhiều SKU với giá nhập riêng.
 
 <a id="muc-3-4-2"></a>
 
 ### **3.4.2. Thiết kế sơ đồ quan hệ thực thể (ERD)**
 
-Cụm bán hàng lấy đơn làm điểm nối khách, kênh, cửa hàng và coupon nếu có. Một đơn có nhiều dòng nhưng chỉ một dòng cho mỗi biến thể và tối đa một bản ghi thanh toán; đơn POS có thể không có khách thành viên hay giỏ. Dòng đơn giữ số lượng, giá bán và giá vốn tại thời điểm bán để thay đổi danh mục sau đó không sửa lại giá giao dịch.
+Cụm bán hàng lấy đơn hàng làm trung tâm kết nối khách hàng, kênh bán, cửa hàng và coupon (nếu có). Một đơn gồm nhiều dòng nhưng chỉ có một dòng cho mỗi biến thể và tối đa một bản ghi thanh toán; riêng đơn POS có thể không gắn khách thành viên hoặc giỏ hàng. Mỗi dòng đơn lưu giữ số lượng, giá bán và giá vốn tại thời điểm bán để các thay đổi danh mục về sau không làm sai lệch giá giao dịch lịch sử.
 
 <a id="hinh-3-12"></a>
 
@@ -1156,7 +1157,7 @@ Cụm bán hàng lấy đơn làm điểm nối khách, kênh, cửa hàng và c
 
 *Hình 3.12. Quan hệ giữa đơn, dòng hàng và các thực thể tham chiếu của giao dịch bán.*
 
-Ở cụm hậu mãi, một vận đơn có các lần thử giao được đánh số. Một đơn có thể phát sinh nhiều yêu cầu trả theo thời gian; một yêu cầu có nhiều dòng và tối đa một khoản hoàn riêng. Khoản hoàn tham chiếu thanh toán gốc. Đánh giá tham chiếu dòng mua, không chỉ sản phẩm, để xác định người đánh giá đã mua và chặn đánh giá lặp trên cùng dòng.
+Ở cụm hậu mãi, một vận đơn chứa các lần thử giao được đánh số thứ tự. Một đơn có thể phát sinh nhiều yêu cầu trả theo thời gian; mỗi yêu cầu gồm nhiều dòng và gắn tối đa một khoản hoàn tiền riêng tham chiếu về thanh toán gốc. Bản ghi đánh giá tham chiếu trực tiếp đến dòng mua thay vì chỉ tham chiếu sản phẩm, nhằm xác thực người đánh giá đã thực sự mua hàng và ngăn chặn đánh giá lặp lại trên cùng dòng.
 
 <a id="hinh-3-13"></a>
 
@@ -1164,7 +1165,7 @@ Cụm bán hàng lấy đơn làm điểm nối khách, kênh, cửa hàng và c
 
 *Hình 3.13. Liên kết từ dòng mua và thanh toán đến vận đơn, trả hàng, hoàn tiền và đánh giá.*
 
-Ở cụm kho, khóa tồn trung tâm là biến thể; kho cửa hàng dùng cặp cửa hàng–biến thể. Sổ kho lưu lượng thay đổi có dấu theo vị trí, kèm tham chiếu đơn, phiếu nhập hoặc yêu cầu trả khi phù hợp. Điều chuyển tạo hai biến động trái dấu ở hai vị trí, thay vì sửa một số tồn dùng chung.
+Ở cụm kho, tồn kho trung tâm được định danh theo biến thể, còn tồn kho cửa hàng dùng cặp khóa cửa hàng–biến thể. Sổ kho ghi nhận lượng biến động có dấu theo từng vị trí, kèm tham chiếu đến đơn hàng, phiếu nhập hoặc yêu cầu trả khi phù hợp. Nghiệp vụ điều chuyển tạo ra hai biến động trái dấu tại hai vị trí thay vì sửa trực tiếp một con số tồn dùng chung.
 
 <a id="hinh-3-14"></a>
 
@@ -1176,7 +1177,7 @@ Cụm bán hàng lấy đơn làm điểm nối khách, kênh, cửa hàng và c
 
 ### **3.4.3. Thiết kế lớp miền nghiệp vụ (Class diagram)**
 
-Trong miền bán hàng, Giỏ tập hợp các dòng theo biến thể; Đơn chứa dòng mua đã chốt và có vòng đời riêng sau checkout. Khách hàng, sản phẩm và cửa hàng là các đối tượng được tham chiếu; thay đổi chúng không được dùng để thay giá hay giá vốn trên dòng đã bán. Sơ đồ lớp chọn các thuộc tính cần hiểu quan hệ miền, không thay lược đồ vật lý.
+Trong miền bán hàng, Giỏ tập hợp các dòng theo biến thể, còn Đơn chứa các dòng mua đã chốt và vận hành theo vòng đời riêng sau bước checkout. Khách hàng, sản phẩm và cửa hàng đóng vai trò đối tượng tham chiếu; mọi thay đổi ở các đối tượng này không làm biến đổi giá bán hay giá vốn trên dòng đã bán. Sơ đồ lớp chỉ chọn lọc các thuộc tính cần thiết để làm rõ quan hệ miền, không thay thế cho lược đồ vật lý.
 
 <a id="hinh-3-15"></a>
 
@@ -1184,7 +1185,7 @@ Trong miền bán hàng, Giỏ tập hợp các dòng theo biến thể; Đơn c
 
 *Hình 3.15. Ranh giới giữa danh mục, giỏ tạm và dữ liệu đã chốt trên đơn.*
 
-Ở miền vận hành, Vận đơn quản lý quá trình giao và các lần thử; Yêu cầu trả tập hợp dòng trả và kết quả kiểm định; Thanh toán và Hoàn tiền mô tả hai dòng tiền khác nhau. Các thao tác phối hợp nhiều đối tượng nằm ở nghiệp vụ: khi xử lý trả hàng, hệ thống kiểm tra yêu cầu, ghi kiểm định, ghi nhập lại kho và ghi hoàn tiền nếu đủ điều kiện.
+Ở miền vận hành, Vận đơn quản lý quá trình giao hàng cùng các lần thử; Yêu cầu trả tập hợp các dòng trả và kết quả kiểm định; còn Thanh toán và Hoàn tiền mô tả hai dòng tiền khác nhau. Các thao tác phối hợp nhiều đối tượng được đặt ở tầng nghiệp vụ: khi xử lý trả hàng, hệ thống kiểm tra yêu cầu, ghi nhận kết quả kiểm định, thực hiện nhập lại kho và tạo khoản hoàn tiền nếu đủ điều kiện.
 
 <a id="hinh-3-16"></a>
 
@@ -1196,7 +1197,7 @@ Trong miền bán hàng, Giỏ tập hợp các dòng theo biến thể; Đơn c
 
 ### **3.4.4. Thiết kế lược đồ cơ sở dữ liệu vật lý PostgreSQL (28 bảng)**
 
-Thống kê dưới đây đếm các bảng thực sự được khai báo trong lược đồ nguồn. Mỗi bảng nằm trong một cụm theo trách nhiệm chính; liên kết chéo giữa các cụm được thể hiện bằng khóa ngoại.
+Thống kê tổng hợp các bảng thực tế được khai báo trong lược đồ nguồn; mỗi bảng được xếp vào một cụm theo trách nhiệm chính, còn liên kết chéo giữa các cụm được thể hiện qua khóa ngoại.
 
 <a id="bang-3-31"></a>
 
@@ -1215,15 +1216,15 @@ Thống kê dưới đây đếm các bảng thực sự được khai báo tron
 | Trả hàng | `return_requests`, `return_items` | 2 |
 | **Tổng** | | **28** |
 
-Lược đồ dùng khóa nội bộ kiểu số cho phần lớn quan hệ, UUID gốc cho các định danh công khai có khai báo, số tiền nguyên theo VND và timestamp có múi giờ. Chỉ mục duy nhất kiểm soát mã đơn, khóa chống lặp và các tổ hợp nghiệp vụ như giỏ–biến thể. Chỉ mục theo thời điểm và khóa hỗ trợ tra cứu theo kỳ; chỉ mục theo khách và ngày tạo phục vụ tra lịch sử đơn. Bảng xác thực tách khỏi hồ sơ khách và không cấp quyền đọc cho batch.
+Lược đồ sử dụng khóa nội bộ kiểu số cho phần lớn quan hệ, UUID gốc cho các định danh công khai có khai báo, số tiền kiểu nguyên theo đơn vị VND và timestamp có múi giờ. Các chỉ mục duy nhất kiểm soát mã đơn, khóa chống lặp và những tổ hợp nghiệp vụ như giỏ–biến thể. Chỉ mục theo thời điểm và khóa hỗ trợ truy vấn theo kỳ, trong khi chỉ mục theo khách hàng và ngày tạo phục vụ tra cứu lịch sử đơn. Bảng xác thực được tách riêng khỏi hồ sơ khách và không cấp quyền đọc cho luồng batch.
 
 <a id="muc-3-4-5"></a>
 
 ### **3.4.5. Ràng buộc toàn vẹn và bảo đảm tính nhất quán giao dịch**
 
-Khóa ngoại bảo vệ tham chiếu; các ràng buộc kiểm tra chặn tồn âm, số lượng mua không dương, điểm đánh giá ngoài 1–5 và trạng thái không hợp lệ. Mỗi khách có tối đa một giỏ hoạt động; số lần thử giao và lượt hoàn theo từng yêu cầu có ràng buộc riêng. Kiểm tra một dòng không đủ cho quy tắc nhiều bảng. Checkout khóa dữ liệu cần cập nhật và ghi đơn, dòng đơn, thanh toán, lịch sử, coupon cùng trừ tồn trong một giao dịch. Điều chỉnh và bổ sung hàng cập nhật số dư cùng sổ kho. Khi dùng cơ chế thử lại giao dịch, chỉ lỗi đã làm giao dịch hủy như xung đột tuần tự hóa hoặc deadlock mới thử lại có giới hạn; mất kết nối không được coi là bằng chứng chưa commit.
+Khóa ngoại bảo vệ tham chiếu; ràng buộc kiểm tra chặn tồn âm, số lượng mua không dương, điểm đánh giá ngoài 1–5 và trạng thái không hợp lệ. Mỗi khách chỉ có tối đa một giỏ hoạt động; số lần thử giao và lượt hoàn theo từng yêu cầu có ràng buộc riêng. Kiểm tra một dòng không đủ cho quy tắc liên bảng. Checkout khóa dữ liệu cần cập nhật, đồng thời ghi đơn, dòng đơn, thanh toán, lịch sử, coupon và trừ tồn trong một giao dịch. Điều chỉnh và bổ sung hàng cập nhật cả số dư lẫn sổ kho. Với cơ chế thử lại, chỉ lỗi làm hủy giao dịch như xung đột tuần tự hóa hoặc deadlock mới được thử lại có giới hạn; mất kết nối không phải bằng chứng chưa commit.
 
-Tồn OLTP bằng tồn đầu cộng biến động của từng biến thể và vị trí. Trong dữ liệu demo, tồn đầu được biểu diễn bằng biến động sổ kho, nên cột tồn đầu bằng 0 và Gold có thể tính từ sổ. Trigger cập nhật thời điểm sửa hỗ trợ trích gia tăng nhưng không tự sinh dòng lịch sử đơn hoặc giao dịch kho; nhập dữ liệu trực tiếp phải bảo toàn các quan hệ đó.
+Tồn OLTP bằng tồn đầu cộng biến động theo từng biến thể và vị trí. Trong dữ liệu demo, tồn đầu được biểu diễn qua biến động sổ kho nên cột tồn đầu bằng 0 và Gold có thể tính từ sổ. Trigger cập nhật thời điểm sửa hỗ trợ trích gia tăng nhưng không tự sinh dòng lịch sử đơn hay giao dịch kho; việc nhập dữ liệu trực tiếp phải giữ nguyên các quan hệ này.
 
 <a id="muc-3-5"></a>
 
@@ -1233,13 +1234,13 @@ Tồn OLTP bằng tồn đầu cộng biến động của từng biến thể v
 
 ### **3.5.1. Xác định và phân loại nguồn dữ liệu**
 
-Pipeline chọn 19 trong 28 bảng PostgreSQL: danh mục tham chiếu, khách, đơn, thanh toán, hoàn tiền, vận đơn, hậu mãi, đánh giá, sổ kho và dòng nhập. Hai bảng số dư tồn đọc để đối soát lúc nạp đầu, không nạp thành bảng phân tích. Bảy bảng tham chiếu chụp toàn bộ, 12 bảng giao dịch nạp theo thời điểm tạo hoặc sửa. Lịch sử do bộ sinh nạp có nhãn `synthetic` và định danh đợt sinh; giao dịch do API tạo, kể cả qua Console, mang nhãn `manual`. Các nhãn này không biến mô phỏng thành quan sát thị trường.
+Pipeline chọn 19 trong 28 bảng PostgreSQL gồm danh mục tham chiếu, khách, đơn, thanh toán, hoàn tiền, vận đơn, hậu mãi, đánh giá, sổ kho và dòng nhập. Hai bảng số dư tồn chỉ đọc để đối soát lúc nạp đầu, không nạp thành bảng phân tích. Bảy bảng tham chiếu chụp toàn bộ. 12 bảng giao dịch nạp theo thời điểm tạo hoặc sửa. Lịch sử do bộ sinh nạp mang nhãn `synthetic` và định danh đợt sinh; giao dịch từ API, kể cả qua Console, mang nhãn `manual`. Các nhãn này không biến dữ liệu mô phỏng thành quan sát thị trường.
 
 <a id="muc-3-5-2"></a>
 
 ### **3.5.2. Thiết kế quy trình trích xuất Batch và đồng bộ nguồn**
 
-Mỗi tác vụ đọc một bảng trong giao dịch chỉ đọc có ảnh chụp nhất quán riêng. Nạp đầu giới hạn dòng tạo trước mốc chạy chung, không phải snapshot xuyên bảng. Nạp gia tăng lấy cửa sổ nửa mở `[bắt đầu, kết thúc)` theo cột thời gian đã chọn, không nhìn lùi. Con trỏ phía máy chủ đọc từng nhóm tối đa 10.000 dòng; tác vụ gom tới 200.000 dòng trước khi ghi một lô Staging và gắn thời điểm nạp. Chạy lại thay bản trích theo bảng. Bronze hợp nhất theo khóa và không cho cursor cũ hơn ghi đè phiên bản mới hơn.
+Mỗi tác vụ đọc một bảng trong giao dịch chỉ đọc có ảnh chụp nhất quán riêng. Nạp đầu giới hạn dòng tạo trước mốc chạy chung, không phải snapshot xuyên bảng. Nạp gia tăng lấy cửa sổ nửa mở `[bắt đầu, kết thúc)` theo cột thời gian đã chọn và không nhìn lùi. Con trỏ phía máy chủ đọc từng đợt tối đa 10.000 dòng; tác vụ gom tới 200.000 dòng trước khi ghi một lô Staging và gắn thời điểm nạp. Chạy lại sẽ thay bản trích theo bảng. Bronze hợp nhất theo khóa, không cho cursor cũ hơn ghi đè phiên bản mới hơn.
 
 <a id="hinh-3-17"></a>
 
@@ -1247,7 +1248,7 @@ Mỗi tác vụ đọc một bảng trong giao dịch chỉ đọc có ảnh ch�
 
 *Hình 3.17. Chọn cửa sổ, đọc theo lô và ghi bản trích của từng bảng vào Staging.*
 
-Đồng bộ so lược đồ với danh sách cột được duyệt. Cột mới chưa duyệt không vào gia tăng và làm bước đồng bộ báo lỗi; cột được duyệt có thể thêm và nạp lại, còn kiểu nới tương thích được áp dụng theo quy tắc. Cột đã dùng nhưng bị bỏ hoặc đổi kiểu không tương thích làm tác vụ lỗi. Với bảng giao dịch, so khóa phát hiện dòng đã mất để đánh dấu xóa mềm hoặc nạp lại dòng xuất hiện trở lại. Danh mục ghi đè, nên dòng đã mất không được giữ như lịch sử xóa mềm của giao dịch. So khóa không phát hiện mọi thay đổi nội dung trên khóa cũ: nếu một cập nhật commit muộn và lọt khỏi cửa sổ, cần trích lại kỳ liên quan hoặc nạp lại toàn bộ.
+Đồng bộ đối chiếu lược đồ với danh sách cột được duyệt. Cột mới chưa duyệt không vào luồng gia tăng và làm bước đồng bộ báo lỗi; cột đã duyệt có thể thêm và nạp lại, còn việc nới kiểu tương thích áp dụng theo quy tắc. Cột đang dùng bị bỏ hoặc đổi kiểu không tương thích sẽ làm tác vụ lỗi. Ở bảng giao dịch, so khóa giúp phát hiện dòng mất để đánh dấu xóa mềm hoặc nạp lại dòng xuất hiện lại. Danh mục ghi đè nên dòng mất không được lưu như lịch sử xóa mềm của giao dịch. So khóa không phát hiện mọi thay đổi nội dung trên khóa cũ: nếu cập nhật commit muộn và lọt khỏi cửa sổ, cần trích lại kỳ liên quan hoặc nạp lại toàn bộ.
 
 <a id="hinh-3-18"></a>
 
@@ -1259,7 +1260,7 @@ Mỗi tác vụ đọc một bảng trong giao dịch chỉ đọc có ảnh ch�
 
 ### **3.5.3. Thiết kế các tầng dữ liệu Medallion**
 
-Staging giữ bản trích của lần gần nhất; Bronze giữ bản chiếu nguồn theo khóa, UUID ở dạng chuỗi và cờ xóa đối với giao dịch đã mất ở nguồn. Bronze không phải nhật ký mọi phiên bản dòng. Silver chuẩn hóa UUID sang 16 byte và timestamp có múi giờ; danh mục dựng lại, giao dịch hợp nhất theo thời điểm nạp. Kiểm tra tập khóa Silver–Bronze chặn bước phụ thuộc khi hai tầng lệch. Gold dùng fact, dimension và mart để tách phép đo khỏi cách trình bày. Fact cập nhật các khóa ảnh hưởng, dimension và mart được dựng lại khi tác vụ tương ứng chạy. Các mart tính trên dòng còn hiệu lực; cờ xóa vẫn được giữ ở những dimension và fact liên quan cho việc truy vết.
+Staging giữ bản trích gần nhất; Bronze giữ bản chiếu nguồn theo khóa, UUID dạng chuỗi và cờ xóa cho giao dịch đã mất ở nguồn. Bronze không phải nhật ký mọi phiên bản dòng. Silver chuẩn hóa UUID sang 16 byte và timestamp có múi giờ; danh mục được dựng lại, còn giao dịch hợp nhất theo thời điểm nạp. Kiểm tra tập khóa Silver–Bronze chặn bước phụ thuộc nếu hai tầng lệch. Gold dùng fact, dimension và mart để tách phép đo khỏi cách trình bày. Fact cập nhật các khóa bị ảnh hưởng, còn dimension và mart dựng lại khi tác vụ tương ứng chạy. Các mart chỉ tính trên dòng còn hiệu lực; cờ xóa vẫn giữ ở dimension và fact liên quan để truy vết.
 
 <a id="hinh-3-19"></a>
 
@@ -1271,7 +1272,7 @@ Staging giữ bản trích của lần gần nhất; Bronze giữ bản chiếu 
 
 ### **3.5.4. Thiết kế mô hình dữ liệu Dimensional Model (Star Schema) và Data Marts**
 
-Thiết kế xác định một dòng đại diện cho gì (grain) trước khi chọn chỉ số và chiều phân tích [2]. Gold có 7 dimension dùng chung: ngày, thành phố, cửa hàng, khách, nhân viên, sản phẩm và biến thể; hai bảng tham chiếu nạp sẵn bổ sung lịch sự kiện và SLA giao. Sáu fact có grain riêng: một đơn, một dòng đơn, một vận đơn, một dòng trả, một đánh giá và một ngày cho mỗi vị trí–biến thể đã quan sát. Đơn và dòng đơn không thể nối rồi đếm số dòng như số đơn; số dư tồn cuối ngày cũng không được cộng qua nhiều ngày như lượng nhập hay xuất.
+Thiết kế xác định rõ đối tượng đại diện của một dòng (grain) trước khi lựa chọn các chỉ số và chiều phân tích [2]. Tầng Gold gồm 7 dimension dùng chung là ngày, thành phố, cửa hàng, khách hàng, nhân viên, sản phẩm và biến thể, cùng hai bảng tham chiếu nạp sẵn bổ sung lịch sự kiện và SLA giao hàng. Sáu bảng fact được thiết kế theo từng grain riêng biệt: một đơn, một dòng đơn, một vận đơn, một dòng trả, một đánh giá và một ngày cho mỗi cặp vị trí–biến thể đã quan sát. Do khác biệt về grain, không thể nối bảng đơn với dòng đơn rồi đếm số dòng làm số đơn, cũng như không được cộng dồn số dư tồn cuối ngày qua nhiều ngày giống như lượng nhập hay xuất.
 
 <a id="hinh-3-20"></a>
 
@@ -1306,19 +1307,19 @@ Thiết kế xác định một dòng đại diện cho gì (grain) trước khi
 | `mart_customer_value` | Một khách có đơn được ghi nhận |
 | `mart_customer_cohort_monthly` | Tháng mua đầu × tháng hoạt động |
 
-Giá trị đặt hàng gồm phí giao và không đồng nghĩa doanh thu. Doanh thu hàng hóa trừ giảm giá phân bổ, không gồm phí giao; ghi vào ngày muộn hơn giữa hoàn tất và thu tiền. Phân bổ giảm giá theo giá trị dòng, làm tròn lũy kế để không mất chênh lệch khi cộng về đơn. Khoản hoàn thành công của đơn đã ghi nhận giảm doanh thu thuần vào ngày hoàn; hoàn cho đơn chưa ghi nhận không giảm doanh thu. Lãi gộp bằng doanh thu thuần trừ giá vốn đã ghi nhận, có cộng lại giá vốn của hàng trả đạt kiểm định vào ngày hoàn tiền thành công. Giá vốn bán dùng mức đã lưu trên dòng đơn.
+Giá trị đặt hàng bao gồm cả phí giao hàng nên không đồng nghĩa với doanh thu. Doanh thu hàng hóa được tính sau khi trừ giảm giá phân bổ, không gồm phí giao, và được ghi nhận vào ngày muộn hơn giữa thời điểm hoàn tất và thu tiền. Giảm giá được phân bổ theo tỷ lệ giá trị dòng và làm tròn lũy kế để tổng các dòng khớp với mức của đơn. Khoản hoàn tiền thành công thuộc đơn đã ghi nhận sẽ làm giảm doanh thu thuần vào ngày hoàn, còn hoàn tiền cho đơn chưa ghi nhận thì không làm giảm doanh thu. Lãi gộp bằng doanh thu thuần trừ giá vốn đã ghi nhận (theo mức giá vốn lưu trên dòng đơn), có cộng lại giá vốn của hàng trả đạt kiểm định vào ngày hoàn tiền thành công.
 
-Tồn cuối ngày cộng dồn lượng biến động theo vị trí; độ phủ chia tồn cuối kỳ cho lượng bán trung bình trong 28 ngày, để trống khi không có lượng bán. Giao đúng hạn so ngày giao thực tế với ngày đặt cộng SLA thành phố, theo giờ Việt Nam. Tỷ lệ và thời gian bình quân tính từ tổng tử số, mẫu số tương ứng, không lấy trung bình của các bình quân. Một yêu cầu trả nhiều biến thể được tính ở từng biến thể liên quan; không cộng số yêu cầu qua các biến thể rồi diễn giải là số yêu cầu duy nhất.
+Tồn cuối ngày cộng dồn lượng biến động theo vị trí; độ phủ lấy tồn cuối kỳ chia lượng bán trung bình trong 28 ngày, để trống nếu không có lượng bán. Giao đúng hạn so ngày giao thực tế với ngày đặt cộng SLA thành phố theo giờ Việt Nam. Tỷ lệ và thời gian bình quân tính từ tổng tử số và mẫu số tương ứng, không lấy trung bình của các bình quân. Một yêu cầu trả nhiều biến thể được tính cho từng biến thể liên quan; không cộng số yêu cầu qua các biến thể rồi hiểu thành số yêu cầu duy nhất.
 
 <a id="muc-3-5-5"></a>
 
 ### **3.5.5. Thiết kế quy trình kiểm soát chất lượng dữ liệu và bảo mật thông tin**
 
-Nạp đầu đối chiếu số dòng, tổng tiền đơn, thanh toán, hoàn tiền và số dư sổ kho với nguồn theo mốc. Nhóm Bronze chỉ bắt đầu sau khi toàn bộ nhóm đối soát đạt; một phép kiểm lỗi chặn bước nạp Bronze của lượt đó, không chỉ bảng được báo lỗi. Sau đó kiểm tra khóa giữa Bronze và Silver; kiểm tra chất lượng chéo ở Gold như bảo toàn phân bổ giảm giá, khớp số đơn, doanh thu giữa mart và tồn theo sổ được ghi cảnh báo. Lỗi cảnh báo không đồng nghĩa lần chạy bị chặn. Người vận hành xác định bảng và tác vụ lỗi rồi chạy lại phần ảnh hưởng; không suy từ một tác vụ thành công rằng cả kỳ đã đồng nhất.
+Nạp đầu đối chiếu số dòng, tổng tiền đơn, thanh toán, hoàn tiền và số dư sổ kho với nguồn theo mốc. Nhóm Bronze chỉ chạy sau khi toàn bộ nhóm đối soát đạt; một phép kiểm lỗi sẽ chặn bước nạp Bronze của cả lượt đó, chứ không riêng bảng bị lỗi. Tiếp theo là kiểm tra khóa giữa Bronze và Silver. Kiểm tra chất lượng chéo ở Gold như bảo toàn phân bổ giảm giá, khớp số đơn, doanh thu giữa mart và tồn theo sổ được ghi cảnh báo; cảnh báo không đồng nghĩa lần chạy bị chặn. Người vận hành xác định bảng và tác vụ lỗi để chạy lại phần ảnh hưởng, không suy từ một tác vụ thành công rằng cả kỳ đã đồng nhất.
 
-Bản trích theo danh sách cột cho phép, không mang mật khẩu, số điện thoại và địa chỉ nhận hàng, hoặc nội dung đính kèm có thông tin ngân hàng. Polaris kiểm tra principal và role trước khi cấp quyền lưu trữ tạm theo bảng. Quy tắc SQL Trino cho danh tính BI đọc, dbt ghi Silver/Gold và danh tính bảo trì thực hiện thủ tục được cấu hình mà không có quyền sửa dòng.
+Bản trích tuân theo danh sách cột cho phép, không chứa mật khẩu, số điện thoại, địa chỉ nhận hàng hoặc nội dung đính kèm có thông tin ngân hàng. Polaris kiểm tra principal và role trước khi cấp quyền lưu trữ tạm theo bảng. Quy tắc SQL Trino cấu hình cho danh tính BI đọc, dbt ghi Silver/Gold và danh tính bảo trì chạy thủ tục mà không cấp quyền sửa dòng.
 
-Ở lớp BI, RBAC quyết định dashboard được mở, RLS giới hạn dòng trên dataset chi nhánh [6]. Quản lý cửa hàng cần cả vai trò nghiệp vụ và vai trò phạm vi; chỉ các dòng có khóa cửa hàng khớp với chi nhánh được giao mới hiện diện trong dữ liệu POS, tồn và tình trạng hàng. Nếu truy vấn không có vai trò phạm vi, quy tắc mặc định không trả dòng, ngoại trừ vai trò quản trị đã được miễn để xem toàn chuỗi. Vai trò nghiệp vụ được quản lý chỉ phục vụ xem và lọc, không cấp quyền truy vấn SQL tùy ý hoặc xuất dữ liệu. Ánh xạ tài khoản dựa trên tài khoản nguồn đang hoạt động; đổi chi nhánh hoặc vô hiệu hóa có hiệu lực trên quyền BI do hệ thống quản lý sau lần đồng bộ kế tiếp.
+Tại lớp BI, RBAC kiểm soát quyền truy cập dashboard, còn RLS giới hạn phạm vi dòng dữ liệu trên các dataset chi nhánh [6]. Vai trò quản lý cửa hàng yêu cầu đồng thời cả vai trò nghiệp vụ và vai trò phạm vi; khi đó, chỉ những bản ghi có khóa cửa hàng khớp với chi nhánh được giao mới hiển thị trong dữ liệu POS, tồn kho và tình trạng hàng. Nếu truy vấn thiếu vai trò phạm vi, quy tắc mặc định sẽ không trả về dòng nào, ngoại trừ vai trò quản trị được miễn áp dụng để theo dõi toàn chuỗi. Các vai trò nghiệp vụ do hệ thống quản lý chỉ hỗ trợ xem và lọc, không cấp quyền truy vấn SQL tùy ý hay xuất dữ liệu. Cơ chế ánh xạ dựa trên tài khoản nguồn đang hoạt động, nên việc đổi chi nhánh hoặc vô hiệu hóa tài khoản sẽ có hiệu lực trên quyền BI do hệ thống quản lý sau lần đồng bộ kế tiếp.
 
 <a id="hinh-3-22"></a>
 
@@ -1328,13 +1329,13 @@ Bản trích theo danh sách cột cho phép, không mang mật khẩu, số đi
 
 <a id="muc-3-6"></a>
 
-## **3.6. Thiết kế giao diện người dùng và hệ thống Dashboard**
+## **3.6. Thiết kế Platform Console và Dashboard Superset**
 
 <a id="muc-3-6-1"></a>
 
-### **3.6.1. Thiết kế giao diện Console mô phỏng mua hàng**
+### **3.6.1. Thiết kế màn hình Mô phỏng API trên Console**
 
-Màn hình mô phỏng cho chọn kịch bản, số lượt, lượng của một SKU mỗi lượt, khoảng nghỉ và thông tin người nhận giả lập. Trước khi bắt đầu, giao diện cho biết các bước sẽ ghi vào API. Các kịch bản gồm mua, giao thành công, giao thất bại, hủy, đánh giá, trả hoàn tiền, coupon và POS. Kết quả hiển thị theo lượt, không dùng làm số liệu BI. Nút dừng chờ lượt đang thực thi hoàn thành, không hoàn tác dữ liệu đã ghi. Khi lỗi mạng hoặc lỗi ghi khiến kết quả chưa xác định, hệ thống dừng các lượt còn lại và giữ mã tra cứu; người vận hành đối chiếu nguồn thay vì bấm chạy mới để gửi lại.
+Màn hình mô phỏng cho phép cấu hình kịch bản, số lượt chạy, số lượng của một SKU mỗi lượt, khoảng nghỉ giữa các lượt và thông tin người nhận giả lập, đồng thời thông báo trước các bước sẽ ghi vào API trước khi thực thi. Danh sách kịch bản hỗ trợ gồm mua hàng, giao thành công, giao thất bại, hủy đơn, đánh giá, trả hoàn tiền, coupon và POS; kết quả hiển thị theo từng lượt và không dùng làm số liệu BI. Khi bấm nút dừng, hệ thống chờ lượt đang chạy hoàn tất nhưng không hoàn tác dữ liệu đã ghi. Trường hợp lỗi mạng hoặc lỗi ghi khiến trạng thái kết quả chưa xác định, hệ thống sẽ dừng các lượt kế tiếp và lưu lại mã tra cứu để người vận hành đối chiếu trực tiếp với nguồn thay vì bấm chạy mới để gửi lại.
 
 <a id="hinh-3-23"></a>
 
@@ -1344,9 +1345,9 @@ Màn hình mô phỏng cho chọn kịch bản, số lượt, lượng của m�
 
 <a id="muc-3-6-2"></a>
 
-### **3.6.2. Thiết kế giao diện quản trị quyền Lakehouse và nghiệp vụ Admin/POS**
+### **3.6.2. Thiết kế màn hình Quản trị quyền Lakehouse trên Console**
 
-Màn hình quyền tách danh sách, tạo/sửa/xóa, gán quyền và cấp cho dịch vụ. Bảng trạng thái cho biết principal được cấp và quyền đọc thông tin xác thực của tiến trình; việc cấp lại không tự khởi động dịch vụ. Thao tác quản trị có nhật ký theo người thực hiện và kết quả, không ghi giá trị bí mật. Admin/POS là nhóm chức năng nghiệp vụ của API; Console hiện dùng chúng trong kịch bản, không cung cấp một trang vận hành POS hoặc một bộ giao diện quản trị cửa hàng độc lập. Quyền của nhân sự quầy vẫn được kiểm ở API, không dựa trên việc ẩn trường trên Console.
+Màn hình quyền tách riêng danh sách, tạo/sửa/xóa, gán quyền và cấp cho dịch vụ. Bảng trạng thái hiển thị principal được cấp cùng quyền đọc thông tin xác thực của tiến trình; việc cấp lại không tự khởi động lại dịch vụ. Thao tác quản trị có nhật ký theo người thực hiện và kết quả, không lưu giá trị bí mật. Các tác vụ bán hàng POS và quản trị nghiệp vụ được xử lý trực tiếp tại API, bao gồm kiểm tra quyền nhân sự quầy. Màn hình Mô phỏng API chỉ tự động hóa một số tác vụ đó chứ không phải màn hình vận hành POS hay quản trị cửa hàng.
 
 <a id="hinh-3-24"></a>
 
@@ -1358,7 +1359,7 @@ Màn hình quyền tách danh sách, tạo/sửa/xóa, gán quyền và cấp ch
 
 ### **3.6.3. Thiết kế hệ thống Dashboard BI trên Superset**
 
-Thiết kế thông tin chia báo cáo theo câu hỏi người dùng. Thẻ KPI mở đầu cho biết quy mô; xu hướng theo thời gian cho thấy kỳ biến động; phân nhóm hoặc bảng chi tiết giúp truy nguyên theo điểm bán, nhóm hàng hay trạng thái. Các trang nhiều nội dung chia tab; bộ lọc khoảng ngày, kênh, điểm bán hoặc danh mục có phạm vi áp dụng theo biểu đồ. Nhãn ghi đơn vị, chẳng hạn triệu VND, và phân biệt ngày đặt, ngày ghi nhận và ngày hoàn. Bộ lọc giúp phân tích, không thay cho kiểm soát truy cập. Báo cáo kỹ thuật đọc trạng thái dữ liệu hiện có; khi cấu hình mốc lịch sử, báo cáo nghiệp vụ chỉ lấy kỳ đến hết ngày đó, kể cả khi Gold đã có giao dịch mới hơn. Tồn ở báo cáo lịch sử được chốt theo ngày mốc thay vì dùng tồn hôm nay.
+Thiết kế thông tin phân chia báo cáo theo câu hỏi nghiệp vụ của người dùng: thẻ KPI mở đầu thể hiện quy mô tổng thể, biểu đồ xu hướng phản ánh biến động theo thời gian, còn phần phân nhóm hoặc bảng chi tiết hỗ trợ truy nguyên theo điểm bán, nhóm hàng hay trạng thái. Các trang có nhiều nội dung được tổ chức thành từng tab, kèm bộ lọc khoảng ngày, kênh, điểm bán hoặc danh mục áp dụng theo phạm vi biểu đồ. Nhãn hiển thị ghi rõ đơn vị tính (chẳng hạn triệu VND) và phân biệt rạch ròi giữa ngày đặt, ngày ghi nhận và ngày hoàn. Bộ lọc chỉ phục vụ phân tích chứ không thay thế cơ chế kiểm soát truy cập. Trong khi báo cáo kỹ thuật phản ánh trạng thái dữ liệu hiện tại, báo cáo nghiệp vụ khi cấu hình mốc lịch sử chỉ lấy dữ liệu đến hết ngày mốc ngay cả khi tầng Gold đã có giao dịch mới hơn, đồng thời chốt số tồn theo đúng ngày mốc thay vì dùng số tồn hôm nay.
 
 <a id="hinh-3-25"></a>
 
@@ -1366,13 +1367,13 @@ Thiết kế thông tin chia báo cáo theo câu hỏi người dùng. Thẻ KPI
 
 *Hình 3.25. Tư liệu giao diện doanh thu bán lẻ từ bản trước: bộ lọc bên trái, thẻ KPI và biểu đồ xu hướng ở tab tổng quan. Ảnh minh họa cách tổ chức thông tin, không dùng số trên ảnh làm kết quả của phiên bản hiện tại.*
 
-Chương 4 trình bày chi tiết từng dashboard, bộ lọc và kết quả triển khai. Ở mức thiết kế, nguyên tắc chung là giữ đúng grain, ngày và phạm vi quyền từ dataset đến biểu đồ để người xem biết những gì có thể so sánh.
+Chương 4 sẽ trình bày chi tiết từng dashboard, bộ lọc và kết quả triển khai cụ thể. Ở góc độ thiết kế, nguyên tắc xuyên suốt là đảm bảo tính nhất quán về grain, mốc ngày và phạm vi quyền từ tầng dataset đến biểu đồ để người xem xác định chính xác những chỉ số có thể đối chiếu với nhau.
 
 <a id="chuong-4"></a>
 
 # **CHƯƠNG 4. TRIỂN KHAI VÀ ĐÁNH GIÁ THỰC NGHIỆM**
 
-Phần này trình bày các bước triển khai từ hệ thống giao dịch đến bảng phân tích, phân biệt ba trạng thái: dịch vụ đã khởi động, dữ liệu đã nạp và kết quả đã qua đối soát.
+Phần này trình bày các bước triển khai từ hệ thống giao dịch đến các bảng phân tích, trong đó phân biệt rạch ròi ba trạng thái: dịch vụ đã khởi động, dữ liệu đã nạp và kết quả đã qua đối soát.
 
 <a id="muc-4-1"></a>
 
@@ -1380,27 +1381,27 @@ Phần này trình bày các bước triển khai từ hệ thống giao dịch 
 
 <a id="muc-4-1-1"></a>
 
-### **4.1.1. Cấu trúc dự án Monorepo và môi trường phát triển**
+### **4.1.1. Tổ chức các thành phần và môi trường phát triển**
 
-Dự án dùng monorepo, tách ứng dụng nguồn, bộ sinh, pipeline theo lô, mô hình phân tích và hạ tầng. FastAPI và Streamlit dùng chung gói ứng dụng; bộ sinh chạy bằng CLI riêng. Airflow điều phối đọc PostgreSQL và ghi các tầng đầu; dbt định nghĩa phép biến đổi do Trino thực thi.
+Dịch vụ FastAPI đảm nhận xử lý giao dịch, còn Console Streamlit mô phỏng các kịch bản thao tác qua API. Bộ sinh dữ liệu chạy độc lập để chuẩn bị lịch sử mô phỏng trong PostgreSQL. Airflow điều phối quá trình trích xuất từ nguồn và ghi vào các tầng đầu của Lakehouse, sau đó dbt xác định thứ tự phụ thuộc giữa các phép biến đổi để Trino thực thi và dựng các bảng phân tích.
 
-Môi trường dùng Python 3.11, workspace `uv` khóa phiên bản phụ thuộc và Docker Engine với Compose v2. Cấu hình triển khai dùng PostgreSQL 16.8, Airflow 3.3.2, Polaris 1.8.0, Trino 483 và Superset 6.1.0.
+Môi trường phát triển sử dụng Python 3.11 kết hợp `uv` để cố định phiên bản thư viện, cùng Docker Engine và Compose v2 để đóng gói dịch vụ. Cấu hình triển khai gồm PostgreSQL 16.8, Airflow 3.3.2, Polaris 1.8.0, Trino 483 và Superset 6.1.0.
 
 <a id="muc-4-1-2"></a>
 
 ### **4.1.2. Đóng gói và triển khai dịch vụ bằng Docker Compose**
 
-Sau khi thiết lập bí mật và thông tin kết nối, khởi động nhóm ứng dụng trước: PostgreSQL phục vụ bootstrap lược đồ, MinIO tạo bucket và tài khoản lưu trữ, Polaris khởi tạo realm. Mở Console để tạo catalog, gán quyền và cấp credential cho workload; sau đó tạo tài khoản đọc nguồn. Với nguồn demo mới, có thể seed danh mục rồi sinh lịch sử khi chưa có dữ liệu sinh hoặc đơn từ API.
+Sau khi thiết lập bí mật và thông tin kết nối, hệ thống khởi động nhóm dịch vụ nền trước để PostgreSQL thực hiện bootstrap lược đồ, MinIO tạo bucket cùng tài khoản lưu trữ và Polaris khởi tạo realm. Người vận hành mở Console để tạo catalog, gán quyền và cấp credential cho workload, sau đó tạo tài khoản đọc nguồn. Với nguồn demo mới chưa có dữ liệu sinh hoặc đơn từ API, có thể seed danh mục trước rồi mới sinh dữ liệu lịch sử.
 
-Khi mở toàn bộ stack, Compose chờ tác vụ khởi tạo hoàn tất hoặc dịch vụ phụ thuộc đạt healthcheck. Airflow tách scheduler, bộ xử lý DAG và máy chủ API; API nghiệp vụ và Console chung container và cùng dừng nếu một tiến trình thoát. Trạng thái `healthy` không thay cho việc chạy init và đọc thử Gold. Volume giữ dữ liệu khi gỡ container thông thường, nhưng không phải bản sao lưu.
+Khi bật toàn bộ stack, Compose chờ tác vụ khởi tạo xong hoặc dịch vụ phụ thuộc đạt healthcheck. Airflow tách riêng scheduler, bộ xử lý DAG và máy chủ API; API nghiệp vụ dùng chung container với Console và cùng dừng nếu một tiến trình thoát. Trạng thái `healthy` không thay thế việc chạy init và đọc thử Gold. Volume giữ dữ liệu khi gỡ container thông thường, nhưng không phải bản sao lưu.
 
 <a id="muc-4-1-3"></a>
 
 ### **4.1.3. Cấu hình mạng, kết nối và phân bổ tài nguyên**
 
-Các dịch vụ dùng hostname trong mạng Compose. Cổng mặc định là 5432 cho PostgreSQL, 8000 cho FastAPI, 8501 cho Console và 8080 cho Airflow. Trino dùng HTTPS 8443 nội bộ, ánh xạ ra 8084; dbt và Superset xác minh CA. Credential exporter không mở cổng ra máy chủ. PostgreSQL không bind loopback tường minh; cấu hình này dành cho môi trường cục bộ.
+Các dịch vụ giao tiếp qua hostname trong mạng Compose. Cổng mặc định gồm 5432 cho PostgreSQL, 8000 cho FastAPI, 8501 cho Console và 8080 cho Airflow. Trino dùng HTTPS 8443 nội bộ, ánh xạ ra 8084; dbt và Superset xác minh CA. Credential exporter không mở cổng ra máy chủ. PostgreSQL không bind loopback tường minh; cấu hình này dành cho môi trường cục bộ.
 
-Airflow dùng `LocalExecutor`: pool Python có 4 slot để giới hạn số lô hoặc tập khóa giữ đồng thời; pool dbt có 8 slot vì Trino thực thi truy vấn. Polars dùng tối đa 2 luồng. Trino chạy một nút với giới hạn bộ nhớ truy vấn cấu hình 1 GB. Các giới hạn trên một máy dùng chung tài nguyên không phải số đo thông lượng.
+Airflow cấu hình `LocalExecutor` với pool Python giới hạn 4 slot nhằm kiểm soát số lô hoặc tập khóa giữ đồng thời, còn pool dbt có 8 slot do phần thực thi truy vấn nằm ở Trino. Polars sử dụng tối đa 2 luồng, trong khi Trino chạy trên một nút với giới hạn bộ nhớ truy vấn cấu hình ở mức 1 GB. Các ngưỡng tài nguyên trên một máy dùng chung này là giới hạn cấu hình, không phải số đo thông lượng.
 
 <a id="muc-4-2"></a>
 
@@ -1410,45 +1411,45 @@ Airflow dùng `LocalExecutor`: pool Python có 4 slot để giới hạn số l�
 
 ### **4.2.1. Khởi tạo cơ sở dữ liệu và quản lý lược đồ**
 
-PostgreSQL tách cơ sở dữ liệu nghiệp vụ khỏi metadata các dịch vụ. Với nguồn trống, bootstrap tạo 28 bảng theo ORM, gắn khóa ngoại sau khi tạo bảng để xử lý liên kết vòng, bổ sung chỉ mục và trigger rồi tạo admin ban đầu. Khi đã đủ bảng, bootstrap giữ dữ liệu và mật khẩu; lược đồ dở dang bị từ chối. Nâng cấp nguồn đang dùng cần migration riêng.
+PostgreSQL tách cơ sở dữ liệu nghiệp vụ khỏi metadata các dịch vụ. Với nguồn trống, bootstrap tạo 28 bảng theo ORM, gắn khóa ngoại sau để xử lý liên kết vòng, thêm chỉ mục và trigger rồi tạo tài khoản admin ban đầu. Khi đã đủ bảng, bootstrap giữ nguyên dữ liệu và mật khẩu; lược đồ dở dang bị từ chối. Nâng cấp nguồn đang dùng cần migration riêng.
 
-Tiền lưu theo số nguyên VND, UUID dùng kiểu nguyên bản và thời gian có múi giờ. Trigger cập nhật `updated_at` khi nội dung đổi mà bên ghi không đặt mốc mới; không tự sinh bút toán hay lịch sử trạng thái. Seed danh mục không tạo thành phố và cửa hàng; cần chuẩn bị riêng cho luồng dùng địa điểm.
+Tiền lưu theo số nguyên VND, UUID dùng kiểu nguyên bản và thời gian có múi giờ. Trigger cập nhật `updated_at` khi nội dung đổi mà bên ghi không đặt mốc mới; hệ thống không tự sinh bút toán hay lịch sử trạng thái. Seed danh mục không tạo thành phố và cửa hàng, nên cần chuẩn bị riêng cho luồng dùng địa điểm.
 
 <a id="muc-4-2-2"></a>
 
 ### **4.2.2. Xây dựng dịch vụ xác thực, phân quyền và bảo mật API**
 
-Đăng nhập dùng email đã chuẩn hóa, Argon2 và JWT có hạn trong cookie `HttpOnly`. API đọc lại trạng thái tài khoản và vai trò hiện hành; tuyến ghi có bảo vệ CSRF đối chiếu token giữa cookie và header. Tuyến xác nhận nội bộ dùng bí mật riêng.
+Cơ chế đăng nhập sử dụng email đã chuẩn hóa, hàm băm Argon2 và JWT có thời hạn lưu trong cookie `HttpOnly`. Khi xử lý yêu cầu, API đọc lại trạng thái tài khoản cùng vai trò hiện hành; các tuyến ghi áp dụng bảo vệ CSRF bằng cách đối chiếu token giữa cookie và header, còn tuyến xác nhận nội bộ dùng bí mật riêng.
 
-Khách chỉ thao tác trên đơn của mình, quản lý cửa hàng bị giới hạn theo chi nhánh. Quản trị hạ tầng yêu cầu đúng danh tính admin bootstrap, không chỉ vai trò `admin`. Healthcheck sẵn sàng của API chỉ thử kết nối PostgreSQL.
+Khách chỉ thao tác trên đơn của mình, còn quản lý cửa hàng bị giới hạn theo chi nhánh. Quản trị hạ tầng đòi hỏi đúng danh tính admin bootstrap, không chỉ vai trò `admin`. Healthcheck sẵn sàng của API chỉ kiểm tra kết nối PostgreSQL.
 
 <a id="muc-4-2-3"></a>
 
 ### **4.2.3. Triển khai các module nghiệp vụ**
 
-Luồng mua trực tuyến đi từ tra cứu sản phẩm, chọn biến thể và cập nhật giỏ đến xem báo giá rồi checkout. Báo giá không tạo đơn. Khi checkout, dịch vụ kiểm tra lại giỏ, tồn và điều kiện áp dụng khuyến mãi, khóa các dòng cần cập nhật và ghi đơn, chi tiết, thanh toán, lịch sử trạng thái và biến động kho trong cùng giao dịch. Khóa idempotency giúp nhận lại kết quả checkout đã ghi thay vì tạo thêm đơn. Cơ chế retry chỉ áp dụng cho một số lỗi giao dịch PostgreSQL như deadlock; mất kết nối khi chưa rõ commit không phải lý do để tự gửi lại.
+Luồng mua trực tuyến đi qua các bước tra cứu sản phẩm, chọn biến thể, cập nhật giỏ hàng, xem báo giá và checkout, trong đó bước báo giá không tạo đơn. Tại bước checkout, dịch vụ kiểm tra lại giỏ hàng, tồn kho và điều kiện khuyến mãi, khóa các dòng cần cập nhật rồi ghi đơn hàng, chi tiết đơn, thanh toán, lịch sử trạng thái và biến động kho trong cùng một giao dịch. Khóa idempotency giúp trả về kết quả checkout đã ghi thay vì tạo đơn trùng; cơ chế retry chỉ áp dụng cho một số lỗi giao dịch PostgreSQL như deadlock và không tự gửi lại yêu cầu khi mất kết nối mà chưa rõ trạng thái commit.
 
-COD bắt đầu ở trạng thái xác nhận với thanh toán chờ; VietQR chỉ mô phỏng. Giao vận kiểm tra chuyển trạng thái và ghi lịch sử. Hủy đơn có thể hoàn tồn và hoàn tiền đã thu. Trả hàng qua yêu cầu, duyệt, nhận, kiểm hàng và xử lý hoàn; hàng chấp nhận trả về kho có bút toán tương ứng. Nhập hàng, điều chỉnh và bổ sung kho cập nhật cả tồn lẫn ledger. POS trừ tồn tại chi nhánh và tạo khóa nội bộ, không khử trùng yêu cầu do client gửi lại.
+COD khởi đầu ở trạng thái xác nhận với thanh toán chờ; VietQR chỉ mô phỏng. Giao vận kiểm tra chuyển trạng thái và ghi lịch sử. Hủy đơn có thể hoàn tồn và hoàn tiền đã thu. Trả hàng đi qua các bước yêu cầu, duyệt, nhận, kiểm hàng và xử lý hoàn; hàng đạt được trả về kho kèm bút toán tương ứng. Nhập hàng, điều chỉnh và bổ sung kho cập nhật cả số dư tồn lẫn ledger. POS trừ hàng trong kho của chi nhánh và tạo khóa nội bộ, không khử trùng yêu cầu client gửi lại.
 
 <a id="muc-4-3"></a>
 
-## **4.3. Xây dựng giao diện người dùng**
+## **4.3. Xây dựng Platform Console**
 
 <a id="muc-4-3-1"></a>
 
-### **4.3.1. Giao diện Console mô phỏng mua hàng (Streamlit)**
+### **4.3.1. Màn hình Mô phỏng API trên Console (Streamlit)**
 
-Console có tám kịch bản từ mua hàng đến giao vận, đổi trả và POS; runner gọi API thay vì ghi trực tiếp vào PostgreSQL. Cần nguồn đã có lược đồ, sản phẩm đang bán và đủ tồn; bước quản trị cần tài khoản riêng, giao hàng cần nhân viên giao hoạt động, POS cần tồn chi nhánh. Lượt online dùng khách mới và một SKU, lưu mã đơn rồi đọc lại đơn và giỏ để hậu kiểm.
+Console có tám kịch bản từ mua hàng đến giao vận, đổi trả và POS; runner gọi API thay vì ghi trực tiếp vào PostgreSQL. Hệ thống cần nguồn đã có lược đồ, sản phẩm đang bán và đủ tồn; bước quản trị cần tài khoản riêng, giao hàng cần nhân viên giao hoạt động, còn POS cần có hàng trong kho của chi nhánh bán. Lượt online dùng khách mới và một SKU, lưu mã đơn rồi đọc lại đơn và giỏ để hậu kiểm.
 
-Mỗi thư mục dữ liệu chỉ cho một lần mô phỏng hoạt động. Yêu cầu dừng có hiệu lực sau lượt đang chạy, không hoàn tác giao dịch đã ghi. Khi kết quả ghi không xác định, runner dừng các lượt sau và giữ định danh để tra cứu; không tự retry hay tiếp tục lần chạy cũ. Nhật ký phục vụ hậu kiểm, không thay dữ liệu nghiệp vụ. Console không tự kích hoạt Airflow; thay đổi chỉ đến Gold khi các tác vụ nạp và dựng mô hình tương ứng xử lý chúng.
+Cơ chế khóa ngăn chặn hai lượt mô phỏng chạy đồng thời trên cùng vùng trạng thái. Khi có yêu cầu dừng, hệ thống chờ lượt hiện tại kết thúc chứ không hoàn tác các giao dịch đã ghi; nếu gặp kết quả ghi không xác định, runner dừng các lượt kế tiếp và giữ lại định danh để tra cứu thay vì tự retry hoặc chạy tiếp lần cũ. Nhật ký chỉ phục vụ hậu kiểm chứ không thay thế dữ liệu nghiệp vụ, đồng thời Console không tự kích hoạt Airflow nên các thay đổi chỉ tới tầng Gold khi những tác vụ nạp và dựng mô hình tương ứng thực thi.
 
 <a id="muc-4-3-2"></a>
 
-### **4.3.2. Giao diện quản trị quyền Lakehouse (Streamlit)**
+### **4.3.2. Màn hình Quản trị quyền Lakehouse trên Console (Streamlit)**
 
-Admin bootstrap đăng nhập qua FastAPI, tạo catalog và gán quyền theo chuỗi principal → principal role → catalog role → đặc quyền. Console chỉ hiển thị liên kết trực tiếp; khi gỡ quyền phải kiểm tra đường thừa kế khác. MinIO không được quản trị tại đây.
+Tài khoản admin bootstrap đăng nhập qua FastAPI để tạo catalog và gán quyền theo chuỗi principal → principal role → catalog role → đặc quyền. Do Console chỉ hiển thị các liên kết trực tiếp, người quản trị cần kiểm tra thêm các đường thừa kế khác khi gỡ quyền; ngoài ra, giao diện này không quản trị MinIO.
 
-Bước cấp riêng chọn principal có credential đã lưu cho `batch-airflow`, `trino-reader` hoặc `trino-writer`. API ký yêu cầu gửi exporter nội bộ để ghi vào volume riêng. Thao tác được audit; principal đang được dùng không thể xóa. Khi đổi credential, kiểm tra lại trạng thái cấp rồi khởi động lại consumer.
+Ở bước cấp phát riêng, hệ thống chọn principal có credential đã lưu cho `batch-airflow`, `trino-reader` hoặc `trino-writer`, sau đó API ký yêu cầu chuyển thông tin xác thực qua dịch vụ nội bộ để từng workload nhận đúng quyền đã cấp. Mọi thao tác đều được ghi audit và hệ thống không cho phép xóa principal đang được sử dụng; khi thay đổi credential, cần kiểm tra lại trạng thái cấp phát rồi khởi động lại consumer.
 
 <a id="muc-4-4"></a>
 

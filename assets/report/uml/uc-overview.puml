@@ -10,7 +10,7 @@ actor "Quản trị viên\nnghiệp vụ" as QT
 actor "Kỹ sư dữ liệu" as KS
 actor "Quản trị nền tảng" as QN
 actor "Người xem BI" as BI
-rectangle "Hệ thống thương mại điện tử\nvà nền tảng dữ liệu D&K" {
+rectangle "Nền tảng dữ liệu D&K\nAPI nguồn và Lakehouse" {
   usecase "Mua hàng trực tuyến" as BUY
   usecase "Bán hàng tại quầy" as POS
   usecase "Quản lý tồn kho" as STOCK

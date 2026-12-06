@@ -8,6 +8,7 @@
  viewBox="0.00 0.00 928.60 675.60" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
 <g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(28.8 646.8)">
 <polygon fill="white" stroke="transparent" points="-28.8,28.8 -28.8,-646.8 899.8,-646.8 899.8,28.8 -28.8,28.8"/>
+<g id="history-generator-branch" aria-label="Nhánh bộ sinh lịch sử nạp trực tiếp vào PostgreSQL"><path fill="none" stroke="#475569" stroke-width="1.2" d="M390.5,-612 L390.5,-592"/><polygon fill="#475569" stroke="#475569" stroke-width="1" points="390.5,-587 387.5,-593 393.5,-593"/><text x="405" y="-594" text-anchor="start" font-family="DejaVu Sans" font-size="11" fill="#334155">Nạp trực tiếp</text><rect x="319" y="-636" width="143" height="24" rx="4" ry="4" fill="#f8fafc" stroke="#475569" stroke-width="1.2"/><text x="390.5" y="-619.5" text-anchor="middle" font-family="DejaVu Sans" font-size="13" fill="#0f172a">Bộ sinh lịch sử</text></g>
 <!-- 02035975c9c44e4c89a88e7cbc406296 -->
 <g id="node1" class="node">
 <title>02035975c9c44e4c89a88e7cbc406296</title>

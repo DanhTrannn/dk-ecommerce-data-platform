@@ -2,7 +2,7 @@
 !include _style.iuml
 title Sơ đồ hoạt động: dữ liệu đi qua các tầng Medallion
 start
-:Trích dòng nguồn theo sources.py (PyIceberg);
+:Trích theo hợp đồng dữ liệu (PyIceberg);
 :staging: bản trích xuất mới nhất, _ingested_at]
 :Ghi Bronze: thay cả bảng (init), ghi đè (danh mục), upsert theo khóa (giao dịch);
 :bronze: kiểu nguồn, dòng hiện tại, _is_deleted, _deleted_at]
