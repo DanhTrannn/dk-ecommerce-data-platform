@@ -27,16 +27,16 @@ def sync_schema(catalog, connection, table):
     return drift
 
 
-def load_bronze(catalog, table):
+def load_bronze(catalog, table, *, run=None):
     """Load the staged rows into Bronze: replace the table when a reload is pending, otherwise upsert.
 
     A reload replaces Bronze in one commit, keeping its deleted rows, so a failure leaves nothing half filled; the
     full load clears the pending flag afterwards.
     """
-    merge_bronze(catalog, table, full=bool(reload_pending(load_table(catalog, ("bronze", table.name)))))
+    merge_bronze(catalog, table, full=bool(reload_pending(load_table(catalog, ("bronze", table.name)))), run=run)
 
 
-def detect_deletes(catalog, connection, table, detected_at):
+def detect_deletes(catalog, connection, table, detected_at, *, run=None):
     """Flag the Bronze rows gone from the source, and stage the source rows Bronze lacks or has flagged.
 
     Detect flags its own table's Bronze directly: one writer per table, since parallel commits to a shared table
@@ -59,6 +59,6 @@ def detect_deletes(catalog, connection, table, detected_at):
                 for start in range(0, len(restored), CHUNK_ROWS)
                 for chunk in source_chunks(connection, table, keys=restored[start:start + CHUNK_ROWS])
             )
-        staged = write_staging(catalog, table, chunks, ingested_at)
+        staged = write_staging(catalog, table, chunks, ingested_at, run=run)
     print(f"SYNC table={table.name} deleted={flagged} restored={staged} reload={reload}", flush=True)
     return {"deleted": flagged, "restored": staged, "reload": reload}

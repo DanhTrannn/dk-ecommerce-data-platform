@@ -23,7 +23,7 @@ from lakehouse.utils.postgres import source_read_transaction
 from tasks.dbt import REFERENCE_GOLD, gold_dependencies
 
 SOURCE_CONN_ID = "oltp_postgres"
-# Emitted by each successful incremental run; the sync DAG runs on it, so the two never run at once.
+# Emitted at the end of each incremental run to trigger sync.
 OLTP_LOADED = Asset("lakehouse_oltp_loaded")
 
 
@@ -36,7 +36,11 @@ def create_schema():
         create_oltp_schema(iceberg_catalog(), connection)
 
 
-def staging_full(table, dag_run):
+def staging_run(ti):
+    return f"{ti.dag_id}/{ti.run_id}" if ti is not None else None
+
+
+def staging_full(table, dag_run, ti=None):
     with source_connection() as connection:
         extract_table(
             iceberg_catalog(),
@@ -44,10 +48,11 @@ def staging_full(table, dag_run):
             TABLES_BY_NAME[table],
             datetime.now(UTC),
             created_before=dag_run.run_after.isoformat(),
+            run=staging_run(ti),
         )
 
 
-def staging_incremental(table, data_interval_start=None, data_interval_end=None, dag_run=None):
+def staging_incremental(table, data_interval_start=None, data_interval_end=None, dag_run=None, ti=None):
     if data_interval_start is None or data_interval_end is None:
         raise ValueError("An incremental run needs a data interval: let the schedule run it, or use `airflow backfill create`")
     if data_interval_start >= data_interval_end:
@@ -79,6 +84,7 @@ def staging_incremental(table, data_interval_start=None, data_interval_end=None,
             start=start.isoformat(),
             end=data_interval_end.isoformat(),
             replay=replay,
+            run=staging_run(ti),
         )
 
 
@@ -87,37 +93,37 @@ def schema(table):
         sync_schema(iceberg_catalog(), connection, TABLES_BY_NAME[table])
 
 
-def detect(table, dag_run):
+def detect(table, dag_run, ti=None):
     with source_connection() as connection:
-        detect_deletes(iceberg_catalog(), connection, TABLES_BY_NAME[table], dag_run.run_after)
+        detect_deletes(iceberg_catalog(), connection, TABLES_BY_NAME[table], dag_run.run_after, run=staging_run(ti))
 
 
-def bronze_sync(table):
-    load_bronze(iceberg_catalog(), TABLES_BY_NAME[table])
+def bronze_sync(table, ti=None):
+    load_bronze(iceberg_catalog(), TABLES_BY_NAME[table], run=staging_run(ti))
 
 
-def bronze_full(table):
+def bronze_full(table, ti=None):
     table = TABLES_BY_NAME[table]
-    merge_bronze(iceberg_catalog(), table, full=True)
+    merge_bronze(iceberg_catalog(), table, full=True, run=staging_run(ti))
 
 
-def bronze_incremental(table):
-    merge_bronze(iceberg_catalog(), TABLES_BY_NAME[table], full=False)
+def bronze_incremental(table, ti=None):
+    merge_bronze(iceberg_catalog(), TABLES_BY_NAME[table], full=False, run=staging_run(ti))
 
 
-def bronze_overwrite(table):
-    overwrite_bronze(iceberg_catalog(), TABLES_BY_NAME[table])
+def bronze_overwrite(table, ti=None):
+    overwrite_bronze(iceberg_catalog(), TABLES_BY_NAME[table], run=staging_run(ti))
 
 
 def purge(table):
     purge_bronze(iceberg_catalog(), TABLES_BY_NAME[table])
 
 
-def reconcile(table, dag_run):
+def reconcile(table, dag_run, ti=None):
     table = TABLES_BY_NAME[table]
     with source_connection() as connection, source_read_transaction(connection):
         source = source_reconciliation(connection, table, dag_run.run_after.isoformat())
-    reconcile_table(iceberg_catalog(), table, source)
+    reconcile_table(iceberg_catalog(), table, source, run=staging_run(ti))
 
 
 def maintain(action, full_load=None):

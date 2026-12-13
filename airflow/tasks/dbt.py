@@ -1,8 +1,9 @@
 import re
 from pathlib import Path
 
-from airflow.providers.standard.operators.bash import BashOperator
 from airflow.sdk import TaskGroup
+
+from tasks.coordination import PipelineBashOperator
 
 DBT_PROJECT = Path("/opt/project/dbt")
 GOLD_TESTS = "path:tests/oltp"
@@ -55,7 +56,7 @@ def gold_task_group(full_refresh, reference=None):
         graph, seeds = gold_dependencies(), gold_seeds()
         nodes = [node for node in graph if reference is None or (node in REFERENCE_GOLD) == reference]
         models = {
-            node: BashOperator(
+            node: PipelineBashOperator(
                 task_id=node,
                 bash_command=dbt_command("seed", node) if node in seeds else dbt_command("build", node) + refresh,
                 env=dbt_env(node),
@@ -69,7 +70,7 @@ def gold_task_group(full_refresh, reference=None):
                 if ref in models:
                     models[ref] >> models[node]
         if not reference:
-            list(models.values()) >> BashOperator(
+            list(models.values()) >> PipelineBashOperator(
                 task_id="tests",
                 bash_command=dbt_command("test", GOLD_TESTS),
                 env=dbt_env("tests"),

@@ -126,10 +126,10 @@ def full_load_tombstones(catalog, target, table, schema):
     return align_arrow(rows.to_arrow(), schema)
 
 
-def merge_bronze(catalog, table, *, full):
+def merge_bronze(catalog, table, *, full, run=None):
     target = load_table(catalog, ("bronze", table.name))
     schema = target.schema().as_arrow()
-    reader = staging_rows(catalog, table)
+    reader = staging_rows(catalog, table, run=run)
     transform = lambda rows: with_values(align_arrow(rows, schema), {"_is_deleted": False, "_deleted_at": None})  # noqa: E731
     if full:
         tombstones = full_load_tombstones(catalog, target, table, schema)
@@ -144,7 +144,7 @@ def merge_bronze(catalog, table, *, full):
     return written
 
 
-def overwrite_bronze(catalog, table):
+def overwrite_bronze(catalog, table, *, run=None):
     """Replace a reference table with the staged snapshot in one commit; rows gone from the source are dropped.
 
     A row whose values did not change keeps its `_ingested_at`, so the facts that watch it recompute only the keys
@@ -152,7 +152,7 @@ def overwrite_bronze(catalog, table):
     """
     target = load_table(catalog, ("bronze", table.name))
     schema = target.schema().as_arrow()
-    staged = align_arrow(staging_rows(catalog, table).read_all(), schema)
+    staged = align_arrow(staging_rows(catalog, table, run=run).read_all(), schema)
     staged = with_values(staged, {"_is_deleted": False, "_deleted_at": None})
     if target.current_snapshot() is not None and staged.num_rows:
         compared = [name for name in schema.names if name != table.pk and (not name.startswith("_") or name == "_is_deleted")]
