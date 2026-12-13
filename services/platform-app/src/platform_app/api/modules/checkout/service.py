@@ -14,7 +14,7 @@ from platform_app.api.core.errors import (
     AppError,
     auth_required,
 )
-from platform_app.api.core.ids import new_order_number, new_payment_reference, uuid7
+from platform_app.api.core.ids import derived_idempotency_key, new_order_number, new_payment_reference, uuid7
 from platform_app.api.db.uow import run_in_transaction
 from platform_app.api.models.cart import Cart, CartItem
 from platform_app.api.models.catalog import Category, Product, ProductVariant
@@ -227,7 +227,7 @@ def checkout(customer_id: int, idempotency_key: str, payload: CheckoutRequest) -
         confirmed_at = now if is_cod else None
         payment_status = "pending" if is_cod else "succeeded"
         history_to_status = "confirmed" if is_cod else "paid"
-        history_idempotency_key = f"{idempotency_key[:54]}:conf" if is_cod else f"{idempotency_key[:54]}:paid"
+        history_idempotency_key = derived_idempotency_key("checkout", idempotency_key)
 
         shipping_city_id = None
         if payload.shipping_city_code is not None:

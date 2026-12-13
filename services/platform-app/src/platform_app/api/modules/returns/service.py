@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from platform_app.api.core.errors import INVALID_STATE_TRANSITION, VALIDATION_ERROR, AppError, not_found
+from platform_app.api.core.ids import derived_idempotency_key
 from platform_app.api.models.customer import CustomerCredential
 from platform_app.api.models.inventory import Inventory
 from platform_app.api.models.inventory_tx import InventoryTransaction
@@ -421,7 +422,7 @@ def inspect_and_resolve_admin_return(
                     public_id=uuid4(),
                     payment_id=payment.payment_id,
                     return_id=return_req.return_id,
-                    refund_idempotency_key=f"ref:{idempotency_key[:58]}",
+                    refund_idempotency_key=derived_idempotency_key("return_refund", return_code, idempotency_key),
                     status="succeeded",
                     amount_vnd=amount,
                     reason=f"Hoàn tiền yêu cầu {return_req.return_code}"[:500],
@@ -461,7 +462,7 @@ def inspect_and_resolve_admin_return(
                 from_status=from_status,
                 to_status="returned",
                 transition_source="admin_return",
-                transition_idempotency_key=f"ret:{idempotency_key[:58]}",
+                transition_idempotency_key=derived_idempotency_key("return_history", return_code, idempotency_key),
                 transitioned_at=now,
             )
         )

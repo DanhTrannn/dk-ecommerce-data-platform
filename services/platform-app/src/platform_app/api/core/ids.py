@@ -1,3 +1,5 @@
+import hashlib
+import json
 import secrets
 import time
 from datetime import UTC, datetime
@@ -31,3 +33,7 @@ def new_payment_reference() -> str:
 
 def new_request_id() -> str:
     return uuid7().hex
+
+
+def derived_idempotency_key(operation: str, *parts: str) -> str:
+    return hashlib.sha256(json.dumps((operation, *parts), separators=(",", ":")).encode()).hexdigest()

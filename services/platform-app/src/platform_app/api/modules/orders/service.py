@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from platform_app.api.common.pagination import decode_cursor, encode_cursor
@@ -13,7 +13,7 @@ from platform_app.api.core.errors import (
     AppError,
     not_found,
 )
-from platform_app.api.core.ids import uuid7
+from platform_app.api.core.ids import derived_idempotency_key, uuid7
 from platform_app.api.db.uow import run_in_transaction
 from platform_app.api.models.catalog import Product, ProductVariant
 from platform_app.api.models.customer import Customer
@@ -648,8 +648,27 @@ def cancel_order(
 
 def _make_transition_key(order_number: str, action: str, idempotency_key: str | None) -> str:
     if idempotency_key and idempotency_key.strip():
-        return f"{idempotency_key.strip()[:50]}:{action[:13]}"
+        return derived_idempotency_key("delivery", action, idempotency_key.strip())
     return f"{action[:10]}:{order_number[:20]}:{uuid7().hex[:30]}"[:64]
+
+
+def _legacy_delivery_key(action: str, key: str) -> str:
+    return f"{key.strip()[:50]}:{action[:13]}"
+
+
+def _delivery_history(
+    db: Session, order_id: int, action: str, key: str, transition_key: str,
+) -> OrderStatusHistory | None:
+    column = OrderStatusHistory.transition_idempotency_key
+    return db.scalar(
+        select(OrderStatusHistory)
+        .where(or_(
+            column == transition_key,
+            and_(OrderStatusHistory.order_id == order_id, column == _legacy_delivery_key(action, key)),
+        ))
+        .order_by((column == transition_key).desc())
+        .limit(1)
+    )
 
 
 def dispatch_order(
@@ -667,11 +686,7 @@ def dispatch_order(
 
     transition_key = _make_transition_key(order_number, "disp", idempotency_key)
     if idempotency_key:
-        existing_history = db.execute(
-            select(OrderStatusHistory).where(
-                OrderStatusHistory.transition_idempotency_key == transition_key
-            )
-        ).scalar_one_or_none()
+        existing_history = _delivery_history(db, order.order_id, "disp", idempotency_key, transition_key)
         if existing_history is not None:
             if existing_history.order_id != order.order_id or existing_history.to_status != "shipping":
                 raise AppError(
@@ -761,11 +776,7 @@ def deliver_order(
 
     transition_key = _make_transition_key(order_number, "deliver", idempotency_key)
     if idempotency_key:
-        existing_history = db.execute(
-            select(OrderStatusHistory).where(
-                OrderStatusHistory.transition_idempotency_key == transition_key
-            )
-        ).scalar_one_or_none()
+        existing_history = _delivery_history(db, order.order_id, "deliver", idempotency_key, transition_key)
         if existing_history is not None:
             if existing_history.order_id != order.order_id or existing_history.to_status != "delivered":
                 raise AppError(
@@ -865,11 +876,7 @@ def fail_delivery_order(
 
     transition_key = _make_transition_key(order_number, "fail", idempotency_key)
     if idempotency_key:
-        existing_history = db.execute(
-            select(OrderStatusHistory).where(
-                OrderStatusHistory.transition_idempotency_key == transition_key
-            )
-        ).scalar_one_or_none()
+        existing_history = _delivery_history(db, order.order_id, "fail", idempotency_key, transition_key)
         if existing_history is not None:
             if existing_history.order_id != order.order_id or existing_history.to_status != "failed_delivery":
                 raise AppError(
@@ -916,10 +923,19 @@ def fail_delivery_order(
             status_code=409,
         )
 
-    existing_attempt = db.execute(
-        select(ShipmentAttempt).where(ShipmentAttempt.idempotency_key == transition_key)
-    ).scalar_one_or_none()
+    attempt_key = ShipmentAttempt.idempotency_key
+    attempt_match = attempt_key == transition_key
+    if idempotency_key:
+        attempt_match = or_(attempt_match, and_(
+            ShipmentAttempt.shipment_id == shipment.shipment_id,
+            attempt_key == _legacy_delivery_key("fail", idempotency_key),
+        ))
+    existing_attempt = db.scalar(
+        select(ShipmentAttempt).where(attempt_match).order_by((attempt_key == transition_key).desc()).limit(1)
+    )
     if existing_attempt is not None:
+        if existing_attempt.shipment_id != shipment.shipment_id:
+            raise AppError(IDEMPOTENCY_CONFLICT, "Idempotency key đã được dùng cho request khác.", status_code=409)
         recorded_attempt = existing_attempt.attempt_number
         return OrderTransitionResponse(
             order_number=order.order_number,
