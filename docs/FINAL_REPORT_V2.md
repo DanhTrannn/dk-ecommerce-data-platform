@@ -196,6 +196,11 @@ Bộ minh chứng riêng đi kèm báo cáo cung cấp số liệu đối soát,
 - [Hình 4.26. Khởi tạo lại sau khi phát hiện đơn đến muộn](#hinh-4-26)
 - [Hình 4.27. Thời gian đến mốc bán hàng trên preset 1m](#hinh-4-27)
 - [Hình 4.28. Thời gian trích và ghi PostgreSQL → Iceberg Staging qua ba lần lặp trên preset 100k](#hinh-4-28)
+- [Hình 4.29. Bốn lượt chạy nghiệm thu trên preset 1m](#hinh-4-29)
+- [Hình 4.30. Kết quả năm phép kiểm Gold của lượt dựng lại lịch sử](#hinh-4-30)
+- [Hình 4.31. Sự kiện công bố Gold kích hoạt lượt đồng bộ](#hinh-4-31)
+- [Hình 4.32. Kỳ Gold đang phục vụ dashboard Doanh thu bán lẻ](#hinh-4-32)
+- [Hình 4.33. Đối soát tiền hoàn sau đồng bộ trên preset 1m](#hinh-4-33)
 
 <a id="danh-muc-bang"></a>
 
@@ -1872,7 +1877,7 @@ Dữ liệu đầu ra cho phép kiểm chứng độc lập từng ranh giới c
 
 ### **4.8.1. Đánh giá kết quả đạt được của đề tài**
 
-**Đối chiếu thiết kế.** Luồng OLTP nạp theo lô 19 trên 28 bảng nguồn; dbt trên Trino xây dựng 7 bảng chiều, 6 bảng sự kiện nghiệp vụ và 14 mart Gold. Trên Superset, hệ thống khai báo 8 dashboard, 67 biểu đồ cùng 24 tập dữ liệu gắn với biểu đồ. Hệ thống thực hiện đối soát khi nạp ban đầu và kiểm tra khóa từ Bronze sang Silver, trong khi các kiểm tra liên bảng ở cuối tầng Gold chỉ dừng ở mức cảnh báo. Cấu hình hiện hành phân tách quyền lưu trữ, quyền truy vấn và phạm vi dòng dữ liệu BI theo từng cửa hàng.
+**Đối chiếu thiết kế.** Luồng OLTP nạp theo lô 19 trên 28 bảng nguồn; dbt trên Trino xây dựng 7 bảng chiều, 6 bảng sự kiện nghiệp vụ và 14 mart Gold. Bản dashboard dùng trong đợt chụp lịch sử có 8 dashboard, 67 biểu đồ và 24 tập dữ liệu gắn với biểu đồ. Bản nghiệm thu ngày 13/12/2026 có 75 biểu đồ, gồm các thẻ kỳ Gold đã đối soát. Hệ thống đối soát khi nạp ban đầu và kiểm tra khóa từ Bronze sang Silver. Các phép kiểm cuối Gold từng chỉ phát cảnh báo ở lượt thử cũ; ở bản nghiệm thu, phép kiểm không đạt sẽ chặn công bố kỳ mới cho BI. Quyền lưu trữ, quyền truy vấn và phạm vi dòng dữ liệu BI được kiểm soát riêng.
 
 **Truy vấn đối soát và chụp dashboard.** Trên môi trường Superset cô lập, toàn bộ tám dashboard đều tải và hiển thị dữ liệu tại các khung hình đã chọn. Để kiểm chứng các chỉ tiêu lựa chọn, truy vấn Trino chạy trực tiếp trên bản sao Iceberg và giữ nguyên giá trị tiền tệ theo đơn vị VND trước khi làm tròn. Cụ thể, đơn đặt đọc từ mart theo ngày đặt, doanh thu đọc theo ngày ghi nhận, tỷ lệ giao đúng hạn tính theo ngày kết thúc giao, còn giá trị tồn kho lấy theo số dư tại đúng ngày chốt. Các số đo bên dưới phản ánh dữ liệu mô phỏng của preset 1m, không đại diện cho doanh số hay hoạt động vận hành thực tế của cửa hàng. Bộ minh chứng lưu kèm số liệu Trino trước làm tròn, phạm vi dữ liệu, phiên bản môi trường và mã kiểm tra của tám ảnh chụp.
 
@@ -2033,9 +2038,9 @@ Trước khi sử dụng số liệu của một kỳ, cần đối chiếu th�
 | PostgreSQL → Staging khi khởi tạo | Sai số dòng, tổng tiền hoặc sổ kho làm chặn toàn bộ nhóm nạp Bronze. | Đọc kết quả đối soát theo bảng trên Airflow. Nếu lệch, xác định mốc cắt và giao dịch nguồn có thể đã thay đổi giữa hai lần đọc. |
 | Bronze → Silver | Sai tập khóa làm thất bại tác vụ kiểm tra và chặn Gold phụ thuộc. | So tập khóa, số dòng thiếu hoặc thừa và trạng thái xóa mềm của bảng liên quan; không chỉ so tổng số dòng. |
 | Danh mục và giao dịch → Gold | Luồng tăng dần chờ nạp danh mục thành công đúng kỳ trước khi dựng Gold. | Đọc ngày logic, hai biên kỳ và thứ tự kết thúc của luồng danh mục, cảm biến chờ và tác vụ Gold đầu tiên. |
-| Chất lượng cuối Gold | Các phép kiểm dbt cuối Gold cảnh báo khi số liệu lệch; không hoàn tác những bảng đã ghi. | Đọc kết quả từng phép kiểm; đối chiếu lại số đơn, doanh thu hoặc tồn theo cùng ngày và nhóm nghiệp vụ nếu có cảnh báo. |
+| Chất lượng cuối Gold | Kết quả không đạt chặn công bố kỳ mới; các bảng đã ghi không bị hoàn tác, nhưng BI tiếp tục đọc bản đã công bố trước đó. | Đọc kết quả từng phép kiểm; đối chiếu số đơn, doanh thu hoặc tồn theo cùng kỳ và nhóm nghiệp vụ trước khi công bố lại. |
 | Độ mới kỹ thuật theo bảng | Dashboard vận hành hiển thị lần nạp Bronze và lần commit Iceberg gần nhất của từng mart. | Dùng các mốc này cùng trạng thái Airflow để khoanh vùng chặng cập nhật chậm; không suy ra dữ liệu của kỳ đã đủ. |
-| Kỳ gần nhất đã đối soát đạt | Tiêu chí nghiệm thu thủ công trong báo cáo, chưa có chỉ tiêu tự động trên dashboard. | Ghi mã lượt, cửa sổ, thời điểm kiểm và kết quả nguồn–Gold. Nếu một bảng vừa có snapshot mới nhưng chưa khớp nguồn, chưa nâng mốc nghiệm thu của kỳ. |
+| Kỳ Gold đang phục vụ BI | Dashboard hiển thị kỳ Gold đã công bố, thời điểm đối soát và trạng thái độ mới; thẻ không đổi theo bộ lọc ngày của các KPI. | So mốc trên thẻ với lượt công bố và kết quả đối soát nguồn–Gold. Snapshot mới không đủ để xác nhận một kỳ mới đã đạt. |
 
 Khi theo dõi vận hành, cần tách bạch mốc độ mới kỹ thuật với mốc dữ liệu đã đối soát. Chẳng hạn, một bảng mart vừa dựng lại vẫn có thể thiếu đơn hàng mang mốc cập nhật của kỳ cũ nếu giao dịch đó chỉ được commit sau thời điểm trích xuất; ngược lại, một kỳ không phát sinh nghiệp vụ không thể bị xem là lỗi chỉ vì số dòng dữ liệu không tăng.
 
@@ -2159,7 +2164,39 @@ Ban đầu Trino không khởi động được do bản Jetty trong image sandb
 
 Ngày 13/12/2026, lượt dựng lại lịch sử số 13 trên môi trường triển khai chính đạt 112/112 tác vụ. Số dòng, khóa và tổng giá trị tại Silver khớp PostgreSQL cho 1.147.317 đơn và 4.218.889 dòng chi tiết đơn. Hai luồng nạp cùng kỳ tiếp theo đạt 31/31 tác vụ danh mục (lượt 14) và 66/66 tác vụ tăng dần (lượt 15); luồng đồng bộ nhận đúng sự kiện công bố của lượt 15 và đạt 84/84 tác vụ (lượt 16). Cả bốn lượt hoàn tất ngay lần đầu, gồm ba bước bảo trì mỗi lượt. Năm phép kiểm Gold đều đạt ở ba lượt có tạo và công bố Gold. Kỳ nạp thử từ 03:00 ngày 12/12 đến trước 03:00 ngày 13/12/2026 theo giờ Việt Nam không có giao dịch mới, nên kết quả xác nhận điều phối và tính nhất quán của dữ liệu hiện có, không đại diện cho độ trễ dưới tải.
 
+Hình 4.29–4.31 được chụp từ giao diện Airflow mở bản sao chỉ đọc của các lượt trên môi trường triển khai chính. Đây là trạng thái và nhật ký lưu lại của ngày 13/12/2026, không phải lượt chạy mới.
+
+<a id="hinh-4-29"></a>
+
+![Bảng Dag Runs hiển thị bốn lượt khởi tạo, nạp danh mục, nạp tăng dần và đồng bộ ở trạng thái Success.](../assets/report/verification-main-p0-runs.png)
+
+*Hình 4.29. Bốn lượt chạy nghiệm thu trên preset 1m. Lượt dựng lại chạy thủ công, hai lượt nạp chạy bù cùng kỳ và lượt đồng bộ được kích hoạt bằng sự kiện. Các mốc hiển thị theo giờ Việt Nam.*
+
+<a id="hinh-4-30"></a>
+
+![Nhật ký tác vụ kiểm tra Gold ghi năm phép kiểm đạt, gồm đối chiếu tồn kho với sổ kho và đối chiếu các bảng tổng hợp bán hàng.](../assets/report/verification-main-p0-gold.png)
+
+*Hình 4.30. Kết quả năm phép kiểm Gold của lượt dựng lại lịch sử. Nhật ký dbt ghi 5 phép kiểm đạt, không có cảnh báo, lỗi hoặc phép kiểm bị bỏ qua.*
+
+<a id="hinh-4-31"></a>
+
+![Màn hình Airflow ghi sự kiện lúc 21:39:05 từ luồng nạp tăng dần và lượt đồng bộ được kích hoạt.](../assets/report/verification-main-p0-asset.png)
+
+*Hình 4.31. Sự kiện công bố Gold kích hoạt lượt đồng bộ. Bản ghi lúc 21:39:05 ngày 13/12/2026 theo giờ Việt Nam liên kết lượt nạp tăng dần số 15 với lượt đồng bộ số 16. Phép đối chiếu dữ liệu sau đồng bộ được trình bày riêng bên dưới.*
+
+<a id="hinh-4-32"></a>
+
+![Thẻ kỳ Gold của dashboard Doanh thu bán lẻ hiển thị ngày nghiệp vụ 13/12/2026, công bố lúc 21:42 giờ Việt Nam, trạng thái Đã đối soát.](../assets/report/verification-main-p0-bi-publication.png)
+
+*Hình 4.32. Kỳ Gold đang phục vụ dashboard Doanh thu bán lẻ. Ảnh chụp thẻ Superset ở chế độ mở rộng trên môi trường triển khai chính. Thẻ hiển thị mốc công bố của lượt đồng bộ số 16: 21:42 ngày 13/12/2026 theo giờ Việt Nam.*
+
 Trên nguồn lịch sử có 25.562 khoản hoàn đủ điều kiện ghi nhận, tổng 5.542.321.700 VND. Trước nạp hằng ngày và sau đồng bộ, hai bảng tổng hợp BI đều khớp PostgreSQL ở cả 360 nhóm ngày hoàn, kênh và cửa hàng. Đọc lại cấu hình BI xác nhận tám dashboard, 75 biểu đồ và tám thẻ kỳ đã đối soát; tài khoản quản lý bán hàng đọc được thẻ trên dashboard được cấp, không đọc được dashboard quản trị. Vai trò quản lý cửa hàng được kiểm riêng trên bản sao, không phải trên môi trường triển khai chính.
+
+<a id="hinh-4-33"></a>
+
+![Terminal hiển thị PostgreSQL và hai mart BI đều có 360 nhóm hoàn tiền, tổng 5.542.321.700 VND mỗi nguồn và không có nhóm lệch.](../assets/report/verification-main-p0-refund-reconciliation.png)
+
+*Hình 4.33. Đối soát tiền hoàn sau đồng bộ trên preset 1m. Ảnh chụp kết quả truy vấn chỉ đọc trên môi trường triển khai chính: so từng nhóm theo ngày hoàn, kênh và cửa hàng, không phát hiện nhóm thiếu hoặc lệch tiền giữa PostgreSQL và hai bảng tổng hợp BI.*
 
 Các phép thử chủ động trên bản sao 1m cho thấy giao dịch mới đến muộn được nạp bù đúng một lần; cập nhật đến muộn của đơn đã có được thu lại trong cửa sổ đọc lùi. Khi ngắt ghi Staging, bản dữ liệu trước đó vẫn đọc được; khi một bảng tổng hợp Gold lỗi, BI giữ kỳ đã công bố và chỉ chuyển kỳ sau khi phục hồi và đối soát. Các ca gây lỗi này không được thực hiện trên môi trường triển khai chính.
 
