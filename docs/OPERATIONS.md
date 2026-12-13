@@ -49,8 +49,8 @@ SELECT sum(net_revenue_vnd), sum(gross_profit_vnd) FROM lakehouse.gold.mart_sale
 | `staging.<bảng>` hoặc `schema.<bảng>` lỗi `SchemaChanged ... dropped` | Cột đang nạp đã bị bỏ ở nguồn | Bỏ cột khỏi `sources.py`, model Silver và các model Gold dùng nó, rồi **Clear** task. Bronze giữ cột cũ làm lịch sử |
 | `SchemaChanged ... incompatible` | Cột đổi loại (số ↔ chữ…) | Sửa model Silver theo kiểu mới. Iceberg không đổi được loại cột, nên phải xoá bảng Bronze đó rồi chạy init (cần duyệt; mất lịch sử xoá mềm của bảng) |
 | `staging.<bảng>` lỗi giá trị vượt kiểu, nhắc `lakehouse_oltp_sync` | Nguồn đã nới kiểu, sync chưa chạy | Trigger tay `lakehouse_oltp_sync`, rồi **Clear** task incremental |
-| `staging.<bảng>` báo thiếu data interval | Trigger tay DAG incremental | Để lịch chạy |
-| Cần nạp lại các ngày đã qua | DAG incremental không backfill | Chạy `lakehouse_oltp_init` |
+| `staging.<bảng>` báo thiếu data interval | Trigger tay DAG incremental không có kỳ hợp lệ | Chạy theo lịch hoặc chọn kỳ đã kết thúc bằng Backfill |
+| Cần nạp bù dữ liệu đến ngoài cửa sổ đọc lùi | Giao dịch thuộc kỳ cũ mới xuất hiện trong nguồn | Backfill `lakehouse_oltp_full_daily` và `lakehouse_oltp_incremental_daily` cùng logical date; so `data_interval_start` và `data_interval_end` của hai lượt rồi đối soát khóa và KPI. Dùng init khi phải dựng lại toàn bộ lịch sử |
 | `wait_full_daily` chờ lâu hoặc đỏ | Run `lakehouse_oltp_full_daily` cùng ngày chưa xong, lỗi hoặc DAG đang tạm dừng | Bật hoặc sửa run full daily cùng ngày; sensor tự chạy tiếp, hoặc **Clear** `wait_full_daily` |
 | Dòng đã xoá ở nguồn vẫn sống ở Gold sau purge | Purge chạy khi lần sync trước chưa xong | Chạy `lakehouse_oltp_init` |
 | `reconcile.<bảng>` lỗi `ReconciliationFailed` | Bản trích xuất lệch nguồn tại mốc chạy (số dòng, tổng tiền, sổ kho); Bronze chưa đổi | Xem log, **Clear** `staging.<bảng>` kèm downstream |
@@ -97,6 +97,13 @@ Kiểm tra sau khi cấp quyền:
 - Mở SQL Editor bằng tài khoản toàn chuỗi đã chọn bật SQL Lab. Hai mart được phép phải truy vấn được; bảng giao dịch thô và tài khoản quản lý chi nhánh phải bị từ chối. Sau khi thu hồi, thử gửi truy vấn mới trong chính phiên đang mở.
 
 ## 5. Bảo trì Iceberg
+
+### Xác nhận một kỳ nạp
+
+1. Ghi mã lượt, logical date, hai đầu cửa sổ và trạng thái từng DAG. Kiểm tra năm phép thử Gold, mốc công bố và số lần chạy từng tác vụ; không suy từ trạng thái `healthy` của container.
+2. Đối chiếu hai mart BI đã công bố qua danh tính chỉ đọc với nguồn PostgreSQL theo cùng kỳ. Nếu Gold lỗi trước công bố, kiểm tra BI còn phục vụ mốc cũ. Không truy vấn mart thô để xác nhận số liệu mà BI đang hiển thị.
+3. Đối chiếu sự kiện `OLTP_LOADED` do `gold.publish` phát với lượt `lakehouse_oltp_sync` tiêu thụ sự kiện đó. Sync phải chờ lượt ghi trước kết thúc mới nhận khóa. Một lần công bố Gold thành công không chứng minh bảo trì thành công; ghi riêng trạng thái `optimize`, `expire` và `orphan`.
+4. Nếu nghi lỗi đọc đối tượng, giữ nguyên bản ghi task, query ID, tên bảng và snapshot để điều tra. Sao lưu trước khi dựng lại; không bỏ kiểm checksum, xoá thủ công tệp Iceberg hay chạy purge để làm mất dấu lỗi.
 
 Nhóm `maintenance` chạy cuối các DAG init, full daily, incremental và sync; full daily chỉ bảo trì bảng danh mục, incremental và sync chỉ bảo trì bảng giao dịch, init bảo trì tất cả. Mọi task chạy `ALTER TABLE … EXECUTE` qua Trino bằng tài khoản `lakehouse_maintainer` (chỉ có `SELECT`, không ghi dòng hay xoá bảng được).
 
