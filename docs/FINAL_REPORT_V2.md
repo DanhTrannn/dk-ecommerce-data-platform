@@ -1840,7 +1840,7 @@ Bốn mức quy mô 100k, 1m, 10m và 50m dùng chung bộ quy luật cho 12 th�
 
 Quá trình đối soát sau nạp chỉ thực hiện thao tác đọc, không chỉnh sửa dữ liệu để ép khớp kỳ vọng. Nhóm kiểm tra hành vi đánh giá số đơn trên mỗi khách có mua, khoảng cách ở nhóm hai đơn, tỷ trọng lượng bán của nhóm sản phẩm dẫn đầu, số sản phẩm mỗi giỏ và tỷ lệ đơn ngày sale. Nhóm kiểm tra vòng đời chọn mẫu số theo đúng điều kiện phát sinh, chẳng hạn chỉ đo kết quả hậu mãi trên các đơn đã đủ thời gian phát sinh sự kiện thay vì xem đơn mới đặt gần ngày chốt là không bao giờ trả hàng. Trong khi đó, nhóm kiểm tra sổ kho đối chiếu số dư với tổng tồn đầu cộng biến động, rà soát tồn âm theo thời gian và xác nhận mọi biến động đều có chứng từ tham chiếu.
 
-Bảng 4.3 tách biệt mục tiêu cấu hình với kết quả kiểm tra đã ghi nhận; đây là số liệu lịch sử của bộ sinh khi chạy trên PostgreSQL cục bộ, không phải thử nghiệm mới cho báo cáo hay kết quả kiểm thử toàn bộ Lakehouse.
+Bảng 4.3 đối chiếu mục tiêu cấu hình với kết quả kiểm tra lịch sử của bộ sinh trên PostgreSQL cục bộ. Bảng chỉ liệt kê các mức đã có kết quả.
 
 <a id="bang-4-3"></a>
 
@@ -1848,12 +1848,11 @@ Bảng 4.3 tách biệt mục tiêu cấu hình với kết quả kiểm tra đ�
 
 | Mức | Khách có mua | Đơn online kỳ vọng | Kết quả kiểm tra đã ghi nhận |
 |---|---:|---:|---|
-| 100k | 26.000 | Khoảng 100.000 | 20/22 kiểm tra đạt; cả bốn kiểm tra sổ kho đạt |
+| 100k | 26.000 | Khoảng 100.000 | 20/22 đạt, gồm 4/4 kiểm tra sổ kho. R03 và R05 vượt dung sai. |
 | 1m | 260.000 | Khoảng 1.000.000 | 22/22 kiểm tra đạt |
 | 10m | 2.600.000 | Khoảng 10.000.000 | 22/22 kiểm tra đạt |
-| 50m | 13.000.000 | Khoảng 50.000.000 | Có cấu hình; chưa có kết quả đo được ghi nhận |
 
-Ở mức 100k, nhóm 10% sản phẩm bán chạy chiếm 60,88% lượng bán so với kỳ vọng 52,73%, chênh lệch 8,15 điểm phần trăm và vượt dung sai 8 điểm; đồng thời tỷ lệ đơn ngày sale đạt 7,226 lần mức ngày tham chiếu so với kỳ vọng 6,390, vượt dung sai tương đối 12%. Hai sai lệch này thuộc kết quả đối soát phân phối và không đồng nghĩa sổ kho bị sai; ngược lại, việc vượt qua toàn bộ kiểm tra sổ kho cũng không chứng minh mô hình đã tái hiện chính xác hành vi mua.
+Ở mức 100k, R03 đo nhóm 10% sản phẩm bán chạy chiếm 60,88% lượng bán so với kỳ vọng 52,73%. Chênh lệch 8,15 điểm phần trăm vượt dung sai 8 điểm. R05 đo số đơn online ngày sale cao gấp 7,226 lần mức tham chiếu, so với kỳ vọng 6,390 lần. Sai lệch tương đối 13,08% vượt dung sai 12%. Cả hai phép kiểm đánh giá độ khớp của phân phối hành vi mua.
 
 Dữ liệu đầu ra cho phép kiểm chứng độc lập từng ranh giới của Lakehouse: một đơn mới đặt được tính vào chỉ tiêu đếm theo ngày đặt nhưng chưa đóng góp doanh thu; một lần hoàn tiền chỉ làm thay đổi đúng kỳ ghi nhận khoản hoàn; và tồn cuối ngày có thể tính lại từ sổ kho theo từng vị trí và biến thể. Tuy nhiên, các lượt kiểm tra ở nguồn chỉ xác nhận chất lượng đầu vào chứ không thay thế việc kiểm tra từng chỉ tiêu qua các tầng; để xác nhận kết quả xuyên suốt từ nguồn đến dashboard, vẫn phải đối soát qua từng tầng dữ liệu, mart và bộ lọc tương ứng như lượt kiểm tra truy vấn tại mục 4.8.1.
 
