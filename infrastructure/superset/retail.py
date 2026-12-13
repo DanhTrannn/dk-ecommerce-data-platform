@@ -69,9 +69,7 @@ class DashboardSpec:
 
     @property
     def all_rows(self):
-        if self.tabs:
-            return tuple(row for _, tab_rows in self.tabs for row in tab_rows)
-        return self.rows
+        return self.rows + tuple(row for _, tab_rows in self.tabs for row in tab_rows)
 
     @property
     def charts(self):
@@ -500,6 +498,11 @@ DASHBOARD_ROLES = {
 
 def chart(key, title, source, viz, **options):
     return {"key": key, "title": title, "dataset": source, "viz": viz, **options}
+
+
+def gold_publication_chart(key):
+    return chart(key, "Kỳ Gold đang phục vụ BI", "gold_publication", "table",
+                 columns=["business_date", "verified_at", "publication_status"], row_limit=1, height=16)
 
 
 def bar(key, title, source, group, *metrics, **options):
@@ -969,10 +972,7 @@ DASHBOARDS = {
             (
                 "Độ mới Gold ($snapshots)",
                 (
-                    (
-                        chart("ops_gold_publication", "Kỳ Gold đang phục vụ BI", "gold_publication", "table",
-                              columns=["business_date", "verified_at", "publication_status"], row_limit=1),
-                    ),
+                    (gold_publication_chart("ops_gold_publication"),),
                     (
                         chart("ops_gold_snapshots", "Lần commit Iceberg gần nhất của từng Gold mart (giờ Việt Nam)",
                               "gold_snapshots", "table",
@@ -1000,3 +1000,8 @@ if HISTORY_END:
         else replace(spec, description=f"{spec.description} Số liệu lịch sử đến hết {HISTORY_END:%d/%m/%Y}.")
         for key, spec in DASHBOARDS.items()
     }
+
+DASHBOARDS = {
+    key: spec if key == "platform_ops" else replace(spec, rows=((gold_publication_chart(f"{key}_gold_publication"),), *spec.rows))
+    for key, spec in DASHBOARDS.items()
+}

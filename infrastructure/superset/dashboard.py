@@ -297,6 +297,7 @@ def layout(
         },
     )
     if tabs:
+        offset = _place_rows(position, "GRID_ID", ["ROOT_ID", "GRID_ID"], rows or (), charts, 0)
         tabs_id = "TABS-MAIN"
         position["GRID_ID"]["children"].append(tabs_id)
         position[tabs_id] = dict(
@@ -306,7 +307,6 @@ def layout(
             parents=["ROOT_ID", "GRID_ID"],
             meta={},
         )
-        offset = 0
         for tab_index, (tab_title, tab_rows) in enumerate(tabs):
             tab_id = f"TAB-{tab_index}"
             position[tabs_id]["children"].append(tab_id)
