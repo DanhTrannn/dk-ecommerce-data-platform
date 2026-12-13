@@ -356,15 +356,22 @@ def inspect_and_resolve_admin_return(
         )
 
     items_by_id = {ri.return_item_id: ri for ri in return_req.items}
+    submitted_ids = {entry.return_item_id for entry in payload.items}
+    unknown_ids = submitted_ids - items_by_id.keys()
+    if unknown_ids:
+        raise AppError(
+            VALIDATION_ERROR,
+            f"Sản phẩm kiểm định {min(unknown_ids)} không thuộc yêu cầu đổi trả này.",
+            status_code=400,
+        )
+    if submitted_ids != items_by_id.keys():
+        raise AppError(
+            VALIDATION_ERROR,
+            "Cần kiểm định đầy đủ các sản phẩm trước khi hoàn tất yêu cầu đổi trả.",
+            status_code=400,
+        )
     for entry in payload.items:
-        item = items_by_id.get(entry.return_item_id)
-        if item is None:
-            raise AppError(
-                VALIDATION_ERROR,
-                f"Sản phẩm kiểm định {entry.return_item_id} không thuộc yêu cầu đổi trả này.",
-                status_code=400,
-            )
-        item.inspection_status = entry.inspection_status
+        items_by_id[entry.return_item_id].inspection_status = entry.inspection_status
 
     # Restock passed items with pessimistic row locking.
     for entry in payload.items:
