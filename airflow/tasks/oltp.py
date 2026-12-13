@@ -129,7 +129,11 @@ def reconcile(table, dag_run, ti=None):
 def maintain(action, full_load=None):
     """Run a Trino maintenance action on the reference tables, the transactional ones, or all when None."""
     sources = [table.name for table in SOURCE_TABLES if full_load is None or table.full_load == full_load]
-    gold = [node for node in gold_dependencies() if full_load is None or (node in REFERENCE_GOLD) == full_load]
+    reference_gold = REFERENCE_GOLD
+    if action == "expire":
+        # BI can still point to these dimensions until a transactional Gold run validates and republishes them.
+        reference_gold = reference_gold - {"dim_product", "dim_store", "dim_variant"}
+    gold = [node for node in gold_dependencies() if full_load is None or (node in reference_gold) == full_load]
     # Every load replaces staging whole, so it never needs its small files rewritten.
     layers = ("bronze", "silver") if action == "optimize" else ("staging", "bronze", "silver")
     tables = [*((layer, name) for layer in layers for name in sources), *(("gold", node) for node in gold)]

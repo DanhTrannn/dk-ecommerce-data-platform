@@ -18,6 +18,13 @@ def statement(action, table):
     return STATEMENTS[action].format(table=f"{CATALOG}.{schema}.{name}")
 
 
+def current_snapshot(cursor, table):
+    schema, name = table
+    cursor.execute(f'SELECT snapshot_id FROM {CATALOG}.{schema}."{name}$refs" WHERE name = \'main\'')
+    row = cursor.fetchone()
+    return row[0] if row else None
+
+
 def maintain_tables(tables, action):
     """Run one Trino maintenance statement per (schema, table), as the account allowed only table procedures."""
     connection = trino.dbapi.connect(
@@ -33,9 +40,22 @@ def maintain_tables(tables, action):
     try:
         cursor = connection.cursor()
         for table in tables:
-            cursor.execute(statement(action, table))
-            cursor.fetchall()
-            result[".".join(table)] = "done"
+            name = ".".join(table)
+            print(f"ICEBERG_MAINTENANCE action={action} table={name}", flush=True)
+            snapshot = None
+            try:
+                if action == "optimize":
+                    snapshot = current_snapshot(cursor, table)
+                cursor.execute(statement(action, table))
+                cursor.fetchall()
+            except trino.exceptions.TrinoQueryError as error:
+                print(
+                    f"ICEBERG_MAINTENANCE_FAILED action={action} table={name} "
+                    f"snapshot_id={snapshot} query_id={error.query_id}",
+                    flush=True,
+                )
+                raise
+            result[name] = "done"
     finally:
         connection.close()
     return result
