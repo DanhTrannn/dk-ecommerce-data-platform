@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class POSTItemRequest(BaseModel):
@@ -16,6 +16,13 @@ class POSTransactionRequest(BaseModel):
     payment_method: str = Field(pattern=r"^(cash|card|vietqr)$")
     amount_received_vnd: int | None = Field(default=None, ge=0)
     customer_id: int | None = Field(default=None, gt=0)
+
+    @field_validator("items")
+    @classmethod
+    def validate_unique_variants(cls, items: list[POSTItemRequest]) -> list[POSTItemRequest]:
+        if len({item.variant_id for item in items}) != len(items):
+            raise ValueError("Mỗi biến thể chỉ được xuất hiện một lần trong giao dịch POS.")
+        return items
 
 
 class POSTItemResponse(BaseModel):

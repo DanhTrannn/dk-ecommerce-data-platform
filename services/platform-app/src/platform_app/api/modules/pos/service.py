@@ -73,20 +73,33 @@ def create_pos_transaction(
         order_items = []
         ledger: list[InventoryTransaction] = []
         subtotal = 0
-
-        for item in request.items:
-            # Check variant exists
-            catalog_row = db.execute(
+        variant_ids = [item.variant_id for item in request.items]
+        catalog = {
+            row[0].variant_id: row
+            for row in db.execute(
                 select(ProductVariant, Product, Category)
                 .join(Product, Product.product_id == ProductVariant.product_id)
                 .join(Category, Category.category_id == Product.category_id)
                 .where(
-                    ProductVariant.variant_id == item.variant_id,
-                    ProductVariant.is_active == True,  # noqa: E712
-                    Product.is_active == True,  # noqa: E712
-                    Category.is_active == True,  # noqa: E712
+                    ProductVariant.variant_id.in_(variant_ids),
+                    ProductVariant.is_active.is_(True),
+                    Product.is_active.is_(True),
+                    Category.is_active.is_(True),
                 )
-            ).one_or_none()
+            )
+        }
+        stock = {
+            row.variant_id: row
+            for row in db.scalars(
+                select(StoreInventory)
+                .where(StoreInventory.store_id == request.store_id, StoreInventory.variant_id.in_(list(catalog)))
+                .order_by(StoreInventory.variant_id)
+                .with_for_update()
+            )
+        }
+
+        for item in request.items:
+            catalog_row = catalog.get(item.variant_id)
             if not catalog_row:
                 raise AppError(
                     OUT_OF_STOCK,
@@ -95,13 +108,7 @@ def create_pos_transaction(
                 )
             variant, product, category = catalog_row
 
-            # Check store inventory
-            store_inv = db.execute(
-                select(StoreInventory).where(
-                    StoreInventory.store_id == request.store_id,
-                    StoreInventory.variant_id == item.variant_id,
-                ).with_for_update()
-            ).scalar_one_or_none()
+            store_inv = stock.get(item.variant_id)
 
             if not store_inv or store_inv.on_hand < item.quantity:
                 raise AppError(
