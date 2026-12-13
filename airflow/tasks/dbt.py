@@ -31,7 +31,8 @@ def gold_dependencies(project=DBT_PROJECT):
 
 def dbt_command(verb, select):
     exclude = f" --exclude {GOLD_TESTS}" if verb == "build" else ""
-    return f'echo "DBT_AS_OF=$DBT_AS_OF" && dbt {verb} --select {select}{exclude}'
+    selector = " " if verb == "run-operation" else " --select "
+    return f'echo "DBT_AS_OF=$DBT_AS_OF" && dbt {verb}{selector}{select}{exclude}'
 
 
 def dbt_env(node):
@@ -70,11 +71,19 @@ def gold_task_group(full_refresh, reference=None):
                 if ref in models:
                     models[ref] >> models[node]
         if not reference:
-            list(models.values()) >> PipelineBashOperator(
+            checks = PipelineBashOperator(
                 task_id="tests",
                 bash_command=dbt_command("test", GOLD_TESTS),
                 env=dbt_env("tests"),
                 append_env=True,
                 pool=DBT_POOL,
             )
+            publish = PipelineBashOperator(
+                task_id="publish",
+                bash_command=dbt_command("run-operation", "publish_gold"),
+                env=dbt_env("publish"),
+                append_env=True,
+                pool=DBT_POOL,
+            )
+            list(models.values()) >> checks >> publish
     return group

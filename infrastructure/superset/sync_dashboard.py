@@ -383,6 +383,9 @@ COLUMN_LABELS = {
     "last_ingested_at": "Ingest gần nhất",
     "last_committed_at": "Commit Gold gần nhất (VN)",
     "snapshot_count": "Số snapshot",
+    "business_date": "Ngày nghiệp vụ đã đối soát",
+    "verified_at": "Công bố lúc (VN)",
+    "publication_status": "Trạng thái kỳ",
 }
 
 

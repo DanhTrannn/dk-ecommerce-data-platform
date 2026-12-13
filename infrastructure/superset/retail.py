@@ -9,14 +9,14 @@ from dashboard import chart_payload, layout
 from sales import COLUMNS, DATE_COLUMNS, METRICS, ONLINE_STORE, channel_sql, chart_specs, dataset_sql
 
 SNAPSHOT_DATASETS = frozenset(
-    {"inventory", "store_inventory", "lakehouse_layers", "gold_marts", "gold_snapshots", "bronze_health"}
+    {"inventory", "store_inventory", "lakehouse_layers", "gold_marts", "gold_snapshots", "gold_publication", "bronze_health"}
 )
 MILLION_VND = "(triệu VND)"
 # Last day of the generated history (YYYY-MM-DD). When set, the business dashboards report that history only:
 # later rows come from scenario runs, and stock snapshots are taken on that day instead of the last built one.
 HISTORY_END = date.fromisoformat(os.environ["SUPERSET_HISTORY_END"]) if os.environ.get("SUPERSET_HISTORY_END") else None
 COHORT_ACTIVITY_MONTH = "date_add('month', months_since_first_order, cohort_month)"
-OPERATIONS_DATASETS = frozenset({"lakehouse_layers", "gold_marts", "bronze_health", "gold_snapshots"})
+OPERATIONS_DATASETS = frozenset({"lakehouse_layers", "gold_marts", "bronze_health", "gold_snapshots", "gold_publication"})
 # Store, product and staff names are unique, so labels carry no key.
 STORE_LABEL_SQL = (
     "CASE WHEN store_key IS NOT NULL THEN coalesce(store_name, 'Cửa hàng') "
@@ -130,20 +130,20 @@ def within_history(definition):
 def _inventory_source():
     """Return stock per position on the last history day, built like mart_inventory_current for its as-of day."""
     if not HISTORY_END:
-        return "lakehouse.gold.mart_inventory_current"
+        return "lakehouse.gold.bi_mart_inventory_current"
     day = f"DATE '{HISTORY_END}'"
     return (
         "(SELECT f.inventory_date, f.location_type, f.store_key, s.store_name, v.sku, p.product_name, p.category_name, "
         "f.closing_qty AS on_hand_qty, f.closing_value_vnd AS stock_value_vnd, "
         "CASE WHEN r.sold_28d > 0 THEN f.closing_qty / (r.sold_28d / 28e0) END AS days_of_cover "
-        "FROM lakehouse.gold.fact_inventory_daily f "
+        "FROM lakehouse.gold.bi_fact_inventory_daily f "
         "LEFT JOIN (SELECT position_key, sum(sold_online_qty + sold_pos_qty) AS sold_28d "
-        "FROM lakehouse.gold.fact_inventory_daily WHERE NOT _is_deleted "
+        "FROM lakehouse.gold.bi_fact_inventory_daily WHERE NOT _is_deleted "
         f"AND inventory_date > date_add('day', -28, {day}) AND inventory_date <= {day} GROUP BY 1) r "
         "ON r.position_key = f.position_key "
-        "LEFT JOIN (SELECT * FROM lakehouse.gold.dim_store WHERE NOT _is_deleted) s ON s.store_key = f.store_key "
-        "LEFT JOIN (SELECT * FROM lakehouse.gold.dim_variant WHERE NOT _is_deleted) v ON v.variant_key = f.variant_key "
-        "LEFT JOIN (SELECT * FROM lakehouse.gold.dim_product WHERE NOT _is_deleted) p ON p.product_key = f.product_key "
+        "LEFT JOIN (SELECT * FROM lakehouse.gold.bi_dim_store WHERE NOT _is_deleted) s ON s.store_key = f.store_key "
+        "LEFT JOIN (SELECT * FROM lakehouse.gold.bi_dim_variant WHERE NOT _is_deleted) v ON v.variant_key = f.variant_key "
+        "LEFT JOIN (SELECT * FROM lakehouse.gold.bi_dim_product WHERE NOT _is_deleted) p ON p.product_key = f.product_key "
         f"WHERE NOT f._is_deleted AND f.inventory_date = {day})"
     )
 
@@ -189,7 +189,7 @@ def _gold_snapshots_sql():
 
 
 def dataset(table, date, metrics, *, source=None, **columns):
-    relation = source or "lakehouse.gold.mart_" + table
+    relation = source or "lakehouse.gold.bi_mart_" + table
     columns = {date: "DATE", **columns}
     return Dataset(f"SELECT {', '.join(columns)} FROM {relation}", date, columns, metrics)
 
@@ -248,7 +248,7 @@ DATASETS.update(
             "product_key, product_name, "
             "coalesce(product_name, 'Sản phẩm') AS product_label, "
             "category_name, quantity, revenue_vnd, refund_vnd, gross_profit_vnd "
-            "FROM lakehouse.gold.mart_product_sales_daily) product_analysis"
+            "FROM lakehouse.gold.bi_mart_product_sales_daily) product_analysis"
         ),
         revenue_month="VARCHAR", channel="VARCHAR", store_key="BIGINT", store_label="VARCHAR",
         product_key="BIGINT", product_name="VARCHAR", product_label="VARCHAR", category_name="VARCHAR",
@@ -259,7 +259,7 @@ DATASETS.update(
         source=(
             f"(SELECT revenue_date, {channel_sql()} AS channel, {STORE_LABEL_SQL} AS store_label, "
             "gross_revenue_vnd, discount_vnd, refund_vnd, cogs_vnd, returned_cogs_vnd "
-            "FROM lakehouse.gold.mart_sales_daily) sales CROSS JOIN UNNEST("
+            "FROM lakehouse.gold.bi_mart_sales_daily) sales CROSS JOIN UNNEST("
             "ARRAY['1. Doanh thu', '2. Giảm giá', '3. Hoàn tiền', '4. Giá vốn', '5. Hàng trả'], "
             "ARRAY[gross_revenue_vnd, -discount_vnd, -refund_vnd, -cogs_vnd, returned_cogs_vnd]"
             ") AS steps(profit_step, profit_delta)"
@@ -270,7 +270,7 @@ DATASETS.update(
     cancellations=dataset(
         "cancellations_daily", "order_date", sums(cancelled_orders="Đơn hủy"),
         source="(SELECT order_date, coalesce(cancel_reason, 'Chưa rõ') AS cancel_reason, cancelled_orders "
-        "FROM lakehouse.gold.mart_cancellations_daily) cancelled",
+        "FROM lakehouse.gold.bi_mart_cancellations_daily) cancelled",
         cancel_reason="VARCHAR", cancelled_orders="BIGINT",
     ),
     returns=dataset(
@@ -291,7 +291,7 @@ DATASETS.update(
             "(SELECT end_date, date_format(date_trunc('week', end_date), '%Y-%m-%d') AS end_week, "
             "coalesce(city_name, 'Chưa rõ') AS city_name, payment_method, on_time_shipments, delivered_shipments, "
             "failed_shipments "
-            "FROM lakehouse.gold.mart_delivery_daily) delivery"
+            "FROM lakehouse.gold.bi_mart_delivery_daily) delivery"
         ),
         end_week="VARCHAR", city_name="VARCHAR", payment_method="VARCHAR",
         on_time_shipments="BIGINT", delivered_shipments="BIGINT", failed_shipments="BIGINT",
@@ -333,7 +333,7 @@ DATASETS.update(
             "(SELECT inventory_date, CASE WHEN location_type = 'central_warehouse' THEN 'Kho trung tâm' "
             "ELSE coalesce(store_name, 'Cửa hàng') END AS location, category_name, "
             "variants_in_stock, variants_out_of_stock "
-            "FROM lakehouse.gold.mart_inventory_health_daily) stock_health"
+            "FROM lakehouse.gold.bi_mart_inventory_health_daily) stock_health"
         ),
         location="VARCHAR", category_name="VARCHAR", variants_in_stock="BIGINT", variants_out_of_stock="BIGINT",
     ),
@@ -343,7 +343,7 @@ DATASETS.update(
             "(SELECT order_date, date_format(order_date, '%Y-%m') AS order_month, order_hour, store_key, "
             "coalesce(store_name, 'Cửa hàng') AS store_label, "
             f"sales_staff_key, {STAFF_LABEL_SQL} AS staff_label, orders, revenue_vnd "
-            "FROM lakehouse.gold.mart_pos_hourly) pos"
+            "FROM lakehouse.gold.bi_mart_pos_hourly) pos"
         ),
         order_month="VARCHAR", order_hour="INTEGER", store_key="BIGINT", store_label="VARCHAR",
         sales_staff_key="BIGINT", staff_label="VARCHAR", orders="BIGINT", revenue_vnd="BIGINT",
@@ -355,7 +355,7 @@ DATASETS.update(
         source="(SELECT cohort_month, date_format(cohort_month, '%Y-%m') AS first_order_month, "
         "months_since_first_order, active_customers, "
         "MAX(CASE WHEN months_since_first_order = 0 THEN active_customers END) OVER (PARTITION BY cohort_month) "
-        "AS cohort_size FROM lakehouse.gold.mart_customer_cohort_monthly "
+        "AS cohort_size FROM lakehouse.gold.bi_mart_customer_cohort_monthly "
         f"WHERE {history_cut(COHORT_ACTIVITY_MONTH)}) cohorts",
         first_order_month="VARCHAR", months_since_first_order="BIGINT", active_customers="BIGINT", cohort_size="BIGINT",
     ),
@@ -364,7 +364,7 @@ DATASETS.update(
             "repeat_rate": ratio("Tỷ lệ khách mua lặp lại", "COUNT_IF(is_repeat_customer)", "COUNT(*)"),
         },
         source="(SELECT first_order_date, date_format(first_order_date, '%Y-%m') AS first_order_month, "
-        "is_repeat_customer FROM lakehouse.gold.mart_customer_value) customer_value",
+        "is_repeat_customer FROM lakehouse.gold.bi_mart_customer_value) customer_value",
         first_order_month="VARCHAR", is_repeat_customer="BOOLEAN",
     ),
     coupons=dataset(
@@ -379,7 +379,7 @@ DATASETS.update(
             "(SELECT order_date, date_format(order_date, '%Y-%m') AS order_month, "
             "coalesce(sale_event, 'Ngày thường') AS sale_event, coupon_code, "
             "orders, recognized_orders, discount_vnd, recognized_discount_vnd, cancelled_discount_vnd "
-            "FROM lakehouse.gold.mart_coupon_daily) coupons"
+            "FROM lakehouse.gold.bi_mart_coupon_daily) coupons"
         ),
         order_month="VARCHAR", sale_event="VARCHAR", coupon_code="VARCHAR",
         orders="BIGINT", recognized_orders="BIGINT",
@@ -397,7 +397,7 @@ DATASETS.update(
         },
         source=(
             f"(SELECT review_date, product_key, product_name, {TIMELINESS_SQL} AS delivery_timeliness, "
-            "reviews, rating_1, rating_2, rating_3, rating_4, rating_5 FROM lakehouse.gold.mart_reviews_daily) reviews"
+            "reviews, rating_1, rating_2, rating_3, rating_4, rating_5 FROM lakehouse.gold.bi_mart_reviews_daily) reviews"
         ),
         product_key="BIGINT", product_name="VARCHAR", delivery_timeliness="VARCHAR",
         reviews="BIGINT", **dict.fromkeys((f"rating_{n}" for n in range(1, 6)), "BIGINT"),
@@ -408,7 +408,7 @@ DATASETS.update(
             "(SELECT order_date, store_key, "
             "coalesce(store_name, 'Cửa hàng') AS store_label, "
             f"order_hour, sales_staff_key, {STAFF_LABEL_SQL} AS staff_label, orders, revenue_vnd "
-            "FROM lakehouse.gold.mart_pos_hourly) store_pos"
+            "FROM lakehouse.gold.bi_mart_pos_hourly) store_pos"
         ),
         store_key="BIGINT", store_label="VARCHAR", order_hour="INTEGER",
         sales_staff_key="BIGINT", staff_label="VARCHAR", orders="BIGINT", revenue_vnd="BIGINT",
@@ -431,7 +431,7 @@ DATASETS.update(
             ),
         },
         source="(SELECT inventory_date, store_key, store_name, category_name, variants_in_stock, variants_out_of_stock "
-        "FROM lakehouse.gold.mart_inventory_health_daily WHERE location_type = 'store') store_health",
+        "FROM lakehouse.gold.bi_mart_inventory_health_daily WHERE location_type = 'store') store_health",
         store_key="BIGINT", store_name="VARCHAR", category_name="VARCHAR",
         variants_in_stock="BIGINT", variants_out_of_stock="BIGINT",
     ),
@@ -448,14 +448,9 @@ DATASETS.update(
     gold_marts=dataset(
         "information_schema_tables", "snapshot_date", sums(mart_count="Số mart"),
         source=(
-            "(SELECT current_date AS snapshot_date, table_name, 1 AS mart_count "
+            "(SELECT current_date AS snapshot_date, substr(table_name, 4) AS table_name, 1 AS mart_count "
             "FROM lakehouse.information_schema.tables "
-            "WHERE table_schema = 'gold' AND table_type = 'BASE TABLE' AND table_name IN ("
-            "'mart_cancellations_daily', 'mart_coupon_daily', 'mart_customer_cohort_monthly', "
-            "'mart_customer_value', 'mart_delivery_daily', 'mart_fulfilment_backlog_daily', "
-            "'mart_inventory_current', 'mart_inventory_health_daily', 'mart_orders_daily', "
-            "'mart_pos_hourly', 'mart_product_sales_daily', 'mart_returns_daily', "
-            "'mart_reviews_daily', 'mart_sales_daily')) gold_marts"
+            "WHERE table_schema = 'gold' AND table_type = 'VIEW' AND starts_with(table_name, 'bi_mart_')) gold_marts"
         ),
         table_name="VARCHAR", mart_count="INTEGER",
     ),
@@ -468,6 +463,17 @@ DATASETS.update(
         "gold_snapshots", "snapshot_date", sums(snapshot_count="Số snapshot"),
         source=_gold_snapshots_sql(),
         table_name="VARCHAR", last_committed_at="VARCHAR", snapshot_count="BIGINT",
+    ),
+    gold_publication=dataset(
+        "gold_publication", "business_date", {},
+        source=(
+            "(SELECT business_date, format_datetime(verified_at AT TIME ZONE 'Asia/Ho_Chi_Minh', "
+            "'yyyy-MM-dd HH:mm') AS verified_at, "
+            "CASE WHEN business_date < CAST(current_timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date) - INTERVAL '1' DAY "
+            "THEN 'Trễ hơn một ngày' ELSE 'Đã đối soát' END AS publication_status "
+            "FROM lakehouse.gold._bi_publication) gold_publication"
+        ),
+        verified_at="VARCHAR", publication_status="VARCHAR",
     ),
 )
 
@@ -963,6 +969,10 @@ DASHBOARDS = {
             (
                 "Độ mới Gold ($snapshots)",
                 (
+                    (
+                        chart("ops_gold_publication", "Kỳ Gold đang phục vụ BI", "gold_publication", "table",
+                              columns=["business_date", "verified_at", "publication_status"], row_limit=1),
+                    ),
                     (
                         chart("ops_gold_snapshots", "Lần commit Iceberg gần nhất của từng Gold mart (giờ Việt Nam)",
                               "gold_snapshots", "table",

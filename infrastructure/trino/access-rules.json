@@ -12,10 +12,12 @@
   ],
   "tables": [
     {"user": "lakehouse_maintainer", "catalog": "lakehouse_etl", "schema": "(staging|bronze|silver|gold)", "privileges": ["SELECT"]},
-    {"user": "dbt_writer", "catalog": "lakehouse_etl", "schema": "(silver|gold)", "privileges": ["SELECT", "INSERT", "DELETE", "UPDATE", "OWNERSHIP"]},
+    {"user": "dbt_writer", "catalog": "lakehouse_etl", "schema": "gold", "privileges": ["SELECT", "GRANT_SELECT", "INSERT", "DELETE", "UPDATE", "OWNERSHIP"]},
+    {"user": "dbt_writer", "catalog": "lakehouse_etl", "schema": "silver", "privileges": ["SELECT", "INSERT", "DELETE", "UPDATE", "OWNERSHIP"]},
     {"user": "dbt_writer", "catalog": "lakehouse_etl", "privileges": ["SELECT"]},
+    {"user": "analytics_reader", "catalog": "lakehouse", "schema": "gold", "table": "(mart_[a-z_]+|fact_inventory_daily|dim_(store|variant|product))", "privileges": []},
     {"user": "(analytics_reader|dbt_writer)", "catalog": "(lakehouse|system)", "privileges": ["SELECT"]},
-    {"user": "sql_lab_reader", "catalog": "lakehouse", "schema": "gold", "table": "mart_(orders|sales)_daily", "privileges": ["SELECT"]}
+    {"user": "sql_lab_reader", "catalog": "lakehouse", "schema": "gold", "table": "bi_mart_(orders|sales)_daily", "privileges": ["SELECT"]}
   ],
   "principals": [
     {"principal": "analytics_reader", "user": "analytics_reader", "allow": true},

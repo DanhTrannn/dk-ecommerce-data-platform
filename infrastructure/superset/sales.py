@@ -7,9 +7,9 @@ import hashlib
 import json
 
 TABLES = {
-    "orders": "lakehouse.gold.mart_orders_daily",
-    "sales": "lakehouse.gold.mart_sales_daily",
-    "products": "lakehouse.gold.mart_product_sales_daily",
+    "orders": "lakehouse.gold.bi_mart_orders_daily",
+    "sales": "lakehouse.gold.bi_mart_sales_daily",
+    "products": "lakehouse.gold.bi_mart_product_sales_daily",
 }
 # Orders count on the day they were placed; revenue on the day it was recognized (completed and paid).
 DATE_COLUMNS = {"orders": "order_date", "sales": "revenue_date", "products": "revenue_date"}
