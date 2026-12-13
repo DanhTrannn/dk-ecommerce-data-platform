@@ -50,7 +50,7 @@ def dbt_env(node):
     }
 
 
-def gold_task_group(full_refresh, reference=None):
+def gold_task_group(full_refresh, reference=None, outlets=None):
     """Build the Gold tasks: the reference nodes, the others (with the Gold tests), or every node when None."""
     refresh = " --full-refresh" if full_refresh else ""
     with TaskGroup("gold") as group:
@@ -84,6 +84,7 @@ def gold_task_group(full_refresh, reference=None):
                 env=dbt_env("publish"),
                 append_env=True,
                 pool=DBT_POOL,
+                outlets=outlets,
             )
             list(models.values()) >> checks >> publish
     return group

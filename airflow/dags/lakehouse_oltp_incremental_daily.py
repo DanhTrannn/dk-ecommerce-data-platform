@@ -63,7 +63,7 @@ with DAG(
         timeout=6 * 3600,
     )
 
-    gold = gold_task_group(full_refresh=False, reference=False)
+    gold = gold_task_group(full_refresh=False, reference=False, outlets=[oltp.OLTP_LOADED])
 
     with TaskGroup("maintenance") as maintenance:
         kwargs = {"full_load": False}
@@ -75,7 +75,6 @@ with DAG(
             task_id="orphan",
             python_callable=oltp.maintain,
             op_kwargs={"action": "orphan", **kwargs},
-            outlets=[oltp.OLTP_LOADED],
         )
         optimize >> expire >> orphan
 
