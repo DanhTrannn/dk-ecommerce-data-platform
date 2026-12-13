@@ -1,8 +1,8 @@
--- Each position's as-of closing stock equals the sum of its ledger movements up to the as-of time.
+-- Check closing stock through the report's Vietnam business day, including later movements on that day.
 WITH ledger AS (
   SELECT location_type, store_id AS store_key, variant_id AS variant_key, sum(quantity_delta) AS balance
   FROM {{ live('inventory_transactions') }}
-  WHERE created_at <= {{ as_of() }}
+  WHERE {{ vn_date('created_at') }} <= {{ business_date() }}
   GROUP BY 1, 2, 3
 ),
 latest AS (
