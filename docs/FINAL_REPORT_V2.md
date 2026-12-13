@@ -186,8 +186,16 @@ Bộ minh chứng riêng đi kèm báo cáo cung cấp số liệu đối soát,
 - [Hình 4.16. Tỷ lệ đơn theo giờ địa phương trên dữ liệu Olist 2017](#hinh-4-16)
 - [Hình 4.17. Phân phối điểm đánh giá 1–5 sao theo nhóm trễ trên dữ liệu Olist 2017](#hinh-4-17)
 - [Hình 4.18. Khoảng thời gian giao theo vùng dùng để cấu hình bộ sinh](#hinh-4-18)
-- [Hình 4.19. KPI bán lẻ trên Superset trước và sau nạp trên preset 1m](#hinh-4-19)
-- [Hình 4.20. Thời gian trích và ghi PostgreSQL → Iceberg Staging qua ba lần lặp trên preset 100k](#hinh-4-20)
+- [Hình 4.19. Kiểm chứng checkout đồng thời và gửi lại](#hinh-4-19)
+- [Hình 4.20. Kiểm chứng hai cận của cửa sổ nạp tăng dần](#hinh-4-20)
+- [Hình 4.21. Hai lượt chạy lại cùng kỳ trên Airflow](#hinh-4-21)
+- [Hình 4.22. Lưới tác vụ của lượt nạp tăng dần khi chạy lại](#hinh-4-22)
+- [Hình 4.23. KPI bán lẻ trên Superset trước và sau nạp trên preset 1m](#hinh-4-23)
+- [Hình 4.24. Cảnh báo chất lượng Gold trong Airflow](#hinh-4-24)
+- [Hình 4.25. Phục hồi tác vụ Gold trong Airflow](#hinh-4-25)
+- [Hình 4.26. Khởi tạo lại sau khi phát hiện đơn đến muộn](#hinh-4-26)
+- [Hình 4.27. Thời gian đến mốc bán hàng trên preset 1m](#hinh-4-27)
+- [Hình 4.28. Thời gian trích và ghi PostgreSQL → Iceberg Staging qua ba lần lặp trên preset 100k](#hinh-4-28)
 
 <a id="danh-muc-bang"></a>
 
@@ -1908,6 +1916,12 @@ Ngày 06/12/2026, hai khách đã xác thực cùng gửi yêu cầu checkout CO
 
 API trả một phản hồi HTTP 200 và một phản hồi HTTP 409 (`OUT_OF_STOCK`). Đối soát SQL ghi nhận tồn giảm từ 1 xuống 0, đúng một biến động −1 và đúng một đơn, một dòng hàng, một thanh toán chờ và một dòng lịch sử trạng thái. Khách còn lại không có đơn. Khi khách đặt thành công gửi lại chính yêu cầu với cùng khóa, API trả HTTP 200 cùng mã đơn; tập bản ghi đã ghi và mức tồn không đổi. Đây là kết quả của một lượt thử có kiểm soát, không phải số đo hiệu năng hay bảo đảm cho mọi kịch bản gửi lại.
 
+<a id="hinh-4-19"></a>
+
+![HTTP 200 và HTTP 409 OUT_OF_STOCK, tồn kho từ 1 xuống 0, gửi lại giữ nguyên dữ liệu.](../assets/report/verification-checkout-readback.png)
+
+*Hình 4.19. Kiểm chứng checkout đồng thời và gửi lại. Ảnh chụp bảng trích kết quả API và đối soát PostgreSQL đã lưu. Trong lượt thử này, gửi lại cùng khóa trả cùng mã đơn và không làm thay đổi bản ghi hay tồn kho.*
+
 <a id="kiem-chung-incremental-cung-ky"></a>
 
 #### Kiểm chứng nạp tăng dần cùng kỳ từ PostgreSQL tới Gold
@@ -1933,6 +1947,12 @@ API trả một phản hồi HTTP 200 và một phản hồi HTTP 409 (`OUT_OF_S
 
 Phạm vi đối soát mart giới hạn ở ngày nghiệp vụ 25/11/2026, kênh online cùng nhóm cửa hàng và thành phố thử nghiệm; riêng mart đơn hàng lọc thêm phương thức thanh toán VietQR. Khi xét đủ trạng thái trước nạp, sau nạp và phần chênh lệch, toàn bộ 33 dòng đối soát giữa PostgreSQL và Trino đều khớp. Kết quả này chỉ xác nhận một lượt nạp không rỗng và xử lý đúng biên thời gian, không phải phép đo hiệu năng hay nghiệm thu tải 1m. Bộ minh chứng lưu lại cửa sổ nạp, trạng thái của hai luồng, cảm biến chờ danh mục cùng kết quả đọc trước và sau nạp để kiểm chứng biên thời gian và chênh lệch nguồn–mart.
 
+<a id="hinh-4-20"></a>
+
+![Đơn 910002 ở cận dưới vào Staging, Gold có đơn 910001 và 910002, đơn 910003 ở cận trên chỉ có tại nguồn.](../assets/report/verification-incremental-boundaries.png)
+
+*Hình 4.20. Kiểm chứng hai cận của cửa sổ nạp tăng dần. Ảnh chụp bảng trích kết quả đã lưu của lượt thử ngày 04/12/2026. Đơn ở cận dưới được nạp; đơn ở cận trên bị loại.*
+
 <a id="kich-ban-console-den-superset"></a>
 
 #### Kiểm chứng đầu cuối từ Console đến Superset
@@ -1940,6 +1960,18 @@ Phạm vi đối soát mart giới hạn ở ngày nghiệp vụ 25/11/2026, kê
 **Tạo giao dịch qua API.** Ngày 05/12/2026, trên môi trường Docker cô lập, bộ chạy kịch bản Console gọi API nghiệp vụ để đặt hàng, thanh toán COD và giao một đơn online gồm 8 sản phẩm; phép thử thực thi trực tiếp bộ chạy kịch bản, không thao tác màn hình Streamlit. Tại PostgreSQL, đơn hàng được ghi nhận hoàn tất với vận đơn đã giao và khoản thanh toán 1.000.000 VND, còn tồn kho của biến thể thử giảm từ 10 xuống 2 mà không có thao tác chèn đơn bằng SQL. Để chạy bù cho một kỳ đã đóng, quy trình chỉ dịch chuyển dấu thời gian của đơn và các bản ghi liên quan trong nguồn thử, giữ nguyên mã đơn, trạng thái, số lượng và số tiền sao cho ngày đặt và ngày ghi nhận cùng rơi vào 04/12/2026.
 
 **Nạp và chạy lại cùng kỳ.** Sau bước khởi tạo (110/110 tác vụ), bộ lập lịch kích hoạt nạp danh mục và nạp tăng dần cho ngày logic `2026-12-03 20:00 UTC`, ứng với cửa sổ từ 03:00 ngày 04/12 đến trước 03:00 ngày 05/12/2026 theo giờ Việt Nam. Cả lượt chạy đầu và lượt chạy lại đều hoàn tất 30/30 tác vụ danh mục và 64/64 tác vụ tăng dần. Metadata của hai lượt xác nhận luồng nạp danh mục kết thúc trước khi cảm biến báo thành công và trước khi tác vụ Gold tăng dần đầu tiên chạy; giữa hai lượt không phát sinh giao dịch mới.
+
+<a id="hinh-4-21"></a>
+
+![Danh sách Dag Runs trên Airflow lọc theo một mã lượt chạy. Cả lượt nạp danh mục và lượt nạp tăng dần đều có trạng thái Success.](../assets/report/airflow-console-replay-runs.png)
+
+*Hình 4.21. Hai lượt chạy lại cùng kỳ trên Airflow. Giao diện đọc bản sao metadata của ca một đơn COD ngày 05/12/2026; thời gian trên màn hình theo múi giờ Việt Nam.*
+
+<a id="hinh-4-22"></a>
+
+![Giao diện Airflow của lượt chạy lại luồng tăng dần, hiển thị 64 tác vụ và trạng thái Success của cảm biến chờ danh mục.](../assets/report/airflow-console-replay-grid.png)
+
+*Hình 4.22. Lưới tác vụ của lượt nạp tăng dần khi chạy lại. Cảm biến chờ nạp danh mục có trạng thái thành công; số liệu nguồn–Gold–Superset được đối soát riêng ở Bảng 4.7.*
 
 **Đối soát đến Superset.** Các truy vấn độc lập đọc dữ liệu trực tiếp từ PostgreSQL và các bảng Gold qua Trino. Trên dashboard **Doanh thu bán lẻ**, hai biểu đồ số đơn theo ngày đặt và doanh thu thuần theo ngày ghi nhận được kiểm tra qua API Superset có xác thực, áp dụng bộ lọc kênh online cho ngày nghiệp vụ 04/12/2026. Tại cả ba thời điểm kiểm tra, hai yêu cầu lấy dữ liệu biểu đồ đều trả về mã HTTP 200.
 
@@ -1978,11 +2010,11 @@ Hai lượt chạy bù dùng chung ngày logic `2026-12-03 20:00 UTC`, tương �
 
 Ở cả hai mốc đối soát, tập mã đơn sau khi sắp xếp cho mã băm SHA-256 khớp nhau giữa nguồn và bảng fact, với 1.000 mã đơn duy nhất sau nạp; tổng số đơn online tăng lên 998.667, còn kênh POS giữ nguyên 149.650. Cả hai truy vấn biểu đồ đều trả về mã HTTP 200 khi áp dụng cùng bộ lọc Online từ ngày 04/12 đến trước ngày 05/12, ghi nhận sau nạp 1.000 đơn và 197,525 triệu VND, trong khi thẻ doanh thu làm tròn đến triệu VND hiển thị `198`. Tại kho trung tâm, bảng `fact_inventory_daily` ghi nhận biến thể 20 có mức điều chỉnh +7 đơn vị khớp với PostgreSQL, tăng từ 151 đầu ngày lên 158 cuối ngày.
 
-<a id="hinh-4-19"></a>
+<a id="hinh-4-23"></a>
 
 ![Dashboard Doanh thu bán lẻ với bộ lọc Online ngày 04/12/2026. Trước nạp, thẻ số đơn đặt và doanh thu thuần đều báo No data. Sau nạp, hai thẻ hiển thị 1.000 đơn và 198 triệu VND.](../assets/report/end-to-end-superset-1m.png)
 
-*Hình 4.19. KPI bán lẻ trên Superset trước và sau nạp trên preset 1m, kênh Online ngày 04/12/2026. Doanh thu thuần 197.525.000 VND được làm tròn thành 198 triệu VND trên thẻ KPI.*
+*Hình 4.23. KPI bán lẻ trên Superset trước và sau nạp trên preset 1m, kênh Online ngày 04/12/2026. Doanh thu thuần 197.525.000 VND được làm tròn thành 198 triệu VND trên thẻ KPI.*
 
 Bộ minh chứng lưu kết quả kiểm tra tập mã đơn và các chỉ tiêu qua từng tầng dữ liệu, kèm hai ảnh chụp trình duyệt trước và sau nạp với cùng bộ lọc.
 
@@ -2007,6 +2039,12 @@ Trước khi sử dụng số liệu của một kỳ, cần đối chiếu th�
 
 Khi theo dõi vận hành, cần tách bạch mốc độ mới kỹ thuật với mốc dữ liệu đã đối soát. Chẳng hạn, một bảng mart vừa dựng lại vẫn có thể thiếu đơn hàng mang mốc cập nhật của kỳ cũ nếu giao dịch đó chỉ được commit sau thời điểm trích xuất; ngược lại, một kỳ không phát sinh nghiệp vụ không thể bị xem là lỗi chỉ vì số dòng dữ liệu không tăng.
 
+<a id="hinh-4-24"></a>
+
+![Nhật ký dbt trên Airflow ghi inventory_matches_ledger có 19 dòng và tổng cộng một cảnh báo.](../assets/report/verification-gold-quality-warning-airflow.png)
+
+*Hình 4.24. Cảnh báo chất lượng Gold trong Airflow. Nhật ký Airflow ghi 19 dòng của phép kiểm inventory_matches_ledger và tổng cộng một cảnh báo. Bộ kiểm thử đạt 4/5 phép kiểm.*
+
 <a id="phuc-hoi-loi-gold"></a>
 
 #### Phục hồi sau lỗi ghi một mart Gold
@@ -2026,6 +2064,12 @@ Ngày 05/12/2026, phép thử sử dụng một đơn COD tổng hợp mang mã 
 
 Sau khi gỡ lỗi cú pháp, người vận hành chọn **Clear** đúng tác vụ lỗi cùng bốn tác vụ phụ thuộc, giữ nguyên mã lượt chạy và cửa sổ dữ liệu. Mart doanh thu thành công ở lần thử thứ tư, đưa lượt nạp tăng dần về trạng thái hoàn tất với 64/64 tác vụ thành công; hai tác vụ dựng bảng fact và mart đơn hàng không phải chạy lại, còn mã đơn thử nghiệm vẫn chỉ có một dòng hiệu lực. Dù Iceberg ghi thêm một snapshot `replace` cho bảng fact ở bước gộp tệp, số liệu của fact không đổi, cho thấy mốc commit mới không đồng nghĩa với việc có thêm dữ liệu nghiệp vụ. Phép thử này xác nhận khả năng phục hồi cục bộ và cho thấy các bảng Gold có thể bất nhất trong khoảng thời gian **trước khi** phục hồi, chứ không chứng minh tính nguyên tử cho toàn bộ pipeline.
 
+<a id="hinh-4-25"></a>
+
+![Airflow ghi mart doanh thu lỗi ở lần thử 1–3 và thành công ở lần 4.](../assets/report/verification-gold-recovery-airflow.png)
+
+*Hình 4.25. Phục hồi tác vụ Gold trong Airflow. Ba lần thử đầu thất bại; lần thứ tư thành công sau khi gỡ lỗi thử nghiệm và chạy lại tác vụ. Kết quả dữ liệu được đối soát riêng ở Bảng 4.10.*
+
 <a id="du-lieu-den-muon"></a>
 
 #### Phát hiện và nạp lại dữ liệu đến muộn
@@ -2044,6 +2088,12 @@ Trong phép thử tiếp theo, một giao dịch chèn đơn `920002` cùng các
 | Gold: số đơn ghi nhận và doanh thu thuần (VND) | Không có dòng | Không có dòng | 1 / 125.000 |
 
 Sau khi tạm dừng các luồng nạp định kỳ, lượt chạy lại khởi tạo từ nguồn đạt 110/110 tác vụ, đưa đơn đến muộn xuất hiện đúng một lần ở tầng Gold mà không làm thay đổi số liệu của đơn đối chứng ngày 01/12. Đây thực chất là thao tác nạp lại theo quy trình hiện hành, chưa phải cơ chế tự động phát hiện hay tự khắc phục dữ liệu đến muộn. Bộ minh chứng liên kết cửa sổ nạp, trạng thái tác vụ và snapshot với giao dịch nguồn cùng kết quả truy vấn Gold để kiểm chứng hai ca phục hồi này.
+
+<a id="hinh-4-26"></a>
+
+![Airflow hiển thị trạng thái Success của lượt khởi tạo lại và danh sách 110 tác vụ.](../assets/report/verification-late-data-rebuild-airflow.png)
+
+*Hình 4.26. Khởi tạo lại sau khi phát hiện đơn đến muộn. Airflow hiển thị lượt khởi tạo lại thành công. Đối soát độc lập ở Bảng 4.11 xác nhận đơn đến muộn xuất hiện đúng một lần trong Gold.*
 
 <a id="do-hieu-nang-theo-chang"></a>
 
@@ -2069,6 +2119,12 @@ Truy vấn đọc độc lập xác nhận 1.000 khóa đơn mới không trùng
 
 Ở nhánh tăng dần, tác vụ tồn kho chạm ngưỡng bộ nhớ Trino trong cả ba lần chạy thử khiến hai mart tồn kho và bộ kiểm thử cuối Gold không được kích hoạt. Ở nhánh dựng lại, Trino không mở được một tệp S3 trong bước gộp tệp sau Gold, nên chưa thể xem hai lượt này là chạy toàn tuyến thành công. Do mỗi nhánh chỉ đo một lượt không xóa cache, đồng thời stack chính khởi động trên cùng máy vào gần cuối phép đo bán hàng của nhánh tăng dần rồi chạy tiếp sang lượt dựng lại, con số 17,53 giây chỉ phản ánh chênh lệch trong lần đo đơn lẻ chứ không phải mức cải thiện ổn định hay cam kết độ trễ. Bộ minh chứng lưu lại các mốc chạy Airflow, số dòng Staging và mã truy vấn Trino dùng để đối chiếu kết quả bán hàng giữa hai phương thức nạp.
 
+<a id="hinh-4-27"></a>
+
+![Biểu đồ trục từ 0 cho thấy nạp hằng ngày mất 314,49 giây và dựng lại toàn bộ mất 332,02 giây.](../assets/report/verification-sales-checkpoint-1m.png)
+
+*Hình 4.27. Thời gian đến mốc bán hàng trên preset 1m. Mỗi phương thức có một quan sát đến khi dựng xong ba bảng bán hàng. Cả hai lượt đều chưa hoàn tất toàn tuyến.*
+
 **Kiểm tra sau điều chỉnh.** Trên sandbox 1m ban đầu, truy vấn đọc của mô hình tồn kho trước khi chỉnh sửa tái hiện đúng lỗi vượt giới hạn 1 GB, với toán tử dựng bảng băm tiêu thụ 752,75 MB tại thời điểm báo lỗi. Bản sửa lỗi tách tập khóa và ngày cần tính lại khỏi phép nối lấy số dư đầu kỳ, chỉ truy xuất số dư ở bước tính tồn. Trên cùng mốc dữ liệu và giới hạn bộ nhớ, truy vấn đọc sau chỉnh sửa hoàn thành trong 8,58 giây theo đồng hồ máy khách và trả về 0 dòng cho kỳ không có biến động cần ghi. Trên một bộ thử nghiệm riêng gồm biến động đến muộn, nối sang ngày mới, thay đổi giá vốn và xóa biến động duy nhất, kết quả 11 dòng trước và sau khi sửa khớp hoàn toàn trên các trường số dư đầu ngày, cuối ngày, giá trị và cờ xóa. Tuy nhiên, hai phép kiểm này chưa xác nhận thao tác ghi vào Gold hay một lượt DAG hoàn chỉnh.
 
 Khi đọc trực tiếp từ MinIO, lỗi lặp lại tại đúng vị trí cũ trong tệp Parquet: yêu cầu đọc toàn bộ tệp chỉ nhận được 37.748.736 trên 77.971.642 byte. Một đối tượng multipart tạo mới trên cùng dịch vụ vẫn đọc đủ dữ liệu và khớp checksum, nhưng phép thử này không khôi phục tệp đang hỏng. Trong sandbox mới, lượt dựng lại 1m đầu tiên phải dừng vì PostgreSQL báo lỗi checksum trang khi đếm bảng lịch sử trạng thái đơn. Hiện chưa xác định được hai lỗi đọc trên có cùng nguyên nhân hay không; bộ minh chứng lưu lại kết quả đọc kiểm tra trên cả hai hệ thống cùng phần đối chiếu truy vấn tồn kho.
@@ -2089,11 +2145,11 @@ Mỗi phương án được chạy lặp lại ba lần theo từng cặp, đả
 | Trung vị thời gian trích và ghi (giây) | 2,61 | 31,09 |
 | Khoảng quan sát qua ba lượt (giây) | 2,30–2,71 | 30,40–31,27 |
 
-<a id="hinh-4-20"></a>
+<a id="hinh-4-28"></a>
 
 ![Biểu đồ cột có trục giây bắt đầu từ 0. Thời gian nạp hằng ngày và nạp lại toàn bộ lịch sử lần lượt là 2,61 và 30,40 giây ở lần 1, 2,71 và 31,27 giây ở lần 2, 2,30 và 31,09 giây ở lần 3.](../assets/report/staging-benchmark-100k.png)
 
-*Hình 4.20. Tổng thời gian trích và ghi tuần tự từ PostgreSQL vào Iceberg Staging qua ba lần lặp trên preset 100k. Phạm vi đo loại trừ thời gian đọc lại độc lập và các chặng còn lại của pipeline.*
+*Hình 4.28. Tổng thời gian trích và ghi tuần tự từ PostgreSQL vào Iceberg Staging qua ba lần lặp trên preset 100k. Phạm vi đo loại trừ thời gian đọc lại độc lập và các chặng còn lại của pipeline.*
 
 Trong cấu hình thử nghiệm này, luồng nạp hằng ngày ghi ít hơn 99,78% số dòng, còn trung vị thời gian của luồng nạp lại lớn gấp 11,91 lần. Mức chênh lệch này chỉ phản ánh hiệu quả riêng tại chặng Staging, không phải hệ số tăng tốc của toàn bộ pipeline. Vì Bảng 4.12 đo đến mốc bán hàng trên quy mô và điều kiện vận hành khác, không thể ghép trực tiếp số liệu thời gian giữa hai bảng. Bộ minh chứng lưu chi tiết số đo theo từng bảng và từng lượt chạy, kết quả so sánh dấu kiểm phần dữ liệu chung cùng kết quả kiểm tra tính toàn vẹn.
 
