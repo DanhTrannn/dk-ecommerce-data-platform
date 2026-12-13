@@ -6,11 +6,13 @@ sales AS (
   FROM {{ ref('mart_sales_daily') }}
 ),
 products AS (
-  SELECT sum(revenue_vnd) AS revenue, sum(returned_cogs_vnd) AS returned_cogs FROM {{ ref('mart_product_sales_daily') }}
+  SELECT sum(revenue_vnd) AS revenue, sum(refund_vnd) AS refunds, sum(returned_cogs_vnd) AS returned_cogs
+  FROM {{ ref('mart_product_sales_daily') }}
 ),
 refunds AS (SELECT sum(refunded_vnd) AS refunds FROM {{ live('fact_order') }} WHERE revenue_date IS NOT NULL)
 SELECT * FROM lines, sales, products, refunds
 WHERE lines.revenue IS DISTINCT FROM sales.revenue
    OR lines.revenue IS DISTINCT FROM products.revenue
    OR coalesce(sales.refunds, 0) <> coalesce(refunds.refunds, 0)
+   OR coalesce(sales.refunds, 0) <> coalesce(products.refunds, 0)
    OR coalesce(sales.returned_cogs, 0) <> coalesce(products.returned_cogs, 0)
