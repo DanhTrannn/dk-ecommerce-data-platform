@@ -1,3 +1,5 @@
+from itertools import chain
+
 import pyarrow as pa
 from pyiceberg.expressions import AlwaysTrue
 from pyiceberg.io.pyarrow import schema_to_pyarrow
@@ -56,7 +58,7 @@ def staging_rows(catalog, table, columns=("*",)):
     return target.scan(selected_fields=tuple(columns)).to_arrow_batch_reader()
 
 
-def extract_table(catalog, connection, table, ingested_at, *, start=None, end=None, created_before=None):
+def extract_table(catalog, connection, table, ingested_at, *, start=None, end=None, created_before=None, replay=None):
     """Extract into staging. An incremental extract reads only the configured columns Bronze already has, since
     the sync DAG adds new ones, and refuses a breaking change before touching staging."""
     with source_read_transaction(connection):
@@ -67,6 +69,8 @@ def extract_table(catalog, connection, table, ingested_at, *, start=None, end=No
             refuse(table, drift, ("dropped", "incompatible"))
             columns, widened = [name for name in table.columns if name in bronze.names], drift.widened
         chunks = source_chunks(connection, table, start, end, created_before=created_before, columns=columns)
+        if replay is not None:
+            chunks = chain(source_chunks(connection, table, *replay, columns=columns), chunks)
         try:
             written = write_staging(catalog, table, chunks, ingested_at)
         except pa.ArrowInvalid as error:

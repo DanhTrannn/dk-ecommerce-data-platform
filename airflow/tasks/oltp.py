@@ -47,17 +47,38 @@ def staging_full(table, dag_run):
         )
 
 
-def staging_incremental(table, data_interval_start=None, data_interval_end=None):
+def staging_incremental(table, data_interval_start=None, data_interval_end=None, dag_run=None):
     if data_interval_start is None or data_interval_end is None:
         raise ValueError("An incremental run needs a data interval: let the schedule run it, or use `airflow backfill create`")
+    if data_interval_start >= data_interval_end:
+        raise ValueError("The incremental interval start must precede its end")
+
+    start = data_interval_start - (data_interval_end - data_interval_start)
+    replay = (dag_run.conf or {}).get("replay") if dag_run else None
+    if replay is not None:
+        if not isinstance(replay, list) or len(replay) != 2 or not all(isinstance(value, str) for value in replay):
+            raise ValueError("replay must be [start, end] as ISO-8601 timestamps with timezones")
+        replay_start, replay_end = map(datetime.fromisoformat, replay)
+        if any(bound.utcoffset() is None for bound in (replay_start, replay_end)) or not (
+            replay_start < replay_end <= data_interval_end
+        ):
+            raise ValueError("replay needs timezone-aware bounds with start < end <= data interval end")
+        # Only read the part outside the daily window, so a key is staged once per source snapshot.
+        replay = (replay_start.isoformat(), min(replay_end, start).isoformat()) if replay_start < start else None
+
+    print(
+        f"STAGING_WINDOW table={table} start={start.isoformat()} end={data_interval_end.isoformat()} replay={replay}",
+        flush=True,
+    )
     with source_connection() as connection:
         extract_table(
             iceberg_catalog(),
             connection,
             TABLES_BY_NAME[table],
             datetime.now(UTC),
-            start=data_interval_start.isoformat(),
+            start=start.isoformat(),
             end=data_interval_end.isoformat(),
+            replay=replay,
         )
 
 
