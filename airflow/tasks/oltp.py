@@ -97,7 +97,8 @@ def bronze_sync(table):
 
 
 def bronze_full(table):
-    merge_bronze(iceberg_catalog(), TABLES_BY_NAME[table], full=True)
+    table = TABLES_BY_NAME[table]
+    merge_bronze(iceberg_catalog(), table, full=True)
 
 
 def bronze_incremental(table):
