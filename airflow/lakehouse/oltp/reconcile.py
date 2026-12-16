@@ -44,12 +44,12 @@ def source_reconciliation(connection, table, created_before):
     return {"rows": rows, "total": None if table.name not in MONEY_TOTALS else int(amount or 0), "ledger": ledger}
 
 
-def read_extract(catalog, table, columns, *, run=None):
-    return pl.from_arrow(staging_rows(catalog, table, columns, run=run).read_all())
+def read_extract(catalog, table, columns):
+    return pl.from_arrow(staging_rows(catalog, table, columns).read_all())
 
 
-def ledger_failures(catalog, ledger, source_stock, *, run=None):
-    movements = read_extract(catalog, ledger, ["store_id", "variant_id", "quantity_delta"], run=run)
+def ledger_failures(catalog, ledger, source_stock):
+    movements = read_extract(catalog, ledger, ["store_id", "variant_id", "quantity_delta"])
     balances = {
         (row["store_id"], row["variant_id"]): row["quantity_delta"]
         for row in movements.group_by("store_id", "variant_id").agg(pl.col("quantity_delta").sum()).iter_rows(named=True)
@@ -58,9 +58,9 @@ def ledger_failures(catalog, ledger, source_stock, *, run=None):
     return [f"inventory_transactions: ledger_balance_mismatch = {mismatched}"] if mismatched else []
 
 
-def reconcile_table(catalog, table, source, *, run=None):
+def reconcile_table(catalog, table, source):
     columns = [table.pk, *([MONEY_TOTALS[table.name]] if table.name in MONEY_TOTALS else [])]
-    frame = read_extract(catalog, table, columns, run=run)
+    frame = read_extract(catalog, table, columns)
     failures = []
     if frame.height != source["rows"]:
         failures.append(f"{table.name}: source_rows {source['rows']} != {frame.height}")
@@ -70,7 +70,7 @@ def reconcile_table(catalog, table, source, *, run=None):
         if total != source["total"]:
             failures.append(f"{table.name}: source_{column} {source['total']} != {total}")
     if source["ledger"] is not None:
-        failures += ledger_failures(catalog, table, source["ledger"], run=run)
+        failures += ledger_failures(catalog, table, source["ledger"])
     if failures:
         raise ReconciliationFailed("Extract does not match the source:\n" + "\n".join(failures))
     print(f"RECONCILED table={table.name} rows={frame.height}", flush=True)

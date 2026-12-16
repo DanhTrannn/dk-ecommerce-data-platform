@@ -8,12 +8,13 @@ past data, trigger lakehouse_oltp_init.
 from datetime import timedelta
 
 import pendulum
+from airflow.providers.standard.operators.bash import BashOperator
+from airflow.providers.standard.operators.python import PythonOperator
 from airflow.providers.standard.sensors.external_task import ExternalTaskSensor
 from airflow.sdk import DAG, TaskGroup
 
 from lakehouse.oltp.sources import SOURCE_TABLES
 from tasks import oltp
-from tasks.coordination import PipelineBashOperator, PipelinePythonOperator, reserve_pipeline
 from tasks.dbt import DBT_POOL, dbt_command, dbt_env, gold_task_group
 
 # Each task holds a table's batches in memory, so the pool (4 slots) bounds memory use.
@@ -31,19 +32,19 @@ with DAG(
 ) as dag:
     with TaskGroup("staging") as staging:
         for table in TRANSACTIONAL_TABLES:
-            PipelinePythonOperator(
+            PythonOperator(
                 task_id=table.name, python_callable=oltp.staging_incremental, op_kwargs={"table": table.name}, pool=POOL
             )
 
     with TaskGroup("bronze") as bronze:
         for table in TRANSACTIONAL_TABLES:
-            PipelinePythonOperator(
+            PythonOperator(
                 task_id=table.name, python_callable=oltp.bronze_incremental, op_kwargs={"table": table.name}, pool=POOL
             )
 
     with TaskGroup("silver") as silver:
         for table in TRANSACTIONAL_TABLES:
-            PipelineBashOperator(
+            BashOperator(
                 task_id=table.name,
                 bash_command=dbt_command("build", table.name),
                 env=dbt_env(table.name),
@@ -67,15 +68,16 @@ with DAG(
 
     with TaskGroup("maintenance") as maintenance:
         kwargs = {"full_load": False}
-        optimize = PipelinePythonOperator(
+        optimize = PythonOperator(
             task_id="optimize", python_callable=oltp.maintain, op_kwargs={"action": "optimize", **kwargs}
         )
-        expire = PipelinePythonOperator(task_id="expire", python_callable=oltp.maintain, op_kwargs={"action": "expire", **kwargs})
-        orphan = PipelinePythonOperator(
+        expire = PythonOperator(task_id="expire", python_callable=oltp.maintain, op_kwargs={"action": "expire", **kwargs})
+        orphan = PythonOperator(
             task_id="orphan",
             python_callable=oltp.maintain,
             op_kwargs={"action": "orphan", **kwargs},
         )
         optimize >> expire >> orphan
 
-    wait_full_daily >> reserve_pipeline() >> staging >> bronze >> silver >> gold >> maintenance
+    staging >> bronze >> silver
+    [silver, wait_full_daily] >> gold >> maintenance

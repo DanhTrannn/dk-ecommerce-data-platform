@@ -8,11 +8,12 @@ stays live downstream until the next init.
 from datetime import timedelta
 
 import pendulum
+from airflow.providers.standard.operators.bash import BashOperator
+from airflow.providers.standard.operators.python import PythonOperator
 from airflow.sdk import DAG, TaskGroup
 
 from lakehouse.oltp.sources import SOURCE_TABLES
 from tasks import oltp
-from tasks.coordination import PipelineBashOperator, PipelinePythonOperator, reserve_pipeline
 from tasks.dbt import DBT_POOL, dbt_env
 
 with DAG(
@@ -24,7 +25,7 @@ with DAG(
     default_args={"owner": "lakehouse", "retries": 2, "retry_delay": timedelta(minutes=2)},
     tags=["lakehouse", "oltp", "purge"],
 ) as dag:
-    silver_gold = PipelineBashOperator(
+    silver_gold = BashOperator(
         task_id="silver_gold",
         bash_command="dbt run-operation purge_deleted",
         env=dbt_env("purge"),
@@ -34,6 +35,6 @@ with DAG(
 
     with TaskGroup("bronze") as bronze:
         for table in SOURCE_TABLES:
-            PipelinePythonOperator(task_id=table.name, python_callable=oltp.purge, op_kwargs={"table": table.name})
+            PythonOperator(task_id=table.name, python_callable=oltp.purge, op_kwargs={"table": table.name})
 
-    reserve_pipeline() >> silver_gold >> bronze
+    silver_gold >> bronze
