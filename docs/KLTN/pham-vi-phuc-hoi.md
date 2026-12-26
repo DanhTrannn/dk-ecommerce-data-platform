@@ -8,7 +8,7 @@ Vì vậy, sau khi xác định điểm sai, nhóm cần trả lời ba câu h�
 
 ## 1. Từ tên bảng đến nhóm giao dịch
 
-**Data lineage** cho biết dữ liệu đi qua những bảng nào để tới báo cáo. **Data provenance** giúp giải thích một kết quả cụ thể được tạo từ những đầu vào nào. Với bài toán bán lẻ, nhóm dùng cả hai mức:
+Nhóm truy vết dữ liệu ở hai mức. **Mức bảng** cho biết báo cáo phụ thuộc vào những bảng nào. **Mức bản ghi** cho biết giao dịch nào đã góp vào một kết quả cụ thể. Cả hai mức đều phải gắn với phiên bản dữ liệu:
 
 | Câu hỏi | Thông tin cần dùng | Ví dụ |
 |---|---|---|
@@ -19,6 +19,28 @@ Vì vậy, sau khi xác định điểm sai, nhóm cần trả lời ba câu h�
 Điểm kế thừa từ [Ikeda, Salihoglu và Widom](README.md#ikeda) là lưu **điều kiện để tìm lại đầu vào** thay vì mặc định phải lưu danh sách mọi dòng từng đi qua hệ thống. Ví dụ, muốn kiểm tra tiền hoàn của cửa hàng A ngày 8, chọn các khoản hoàn thành công trong ngày 8 theo giờ Việt Nam, nối tới đơn đủ điều kiện ghi nhận doanh thu, rồi lọc theo kênh và cửa hàng. Không lấy ngày đặt đơn làm ngày hoàn.
 
 Điều kiện này phải đi cùng phiên bản dữ liệu. Muốn giải thích báo cáo cũ, đọc phiên bản cũ. Muốn tính lại số đúng, đọc đầu vào đã xác nhận ở mốc mới. Nếu trộn hai mốc, một giao dịch đến muộn có thể bị hiểu nhầm thành lỗi tính toán.
+
+<a id="truy-vet-hai-chieu"></a>
+
+### Truy vết hai chiều qua một khoản hoàn
+
+Theo [SMOKE, mục 2.1](README.md#smoke), có thể hỏi từ đầu vào tới đầu ra hoặc ngược lại trên cùng một lần tính. Giả sử trong F09, một khoản hoàn 30.000 VND của cửa hàng A lại được ghi vào B. Cả hai cửa hàng cùng bán qua POS và khoản hoàn thuộc ngày 8. Tổng toàn chuỗi vẫn khớp. Chỉ biết bảng `refunds` liên quan tới báo cáo doanh thu chưa đủ để tìm ra hai nhóm cần kiểm tra.
+
+| Câu hỏi | Cách tìm | Đọc kết quả thế nào? |
+|---|---|---|
+| Đi xuôi: khoản hoàn đã góp vào đâu? | Dùng khóa khoản hoàn, phiên bản đầu vào và phép biến đổi đã tạo bản công bố cũ. Đối chiếu với quy tắc đúng trên đầu vào đã xác nhận | Trong ví dụ, đường tính cũ cho B, đối chứng cho A. Phải kiểm tra cả nhóm mất tiền hoàn và nhóm nhận nhầm |
+| Đi ngược: vì sao B cao hơn dự kiến? | Từ nhóm ngày 8, POS, B trên bản cũ, tìm các khoản hoàn góp vào nhóm cùng số lần và số tiền đóng góp. So từng khóa với tập đúng của B | Tìm được khoản nằm sai nhóm. Làm tương tự với A để xác nhận phía thiếu, không chỉ dựa vào hai chênh lệch bằng nhau |
+
+**Hai mart không dùng cùng một đường nối.** Các đường dưới đây phản ánh cách tính tiền hoàn hiện có, không phải bằng chứng hệ thống đã lưu sẵn quan hệ từng dòng.
+
+- **Doanh thu ngày:** từ `refunds` theo `payment_id` tới `payments`, rồi theo `order_id` tới `fact_order`. Xét khoản hoàn thành công có thời điểm hoàn và đơn đã ghi nhận doanh thu. Dùng ngày hoàn theo giờ Việt Nam, kênh và cửa hàng để đối soát; giữ thêm chiều thành phố khi cần tìm đúng dòng trong `mart_sales_daily`.
+- **Doanh thu sản phẩm:** theo `return_id` tới các dòng trả hàng trong `fact_return`. Phép tính gom tiền hoàn thành công theo yêu cầu trả, lấy thời điểm hoàn thành công muộn nhất rồi phân bổ tiền cho các dòng đủ điều kiện. `mart_product_sales_daily` nối tới dòng đơn và đơn hàng để tổng hợp theo sản phẩm. Khi truy ngược phải xét cả yêu cầu trả và các dòng cùng tham gia phân bổ. Không gán toàn bộ tiền hoàn cho từng sản phẩm hoặc tự suy ra mỗi khoản hoàn riêng lẻ đã trả bao nhiêu cho từng dòng.
+
+Để so hai mart, cộng về cùng ngày, kênh và cửa hàng. Nếu một yêu cầu có nhiều khoản hoàn thành công khác ngày, kiểm tra riêng quy tắc ngày của từng nhánh trước khi kết luận sai cửa hàng. Đây là trường hợp cần xác minh trên dữ liệu thử, không phải lỗi đã quan sát.
+
+**Tái dựng khi cần thay vì lưu mọi cặp bản ghi.** Dùng đồ thị ở [mục 5](README.md#lineage) để chọn bảng, sau đó chạy phép đối chiếu chỉ đọc trên đúng phiên bản. Lưu cùng bằng chứng sự cố: chiều truy vết, khóa xuất phát, phiên bản phép tính, snapshot đầu vào và đầu ra, nhóm tìm được và tham chiếu tới các khóa đóng góp. Phân biệt quan hệ tái dựng được với quan hệ mới chỉ suy ra từ cấu trúc bảng. Nếu không tái dựng được bản cũ, ghi chưa xác định và mở rộng kiểm chứng, không tự thu hẹp phạm vi ghi.
+
+**Giới hạn với F08:** đơn chưa có trong lô cũ không thể xuất hiện trong danh sách giao dịch đã tạo báo cáo cũ. Cần đối chiếu khóa nguồn tại mốc mới để phát hiện đơn thiếu, rồi áp dụng quy tắc nghiệp vụ để dự kiến nhóm nào sẽ thay đổi. Đây là dự báo ảnh hưởng, không phải bằng chứng đơn từng góp vào báo cáo.
 
 <a id="cac-buoc"></a>
 
@@ -48,6 +70,28 @@ Dừng truy ngược ở tầng đã chứng minh đủ và đúng tại mốc c
 | Công bố thay đổi các view và có thể kích hoạt đồng bộ | Liệt kê cả tác động ngoài model vừa chạy. Nếu vượt phạm vi duyệt, dừng trước khi công bố |
 
 Ở bước đầu, nhóm chỉ cần đặc tả các khả năng trên cho những model trong ca thử. Không cần tự động phân tích mọi câu SQL hoặc xây thêm dịch vụ quản lý metadata.
+
+<a id="dong-gop-cu-moi"></a>
+
+### Từ thay đổi đầu vào đến thay đổi của nhóm doanh thu
+
+Một lô có thể đọc lại khoản hoàn 30.000 VND đã được tính từ hôm trước. Nếu giá trị, điều kiện ghi nhận và nhóm đều không đổi, khoản này không làm tổng tiền hoàn tăng thêm. Ngược lại, ngay cả khi bảng `refunds` không có dòng mới, sửa liên kết giữa thanh toán và đơn hàng vẫn có thể chuyển tiền hoàn sang cửa hàng khác.
+
+[DBToaster, mục 3.2](README.md#dbtoaster) gọi phần thay đổi của kết quả truy vấn là *delta*. Với một chỉ tiêu cộng được như tiền hoàn, có thể hiểu đơn giản: **chênh lệch của từng nhóm bằng đóng góp mới trừ đóng góp cũ trong chính nhóm đó**. Dòng được đọc không nhất thiết là dòng thay đổi. Khi lập kế hoạch, so hai trạng thái ở biên của lô, không cộng từng lần cùng khóa xuất hiện trong cửa sổ đọc lùi.
+
+| Tình huống minh họa | Đóng góp cũ → mới | Nhóm cần đối soát |
+|---|---|---|
+| Khoản hoàn đến muộn và đủ điều kiện | Chưa góp → 30.000 VND ở A | A, kể cả khi báo cáo cũ chưa có nhóm này |
+| Sửa số tiền trong cùng nhóm | 30.000 → 45.000 VND ở A | A tăng 15.000 VND, không tăng 45.000 VND |
+| Đổi cửa hàng từ B về A | 30.000 VND ở B → 30.000 VND ở A | B giảm 30.000 VND, A tăng 30.000 VND. Đổi ngày hoặc kênh cũng xét cả hai nhóm |
+| Bản ghi bị đánh dấu xóa hoặc không còn đủ điều kiện | 30.000 VND ở A → không còn góp | Kiểm A không còn tính khoản này. Đây là thay đổi đầu vào trên bản sao, không phải lệnh xóa nguồn |
+| Nạp lại cùng phiên bản | 45.000 → 45.000 VND ở A | Không tăng tiền hoàn. Vẫn kiểm số lần xuất hiện của khóa và kết quả lần trước |
+
+**Khi nào nhóm cũ phải biến mất?** `mart_sales_daily` hợp nhất ba loại đóng góp: bán hàng, hoàn tiền và giá vốn hàng trả. Nếu chuyển khoản hoàn cuối cùng ra khỏi A nhưng A vẫn có đơn bán, dòng A phải còn và tiền hoàn bằng 0. Nếu không còn đóng góp nào từ cả ba nhánh thì phép nhóm không tạo dòng A. Chỉ cập nhật những dòng xuất hiện ở kết quả mới có thể để sót dòng cũ trong trường hợp này.
+
+**Khi nhiều bảng cùng thay đổi:** nếu vừa sửa số tiền vừa sửa liên kết thanh toán, dựng quan hệ khoản hoàn → thanh toán → đơn trên từng bộ snapshot nhất quán. So kết quả cũ với kết quả mới một lần cho mỗi khóa và nhóm. Không cộng riêng hai báo cáo chênh lệch tính từ cùng bản cũ. Nếu chỉ sửa logic như F09, giữ nguyên đầu vào, so bản tính sai với phép đối chứng đúng. Không suy ra không có ảnh hưởng chỉ vì dữ liệu nguồn không đổi.
+
+**Cách phục hồi đề xuất:** dùng cả nhóm cũ và mới để khoanh vùng, kể cả khi nhiều giao dịch bù trừ nhau. Đọc đủ đóng góp hợp lệ của từng nhóm trên đầu vào đã xác nhận. Dùng chênh lệch để kiểm tra kết quả, không cộng trực tiếp vào Gold vì số cũ có thể đã sai. Nếu không tái dựng được trạng thái cũ, không mặc định đóng góp cũ bằng 0; áp dụng [điều kiện mở rộng hoặc dừng](#an-toan).
 
 <a id="an-toan"></a>
 
@@ -105,7 +149,22 @@ Lưu số đo mới trong `dq_rule_results` cùng phạm vi, phiên bản quy t�
 
 Việc nhận lại cùng sự kiện không tạo thêm một số đo. Một lần chạy lại thực sự có kết quả riêng nhưng không cộng dồn vào kỳ cũ. Nếu phạm vi đã kiểm không đủ để kết luận cho toàn bảng, ghi đúng giới hạn và thực hiện [đối soát bổ sung](chat-luong-du-lieu.md#kiem-tra-tang-dan) trước khi kết luận.
 
+<a id="kiem-tra-truy-vet"></a>
+
 ## 5. Đánh giá có thực sự giảm công xử lý không?
+
+Trước khi đo thời gian phục hồi, kiểm tra riêng kết quả truy vết trên bản sao. Lập đáp án từ dữ liệu thử trước khi gây lỗi, không dùng chính truy vấn đang đánh giá để tạo đáp án.
+
+- **F09:** cài khoản hoàn sai nhóm, giữ một cửa hàng không liên quan làm đối chứng. Chiều xuôi phải chỉ ra nhóm cũ và nhóm đúng khi so hai phiên bản. Chiều ngược phải tìm đúng các khóa đóng góp ở từng phiên bản và phát hiện khoản bị chuyển nhóm. Ghi riêng khóa thiếu, khóa thừa và số lần xuất hiện sai.
+- **F08:** kiểm tra rằng truy ngược bản cũ không gán nhầm đơn đến muộn vào kết quả cũ. Sau đối soát nguồn, chiều xuôi trên đầu vào mới phải tìm được nhóm cần cập nhật. Không tính việc trả về mọi nhóm là khoanh vùng chính xác.
+
+Ghi thời gian thu metadata trong lượt bình thường, thời gian truy vấn từng chiều khi có lỗi và số dòng kết quả. Một nhóm có nhiều giao dịch có thể tốn công truy ngược hơn nhóm nhỏ. Báo riêng chi phí dựng lại mart, kể cả khi truy vết chỉ tìm thấy hai nhóm cần sửa.
+
+<a id="doi-chung-thay-doi"></a>
+
+### Đối chứng khi nhóm được thêm, đổi hoặc không còn dữ liệu
+
+Trong F08, cho đơn đến muộn tạo một nhóm chưa có ở kỳ cũ rồi đọc lại cùng đầu vào. Trong F09, thử chuyển khoản hoàn cuối cùng khỏi B ở hai trạng thái: B còn đơn bán và B không còn bất kỳ đóng góp nào. Đối chiếu tập khóa nhóm ở cả hai chiều, tách dòng vắng khỏi dòng có tiền hoàn bằng 0. So riêng số đơn, tiền hoàn và doanh thu thuần từng nhóm với đáp án nghiệp vụ và bản dựng đầy đủ. Nếu hai phương án cùng dùng một logic sai, việc chúng khớp nhau không đủ để nghiệm thu.
 
 Dùng lại [phép so sánh toàn kỳ và theo phạm vi](README.md#thuc-nghiem). Trên hai bản sao cùng trạng thái ban đầu, giữ nguyên nguyên nhân, phiên bản logic đã sửa và mốc dữ liệu. Chỉ thay cách chọn phần chạy lại. Với F08, cả hai phương án phải đọc được giao dịch thiếu; lặp một cửa sổ chắc chắn bỏ sót đơn không phải đối chứng hợp lệ.
 
