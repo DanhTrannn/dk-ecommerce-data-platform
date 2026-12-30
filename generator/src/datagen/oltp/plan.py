@@ -101,6 +101,16 @@ def yearmonth_of(preset: OltpPreset, timestamps: pl.Series) -> pl.Series:
     return (local.dt.year() * 100 + local.dt.month()).cast(pl.Int32)
 
 
+@dataclass(frozen=True, kw_only=True)
+class PosBatch:
+    """One store-month in the POS plan, indexed before skipping empty batches."""
+
+    index: int
+    store_id: int
+    yearmonth: int
+    order_count: int
+
+
 @dataclass(frozen=True)
 class CustomerBatch:
     index: int

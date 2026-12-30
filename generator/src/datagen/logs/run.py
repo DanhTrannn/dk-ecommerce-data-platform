@@ -36,9 +36,7 @@ def generate_logs(preset: LogPreset, oltp: OltpPreset, inputs: LogInputs, out: P
         buying = buying_requests(orders, lines, inputs.products, preset, rng)
         multiplier = preset.sessions.sale_day_ratio_multiplier if day in sale_days else 1.0
         count = non_buying_count(orders.height, multiplier, preset, rng)
-        browsing = non_buying_requests(
-            count, orders, oltp.business_timezone, inputs.products, inputs.variants, inputs.customers, preset, rng
-        )
+        browsing = non_buying_requests(count, orders, oltp.business_timezone, inputs, preset, rng)
         requests = pl.concat([buying, browsing])
         slices = [
             requests.slice(start, WRITE_BATCH_ROWS).lazy() for start in range(0, requests.height, WRITE_BATCH_ROWS)

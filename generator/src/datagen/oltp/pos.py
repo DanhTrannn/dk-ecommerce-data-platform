@@ -6,7 +6,7 @@ import polars as pl
 from datagen.distributions import split_by_shares
 from datagen.oltp.lifecycle import EVENT_COLUMNS
 from datagen.oltp.orders import draw_order_items, price_orders
-from datagen.oltp.plan import MICROS_PER_HOUR, MICROS_PER_MINUTE, MICROS_PER_SECOND, Timeline, utc_series
+from datagen.oltp.plan import MICROS_PER_HOUR, MICROS_PER_MINUTE, MICROS_PER_SECOND, PosBatch, Timeline, utc_series
 from datagen.oltp.reference import Reference
 from datagen.presets import OltpPreset
 
@@ -38,14 +38,14 @@ def draw_pos_lifecycle(
     timeline: Timeline,
     reference: Reference,
     rng: np.random.Generator,
-    store_id: int,
-    yearmonth: int,
-    order_count: int,
+    batch: PosBatch,
     city_customers: np.ndarray,
 ) -> tuple[pl.DataFrame, pl.DataFrame]:
     """POS lifecycles of one store and month (same columns as online ones) and their basket lines."""
     pos = preset.pos
-    days = np.flatnonzero(timeline.yearmonth == yearmonth)
+    store_id = batch.store_id
+    order_count = batch.order_count
+    days = np.flatnonzero(timeline.yearmonth == batch.yearmonth)
     weights = timeline.day_weight[days] / timeline.day_weight[days].sum()
     day = rng.choice(days, size=order_count, p=weights)
     opening, closing = pos.opening_hours

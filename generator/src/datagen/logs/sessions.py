@@ -7,6 +7,7 @@ REQUESTS_SCHEMA; events.py turns rows into contract JSON.
 import numpy as np
 import polars as pl
 
+from datagen.logs.inputs import LogInputs
 from datagen.presets import LogPreset
 from datagen.randomness import uuid4_strings
 
@@ -73,20 +74,19 @@ def _finish(rows: pl.DataFrame, sessions: pl.DataFrame, preset: LogPreset, rng: 
     else:
         rows = rows.with_columns(gap=pl.when(pl.col("is_first")).then(0).otherwise(pl.col("gap")))
         offset = pl.col("gap").cum_sum().over("session")
-    rows = rows.with_columns(
-        pl.lit(None, dtype=pl.String).alias(name)
-        for name in ("product_key", "variant_key", "order_number")
-        if name not in rows.columns
-    )
+    missing_columns = []
+    for name in ("product_key", "variant_key", "order_number"):
+        if name not in rows.columns:
+            missing_columns.append(pl.lit(None, dtype=pl.String).alias(name))
+    rows = rows.with_columns(missing_columns)
     sessions = sessions.with_columns(session_id=uuid4_strings(rng, sessions.height))
-    return (
-        rows.join(sessions, on="session", how="left", maintain_order="left")
-        .with_columns(
-            ts=pl.col("anchor_ts") + pl.duration(microseconds=offset), request_id=uuid4_strings(rng, rows.height)
-        )
-        .select(pl.col(name).cast(dtype) for name, dtype in REQUESTS_SCHEMA.items())
-        .sort("session_id", "ts")
+    requests = rows.join(sessions, on="session", how="left", maintain_order="left")
+    requests = requests.with_columns(
+        ts=pl.col("anchor_ts") + pl.duration(microseconds=offset),
+        request_id=uuid4_strings(rng, rows.height),
     )
+    columns = [pl.col(name).cast(dtype) for name, dtype in REQUESTS_SCHEMA.items()]
+    return requests.select(columns).sort("session_id", "ts")
 
 
 def buying_requests(
@@ -163,9 +163,7 @@ def non_buying_requests(
     count: int,
     orders: pl.DataFrame,
     zone: str,
-    products: pl.DataFrame,
-    variants: pl.DataFrame,
-    customers: pl.Series,
+    inputs: LogInputs,
     preset: LogPreset,
     rng: np.random.Generator,
 ) -> pl.DataFrame:
@@ -176,6 +174,9 @@ def non_buying_requests(
     """
     if count == 0:
         return pl.DataFrame(schema=REQUESTS_SCHEMA)
+    products = inputs.products
+    variants = inputs.variants
+    customers = inputs.customers
     picked = orders["created_at"].gather(rng.integers(0, orders.height, count))
     hour_start = picked.dt.convert_time_zone(zone).dt.truncate("1h").dt.convert_time_zone("UTC")
     start = hour_start + pl.Series(rng.integers(0, MICROS_PER_HOUR, count)).cast(pl.Duration("us"))

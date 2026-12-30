@@ -13,13 +13,13 @@ import psycopg2
 from psycopg2.extras import execute_values
 
 from datagen.oltp.customers import close_after_activity, generate_customers
-from datagen.oltp.engagement import cart_tables, wishlist_table
+from datagen.oltp.engagement import ShoppingActivity, cart_tables, wishlist_table
 from datagen.oltp.fulfilment import cancellation_refunds, return_tables, review_table, shipment_tables
 from datagen.oltp.inventory import demand_of, inventory_tables
 from datagen.oltp.lifecycle import customer_cod_stats, draw_lifecycle
 from datagen.oltp.order_tables import order_tables
 from datagen.oltp.orders import draw_order_items, draw_order_times, price_orders
-from datagen.oltp.plan import CustomerBatch, IdAllocator, Timeline, build_timeline, customer_batches
+from datagen.oltp.plan import CustomerBatch, IdAllocator, PosBatch, Timeline, build_timeline, customer_batches
 from datagen.oltp.pos import draw_pos_lifecycle, pos_order_counts
 from datagen.oltp.reference import Reference, build_reference
 from datagen.oltp.tables import LOAD_ORDER, conform
@@ -74,9 +74,10 @@ def online_batch(
     returns = return_tables(lifecycle, items, reference, rng, ids)
     refunds = cancellation_refunds(lifecycle, rng, ids)
     tables["product_reviews"] = review_table(lifecycle, items, reference, rng, ids)
-    carts, order_cart = cart_tables(preset, lifecycle, items, customers, reference, rng, ids)
+    shopping = ShoppingActivity(customers=customers, lifecycle=lifecycle, items=items)
+    carts, order_cart = cart_tables(preset, shopping, reference, rng, ids)
     tables |= carts
-    tables["wishlist_items"] = wishlist_table(preset, lifecycle, items, customers, reference, rng, ids)
+    tables["wishlist_items"] = wishlist_table(preset, shopping, reference, rng, ids)
 
     tables["orders"] = (
         tables["orders"]
@@ -120,16 +121,12 @@ def pos_batch(
     timeline: Timeline,
     reference: Reference,
     ids: IdAllocator,
-    store_id: int,
-    yearmonth: int,
-    order_count: int,
-    batch_index: int,
+    batch: PosBatch,
     city_customers: np.ndarray,
 ) -> tuple[dict[str, pl.DataFrame], pl.DataFrame]:
-    rng = stream(preset.seed, POS, batch_index)
-    lifecycle, items = draw_pos_lifecycle(
-        preset, timeline, reference, rng, store_id, yearmonth, order_count, city_customers
-    )
+    """Generate orders and inventory demand for one store-month."""
+    rng = stream(preset.seed, POS, batch.index)
+    lifecycle, items = draw_pos_lifecycle(preset, timeline, reference, rng, batch, city_customers)
     tables, _, _ = order_tables(preset, lifecycle, items, reference, rng, ids)
     return tables, demand_of(preset, tables["inventory_transactions"])
 
@@ -201,23 +198,19 @@ def _load_history(preset: OltpPreset, connection, log) -> dict[str, int]:
 
     members = pl.concat(cities)
     store_city = dict(zip(reference.stores["store_id"].to_list(), reference.stores["city_id"].to_list()))
-    for batch_index, row in enumerate(
-        pos_order_counts(preset, timeline, reference, online_orders).iter_rows(named=True)
-    ):
+    pos_counts = pos_order_counts(preset, timeline, reference, online_orders)
+    for batch_index, row in enumerate(pos_counts.iter_rows(named=True)):
         if row["order_count"] == 0:
             continue
-        city_customers = members.filter(pl.col("city_id") == store_city[row["store_id"]])["customer_id"].to_numpy()
-        tables, demand = pos_batch(
-            preset,
-            timeline,
-            reference,
-            ids,
-            row["store_id"],
-            row["yearmonth"],
-            row["order_count"],
-            batch_index,
-            city_customers,
+        pos_plan = PosBatch(
+            index=batch_index,
+            store_id=row["store_id"],
+            yearmonth=row["yearmonth"],
+            order_count=row["order_count"],
         )
+        city_id = store_city[pos_plan.store_id]
+        city_customers = members.filter(pl.col("city_id") == city_id)["customer_id"].to_numpy()
+        tables, demand = pos_batch(preset, timeline, reference, ids, pos_plan, city_customers)
         _load(connection, tables, f"POS {batch_index}", counts, log)
         demands.append(demand)
 

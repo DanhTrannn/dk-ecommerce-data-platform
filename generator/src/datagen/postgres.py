@@ -56,6 +56,7 @@ class Rebuild:
 
 
 def connect(url: str):
+    """Open a UTC session with transactions controlled by the caller."""
     connection = psycopg2.connect(url, options="-c timezone=UTC")
     connection.autocommit = False
     return connection
@@ -72,32 +73,48 @@ def check_schema(connection) -> None:
             (list(SCHEMAS),),
         )
         rows = cursor.fetchall()
-    live = {(table, column) for table, column, _ in rows}
-    required = {(table, column) for table, column, needed in rows if needed}
-    declared = {(table, column) for table, columns in SCHEMAS.items() for column in columns}
-    problems = [f"{t}.{c} is declared but missing in the database" for t, c in sorted(declared - live)]
-    problems += [f"{t}.{c} is required by the database but not declared" for t, c in sorted(required - declared)]
+    live = set()
+    required = set()
+    for table, column, needs_value in rows:
+        live.add((table, column))
+        if needs_value:
+            required.add((table, column))
+
+    declared = set()
+    for table, columns in SCHEMAS.items():
+        for column in columns:
+            declared.add((table, column))
+
+    problems = []
+    for table, column in sorted(declared - live):
+        problems.append(f"{table}.{column} is declared but missing in the database")
+    for table, column in sorted(required - declared):
+        problems.append(f"{table}.{column} is required by the database but not declared")
     if problems:
         raise SchemaMismatch("; ".join(problems))
 
 
 def _exists(connection, sql: str) -> bool:
+    """Check for matching rows without fetching the full result."""
     with connection.cursor() as cursor:
         cursor.execute(f"SELECT EXISTS ({sql})")
         return cursor.fetchone()[0]
 
 
 def has_synthetic_data(connection) -> bool:
+    """Check whether a previous run already loaded customers or orders."""
     return _exists(connection, "SELECT 1 FROM customers WHERE data_origin = 'synthetic'") or _exists(
         connection, "SELECT 1 FROM orders WHERE data_origin = 'synthetic'"
     )
 
 
 def has_manual_orders(connection) -> bool:
+    """Check for manually placed orders before generating history."""
     return _exists(connection, "SELECT 1 FROM orders WHERE data_origin = 'manual'")
 
 
 def next_ids(connection) -> dict[str, int]:
+    """Return the first available ID after existing rows for each generated table."""
     with connection.cursor() as cursor:
         result = {}
         for table, column in ID_COLUMNS.items():
@@ -107,6 +124,7 @@ def next_ids(connection) -> dict[str, int]:
 
 
 def category_ids(connection) -> dict[str, int]:
+    """Map existing category codes to IDs so generated products can reuse them."""
     with connection.cursor() as cursor:
         cursor.execute("SELECT lower(code), category_id FROM categories")
         return dict(cursor.fetchall())
@@ -131,12 +149,13 @@ def begin_bulk_load(connection, tables) -> list[Rebuild]:
 
 
 def rebuild(connection, item: Rebuild) -> None:
+    """Restore a constraint or index recorded before the bulk load."""
     with connection.cursor() as cursor:
         cursor.execute(item.statement)
 
 
 def _csv(frame: pl.DataFrame) -> io.BytesIO:
-    # Quoting every string keeps '' apart from NULL, which COPY reads as an unquoted empty field.
+    """Quote strings so PostgreSQL COPY distinguishes empty strings from NULL."""
     buffer = io.BytesIO()
     frame.write_csv(buffer, quote_style="non_numeric", datetime_format="%Y-%m-%dT%H:%M:%S%.6f%:z")
     buffer.seek(0)
@@ -160,6 +179,7 @@ def copy_tables(connection, tables: dict[str, pl.DataFrame]) -> dict[str, int]:
 
 
 def sync_sequences(connection) -> None:
+    """Advance each non-empty table sequence to its largest loaded ID."""
     with connection.cursor() as cursor:
         for table, column in ID_COLUMNS.items():
             cursor.execute(
@@ -169,6 +189,7 @@ def sync_sequences(connection) -> None:
 
 
 def analyze(connection) -> None:
+    """Refresh planner statistics after loading history."""
     with connection.cursor() as cursor:
         cursor.execute("ANALYZE")
 

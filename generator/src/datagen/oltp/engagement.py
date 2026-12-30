@@ -1,5 +1,7 @@
 """Shopping carts and wishlists around the generated orders."""
 
+from dataclasses import dataclass
+
 import numpy as np
 import polars as pl
 
@@ -8,6 +10,15 @@ from datagen.oltp.reference import Reference
 from datagen.oltp.tables import conform
 from datagen.presets import OltpPreset
 from datagen.randomness import uuid4_strings
+
+
+@dataclass(frozen=True, kw_only=True)
+class ShoppingActivity:
+    """Related customer and purchase rows used to generate carts and wishlists."""
+
+    customers: pl.DataFrame
+    lifecycle: pl.DataFrame
+    items: pl.DataFrame
 
 
 def _uniform(rng: np.random.Generator, bounds: tuple[int, int], size: int) -> np.ndarray:
@@ -27,16 +38,15 @@ def _random_products(reference: Reference, rng: np.random.Generator, owners: np.
 
 def cart_tables(
     preset: OltpPreset,
-    lifecycle: pl.DataFrame,
-    items: pl.DataFrame,
-    customers: pl.DataFrame,
+    activity: ShoppingActivity,
     reference: Reference,
     rng: np.random.Generator,
     ids: IdAllocator,
 ) -> tuple[dict[str, pl.DataFrame], pl.DataFrame]:
     """A checked-out cart behind every online order, plus open carts for some customers."""
     policy = preset.policies.carts
-    online = lifecycle.filter(pl.col("channel") == "online").sort("order_id")
+    customers = activity.customers
+    online = activity.lifecycle.filter(pl.col("channel") == "online").sort("order_id")
     joined = customers.select("customer_id", pl.col("created_at").alias("joined_at"))
     checked = online.select("order_id", "customer_id", "created_at").join(
         joined, on="customer_id", maintain_order="left"
@@ -56,7 +66,7 @@ def cart_tables(
         pl.col("created_at").alias("updated_at"),
         pl.col("created_at").alias("checked_out_at"),
     )
-    checked_items = items.join(
+    checked_items = activity.items.join(
         checked.select("order_id", "cart_id", "opened_at", "created_at"), on="order_id", maintain_order="left"
     ).select(
         "cart_id",
@@ -123,15 +133,14 @@ def cart_tables(
 
 def wishlist_table(
     preset: OltpPreset,
-    lifecycle: pl.DataFrame,
-    items: pl.DataFrame,
-    customers: pl.DataFrame,
+    activity: ShoppingActivity,
     reference: Reference,
     rng: np.random.Generator,
     ids: IdAllocator,
 ) -> pl.DataFrame:
     """Wishlists mixing products the customer later bought with products they never bought."""
     policy = preset.policies.wishlist
+    customers = activity.customers
     owners = customers.filter(pl.Series(rng.random(customers.height) < policy.creation_rate)).select("customer_id")
     owners = owners.with_columns(size=pl.Series(_uniform(rng, policy.item_count, owners.height)))
     owners = owners.with_columns(
@@ -141,7 +150,11 @@ def wishlist_table(
     )
 
     first_bought = (
-        items.join(lifecycle.select("order_id", "customer_id", "created_at"), on="order_id", maintain_order="left")
+        activity.items.join(
+            activity.lifecycle.select("order_id", "customer_id", "created_at"),
+            on="order_id",
+            maintain_order="left",
+        )
         .group_by("customer_id", "product_id")
         .agg(pl.col("created_at").min().alias("bought_at"))
         .join(owners, on="customer_id", maintain_order="left")

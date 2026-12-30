@@ -447,12 +447,20 @@ def conform(table: str, frame: pl.DataFrame, null_columns: tuple[str, ...] = ())
     """
     schema = SCHEMAS[table]
     frame = frame.with_columns(pl.lit(None, dtype=schema[name]).alias(name) for name in null_columns)
-    missing = [name for name in schema if name not in frame.columns]
-    extra = [name for name in frame.columns if name not in schema]
+    actual_columns = frame.columns
+    missing = []
+    extra = []
+    for name in schema:
+        if name not in actual_columns:
+            missing.append(name)
+    for name in actual_columns:
+        if name not in schema:
+            extra.append(name)
     if missing or extra:
         raise ValueError(f"{table}: missing columns {missing}, extra columns {extra}")
     return frame.select([pl.col(name).cast(dtype) for name, dtype in schema.items()])
 
 
 def empty(table: str) -> pl.DataFrame:
+    """Create an empty frame with the declared column types and order."""
     return pl.DataFrame(schema=SCHEMAS[table])
