@@ -44,10 +44,12 @@ _ORDER_PREVIEW_LIMIT = 3
 
 
 def _utc_now() -> datetime:
+    """Return the current timezone-aware UTC timestamp."""
     return datetime.now(UTC)
 
 
 def list_orders(db: Session, customer_id: int, cursor: str | None) -> OrderListResponse:
+    """Page through customer orders with a limited preview of each order."""
     page_size = get_settings().order_page_size
     item_count = (
         select(OrderItem.order_id, func.count().label("cnt"))
@@ -134,7 +136,53 @@ def list_orders(db: Session, customer_id: int, cursor: str | None) -> OrderListR
     return OrderListResponse(items=items, next_cursor=next_cursor)
 
 
+def _latest_return(db: Session, order_id: int) -> ReturnRequest | None:
+    """Prefer a pending return, falling back to the newest closed request."""
+    query = select(ReturnRequest).where(ReturnRequest.order_id == order_id)
+    latest = query.order_by(ReturnRequest.created_at.desc(), ReturnRequest.return_id.desc()).limit(1)
+    pending = latest.where(ReturnRequest.status.in_(("pending_review", "approved", "goods_received")))
+    active_return = db.execute(pending).scalar_one_or_none()
+    if active_return is not None:
+        return active_return
+    return db.execute(latest).scalar_one_or_none()
+
+
+def _latest_shipment(db: Session, order: Order) -> ShipmentResponse | None:
+    """Load the newest shipment even when no driver has been assigned."""
+    row = db.execute(
+        select(Shipment, DeliveryStaff)
+        .outerjoin(DeliveryStaff, DeliveryStaff.staff_id == Shipment.delivery_staff_id)
+        .where(Shipment.order_id == order.order_id)
+        .order_by(Shipment.shipment_id.desc())
+    ).first()
+    if not row:
+        return None
+
+    shipment, driver = row
+    return ShipmentResponse(
+        shipment_id=shipment.shipment_id,
+        shipment_code=shipment.shipment_code,
+        order_id=shipment.order_id,
+        order_number=order.order_number,
+        delivery_staff_id=shipment.delivery_staff_id,
+        delivery_staff_name=driver.full_name if driver else None,
+        delivery_staff_phone=driver.phone if driver else None,
+        vehicle_plate=driver.vehicle_plate if driver else None,
+        status=shipment.status,
+        attempt_count=shipment.attempt_count,
+        dispatched_at=shipment.dispatched_at,
+        delivered_at=shipment.delivered_at,
+        failed_at=shipment.failed_at,
+        cod_amount_vnd=shipment.cod_amount_vnd,
+        cod_collected_vnd=shipment.cod_collected_vnd,
+        failure_reason=shipment.failure_reason,
+        notes=shipment.notes,
+        created_at=shipment.created_at,
+    )
+
+
 def get_order_detail(db: Session, customer_id: int | None, order_number: str) -> OrderDetailResponse:
+    """Verify ownership and assemble order items, payment, shipment and return details."""
     order = db.execute(
         select(Order).where(Order.order_number == order_number)
     ).scalar_one_or_none()
@@ -158,31 +206,10 @@ def get_order_detail(db: Session, customer_id: int | None, order_number: str) ->
     payment = db.execute(
         select(Payment).where(Payment.order_id == order.order_id)
     ).scalar_one_or_none()
-    refund = (
-        db.execute(select(Refund).where(Refund.payment_id == payment.payment_id)).scalar_one_or_none()
-        if payment
-        else None
-    )
-    active_return = (
-        db.execute(
-            select(ReturnRequest)
-            .where(
-                ReturnRequest.order_id == order.order_id,
-                ReturnRequest.status.in_(("pending_review", "approved", "goods_received")),
-            )
-            .order_by(ReturnRequest.created_at.desc(), ReturnRequest.return_id.desc())
-            .limit(1)
-        ).scalar_one_or_none()
-    )
-    if active_return is None:
-        active_return = (
-            db.execute(
-                select(ReturnRequest)
-                .where(ReturnRequest.order_id == order.order_id)
-                .order_by(ReturnRequest.created_at.desc(), ReturnRequest.return_id.desc())
-                .limit(1)
-            ).scalar_one_or_none()
-        )
+    refund = None
+    if payment:
+        refund = db.execute(select(Refund).where(Refund.payment_id == payment.payment_id)).scalar_one_or_none()
+    active_return = _latest_return(db, order.order_id)
     history_rows = (
         db.execute(
             select(OrderStatusHistory)
@@ -199,6 +226,15 @@ def get_order_detail(db: Session, customer_id: int | None, order_number: str) ->
     response_items: list[OrderItemResponse] = []
     for item, image_url in item_rows:
         review = reviews.get(item.order_item_id)
+        review_response = None
+        if review:
+            review_response = OrderItemReviewResponse(
+                public_id=str(review.public_id),
+                rating=review.rating,
+                content=review.content,
+                status=review.status,
+                moderation_reason=review.moderation_reason,
+            )
         response_items.append(
             OrderItemResponse(
                 order_item_id=item.order_item_id,
@@ -212,18 +248,52 @@ def get_order_detail(db: Session, customer_id: int | None, order_number: str) ->
                 unit_price_vnd=item.unit_price_vnd,
                 quantity=item.quantity,
                 line_total_vnd=item.line_total_vnd,
-                review=(
-                    OrderItemReviewResponse(
-                        public_id=str(review.public_id),
-                        rating=review.rating,
-                        content=review.content,
-                        status=review.status,
-                        moderation_reason=review.moderation_reason,
-                    )
-                    if review
-                    else None
-                ),
+                review=review_response,
             )
+        )
+
+    payment_response = None
+    if payment:
+        payment_response = PaymentResponse(
+            payment_reference=payment.payment_reference,
+            status=payment.status,
+            amount_vnd=payment.amount_vnd,
+            failure_code=payment.failure_code,
+            attempted_at=payment.attempted_at,
+        )
+
+    refund_response = None
+    if refund:
+        refund_response = RefundResponse(
+            public_id=str(refund.public_id),
+            status=refund.status,
+            amount_vnd=refund.amount_vnd,
+            reason=refund.reason,
+            created_at=refund.created_at,
+            completed_at=refund.completed_at,
+        )
+
+    status_history = []
+    for history in history_rows:
+        status_history.append(
+            StatusHistoryResponse(
+                from_status=history.from_status,
+                to_status=history.to_status,
+                transition_source=history.transition_source,
+                reason=history.reason,
+                transitioned_at=history.transitioned_at,
+            )
+        )
+
+    shipment_response = _latest_shipment(db, order)
+    active_return_response = None
+    if active_return:
+        active_return_response = OrderActiveReturnResponse(
+            return_code=active_return.return_code,
+            action_type=active_return.action_type,
+            status=active_return.status,
+            total_refund_amount_vnd=sum(item.refund_amount_vnd for item in active_return.items),
+            created_at=active_return.created_at,
         )
 
     return OrderDetailResponse(
@@ -243,81 +313,11 @@ def get_order_detail(db: Session, customer_id: int | None, order_number: str) ->
         completed_at=order.completed_at,
         cancelled_at=order.cancelled_at,
         items=response_items,
-        payment=(
-            PaymentResponse(
-                payment_reference=payment.payment_reference,
-                status=payment.status,
-                amount_vnd=payment.amount_vnd,
-                failure_code=payment.failure_code,
-                attempted_at=payment.attempted_at,
-            )
-            if payment
-            else None
-        ),
-        refund=(
-            RefundResponse(
-                public_id=str(refund.public_id),
-                status=refund.status,
-                amount_vnd=refund.amount_vnd,
-                reason=refund.reason,
-                created_at=refund.created_at,
-                completed_at=refund.completed_at,
-            )
-            if refund
-            else None
-        ),
-        status_history=[
-            StatusHistoryResponse(
-                from_status=history.from_status,
-                to_status=history.to_status,
-                transition_source=history.transition_source,
-                reason=history.reason,
-                transitioned_at=history.transitioned_at,
-            )
-            for history in history_rows
-        ],
-        shipment=(
-            ShipmentResponse(
-                shipment_id=shipment_row[0].shipment_id,
-                shipment_code=shipment_row[0].shipment_code,
-                order_id=shipment_row[0].order_id,
-                order_number=order.order_number,
-                delivery_staff_id=shipment_row[0].delivery_staff_id,
-                delivery_staff_name=shipment_row[1].full_name if shipment_row[1] else None,
-                delivery_staff_phone=shipment_row[1].phone if shipment_row[1] else None,
-                vehicle_plate=shipment_row[1].vehicle_plate if shipment_row[1] else None,
-                status=shipment_row[0].status,
-                attempt_count=shipment_row[0].attempt_count,
-                dispatched_at=shipment_row[0].dispatched_at,
-                delivered_at=shipment_row[0].delivered_at,
-                failed_at=shipment_row[0].failed_at,
-                cod_amount_vnd=shipment_row[0].cod_amount_vnd,
-                cod_collected_vnd=shipment_row[0].cod_collected_vnd,
-                failure_reason=shipment_row[0].failure_reason,
-                notes=shipment_row[0].notes,
-                created_at=shipment_row[0].created_at,
-            )
-            if (
-                shipment_row := db.execute(
-                    select(Shipment, DeliveryStaff)
-                    .outerjoin(DeliveryStaff, DeliveryStaff.staff_id == Shipment.delivery_staff_id)
-                    .where(Shipment.order_id == order.order_id)
-                    .order_by(Shipment.shipment_id.desc())
-                ).first()
-            )
-            else None
-        ),
-        active_return=(
-            OrderActiveReturnResponse(
-                return_code=active_return.return_code,
-                action_type=active_return.action_type,
-                status=active_return.status,
-                total_refund_amount_vnd=sum(ri.refund_amount_vnd for ri in active_return.items),
-                created_at=active_return.created_at,
-            )
-            if active_return
-            else None
-        ),
+        payment=payment_response,
+        refund=refund_response,
+        status_history=status_history,
+        shipment=shipment_response,
+        active_return=active_return_response,
     )
 
 

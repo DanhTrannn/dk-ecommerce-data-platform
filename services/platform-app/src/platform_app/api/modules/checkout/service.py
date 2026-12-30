@@ -30,10 +30,12 @@ from platform_app.api.modules.coupons.service import CouponUse, resolve_coupon
 
 
 def _utc_now() -> datetime:
+    """Return the current timezone-aware UTC timestamp."""
     return datetime.now(UTC)
 
 
 def _result_from_order(order: Order, payment: Payment) -> CheckoutResultResponse:
+    """Build the checkout response for both new and replayed requests."""
     return CheckoutResultResponse(
         order_number=order.order_number,
         status=order.status,
@@ -53,6 +55,7 @@ def quote_checkout(
     customer_id: int,
     payload: CheckoutQuoteRequest,
 ) -> CheckoutQuoteResponse:
+    """Check the cart and calculate totals without reserving stock or consuming a coupon."""
     cart = db.execute(
         select(Cart).where(Cart.customer_id == customer_id, Cart.status == "active")
     ).scalar_one_or_none()
@@ -78,8 +81,9 @@ def quote_checkout(
         line_totals.append(variant.price_vnd * item.quantity)
 
     subtotal = sum(line_totals)
-    coupon_use = (
-        resolve_coupon(
+    coupon_use = None
+    if payload.coupon_code:
+        coupon_use = resolve_coupon(
             db,
             payload.coupon_code,
             customer_id,
@@ -87,9 +91,6 @@ def quote_checkout(
             _utc_now(),
             for_update=False,
         )
-        if payload.coupon_code
-        else None
-    )
     amounts = compute_amounts(
         line_totals,
         coupon_use.discount_amount_vnd if coupon_use else 0,
@@ -106,7 +107,9 @@ def quote_checkout(
 
 
 def checkout(customer_id: int, idempotency_key: str, payload: CheckoutRequest) -> CheckoutResultResponse:
+    """Place an order once per idempotency key in a single transaction."""
     def _work(db: Session) -> CheckoutResultResponse:
+        """Lock and validate the cart before recording the order, payment and stock changes."""
         customer = db.execute(
             select(Customer).where(Customer.customer_id == customer_id).with_for_update()
         ).scalar_one_or_none()
@@ -203,8 +206,9 @@ def checkout(customer_id: int, idempotency_key: str, payload: CheckoutRequest) -
             )
 
         subtotal = sum(line_totals)
-        coupon_use: CouponUse | None = (
-            resolve_coupon(
+        coupon_use: CouponUse | None = None
+        if payload.coupon_code:
+            coupon_use = resolve_coupon(
                 db,
                 payload.coupon_code,
                 customer_id,
@@ -212,9 +216,6 @@ def checkout(customer_id: int, idempotency_key: str, payload: CheckoutRequest) -
                 now,
                 for_update=True,
             )
-            if payload.coupon_code
-            else None
-        )
 
         amounts = compute_amounts(
             line_totals,

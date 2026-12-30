@@ -22,39 +22,38 @@ def _bank_metadata(image_urls_json: dict | list | None) -> tuple[dict | None, li
     """Extract (bank_info, image_urls) from the JSON metadata stored on ReturnRequest."""
     if not isinstance(image_urls_json, dict):
         return None, list(image_urls_json or [])
-    bank_info = {
-        key: image_urls_json[key]
-        for key in ("bank_name", "bank_account_number", "bank_account_holder")
-        if key in image_urls_json
-    }
+    bank_info = {}
+    for key in ("bank_name", "bank_account_number", "bank_account_holder"):
+        if key in image_urls_json:
+            bank_info[key] = image_urls_json[key]
     return (bank_info or None), list(image_urls_json.get("images") or [])
 
 
 def _build_detail_response(
     db: Session, order_number: str, return_req: ReturnRequest
 ) -> ReturnRequestDetailResponse:
+    """Combine the original purchase snapshots with the return and inspection details."""
     items = db.execute(
         select(OrderItem).where(OrderItem.order_id == return_req.order_id)
     ).scalars().all()
     items_by_id = {item.order_item_id: item for item in items}
     bank_info, image_urls = _bank_metadata(return_req.image_urls)
-    return_items = [
-        ReturnItemDetailResponse(
-            return_item_id=ri.return_item_id,
-            order_item_id=ri.order_item_id,
-            variant_id=ri.variant_id,
-            product_name=items_by_id[ri.order_item_id].product_name_snapshot,
-            variant_title=(
-                f"{items_by_id[ri.order_item_id].size_code_snapshot} / "
-                f"{items_by_id[ri.order_item_id].color_code_snapshot}"
-            ),
-            sku=items_by_id[ri.order_item_id].sku_snapshot,
-            quantity=ri.quantity,
-            refund_amount_vnd=ri.refund_amount_vnd,
-            inspection_status=ri.inspection_status,
+    return_items = []
+    for item in return_req.items:
+        order_item = items_by_id[item.order_item_id]
+        detail = ReturnItemDetailResponse(
+            return_item_id=item.return_item_id,
+            order_item_id=item.order_item_id,
+            variant_id=item.variant_id,
+            product_name=order_item.product_name_snapshot,
+            variant_title=f"{order_item.size_code_snapshot} / {order_item.color_code_snapshot}",
+            sku=order_item.sku_snapshot,
+            quantity=item.quantity,
+            refund_amount_vnd=item.refund_amount_vnd,
+            inspection_status=item.inspection_status,
         )
-        for ri in return_req.items
-    ]
+        return_items.append(detail)
+
     order = db.execute(
         select(Order).where(Order.order_id == return_req.order_id)
     ).scalar_one_or_none()
@@ -85,17 +84,20 @@ def _build_detail_response(
 
 
 def _compute_prorated_unit_price(unit_price_vnd: int, order: Order) -> int:
+    """Apply the order discount proportionally to the returned unit price."""
     if order.subtotal_vnd > 0 and order.discount_amount_vnd > 0:
         return round(unit_price_vnd * (1 - order.discount_amount_vnd / order.subtotal_vnd))
     return unit_price_vnd
 
 
 def _generate_return_code(now: datetime, idempotency_key: str, order_number: str) -> str:
+    """Derive a dated return reference from the order and idempotency key."""
     digest = hashlib.sha256(f"{idempotency_key}:{order_number}".encode()).hexdigest()[:6].upper()
     return f"RT-{now.strftime('%Y%m%d')}-{digest}"
 
 
 def _lock_order(db: Session, order_number: str, customer_id: int) -> Order:
+    """Lock the order and verify ownership before processing a return."""
     order = db.execute(
         select(Order).where(Order.order_number == order_number).with_for_update()
     ).scalar_one_or_none()
@@ -111,6 +113,7 @@ def create_customer_return_request(
     payload: CreateReturnRequestPayload,
     idempotency_key: str,
 ) -> ReturnRequestDetailResponse:
+    """Validate ownership and eligibility before requesting a return."""
     now = datetime.now(UTC)
     order = _lock_order(db, order_number, customer_id)
 
@@ -214,18 +217,18 @@ def create_customer_return_request(
 
 
 def list_customer_returns(db: Session, customer_id: int) -> ReturnRequestListResponse:
+    """List return summaries with order numbers fetched in one additional query."""
     requests = db.execute(
         select(ReturnRequest)
         .where(ReturnRequest.customer_id == customer_id)
         .order_by(ReturnRequest.created_at.desc(), ReturnRequest.return_id.desc())
     ).scalars().all()
-    order_numbers = dict(
-        db.execute(
-            select(Order.order_id, Order.order_number).where(
-                Order.order_id.in_([req.order_id for req in requests])
-            )
-        ).all()
-    ) if requests else {}
+    order_numbers = {}
+    if requests:
+        order_ids = [request.order_id for request in requests]
+        rows = db.execute(select(Order.order_id, Order.order_number).where(Order.order_id.in_(order_ids))).all()
+        order_numbers = dict(rows)
+
     summaries = []
     for req in requests:
         summaries.append(
@@ -246,6 +249,7 @@ def list_customer_returns(db: Session, customer_id: int) -> ReturnRequestListRes
 def get_customer_return(
     db: Session, customer_id: int, return_code: str
 ) -> ReturnRequestDetailResponse:
+    """Fetch a return belonging to the requesting customer."""
     return_req = db.execute(
         select(ReturnRequest).where(ReturnRequest.return_code == return_code)
     ).scalar_one_or_none()
@@ -260,6 +264,7 @@ def get_customer_return(
 def cancel_customer_return_request(
     db: Session, customer_id: int, return_code: str
 ) -> ReturnRequestDetailResponse:
+    """Cancel an eligible return for its owner."""
     return_req = db.execute(
         select(ReturnRequest).where(ReturnRequest.return_code == return_code).with_for_update()
     ).scalar_one_or_none()
@@ -284,6 +289,7 @@ def cancel_customer_return_request(
 def _get_admin_return(
     db: Session, return_code: str, for_update: bool = False
 ) -> tuple[ReturnRequest, str]:
+    """Find the return by its public code for administrative processing."""
     stmt = select(ReturnRequest).where(ReturnRequest.return_code == return_code)
     if for_update:
         stmt = stmt.with_for_update()
@@ -299,6 +305,7 @@ def _get_admin_return(
 
 
 def get_admin_return_detail(db: Session, return_code: str) -> ReturnRequestDetailResponse:
+    """Load the return and associated order for inspection."""
     return_req, order_number = _get_admin_return(db, return_code)
     return _build_detail_response(db, order_number, return_req)
 
@@ -306,6 +313,7 @@ def get_admin_return_detail(db: Session, return_code: str) -> ReturnRequestDetai
 def review_admin_return(
     db: Session, return_code: str, action: str, admin_note: str | None
 ) -> ReturnRequestDetailResponse:
+    """Record the decision on a pending return."""
     return_req, order_number = _get_admin_return(db, return_code, for_update=True)
     if return_req.status != "pending_review":
         raise AppError(
@@ -323,6 +331,7 @@ def review_admin_return(
 
 
 def receive_admin_return(db: Session, return_code: str) -> ReturnRequestDetailResponse:
+    """Mark approved goods as received before inspection."""
     return_req, order_number = _get_admin_return(db, return_code, for_update=True)
     if return_req.status != "approved":
         raise AppError(
@@ -343,6 +352,7 @@ def inspect_and_resolve_admin_return(
     payload: AdminInspectAndResolvePayload,
     idempotency_key: str,
 ) -> ReturnRequestDetailResponse:
+    """Record inspection results and refund only items that passed inspection."""
     now = datetime.now(UTC)
     return_req, order_number = _get_admin_return(db, return_code, for_update=True)
 
@@ -398,9 +408,10 @@ def inspect_and_resolve_admin_return(
             )
         )
 
-    refund_amount = sum(
-        ri.refund_amount_vnd for ri in return_req.items if ri.inspection_status == "passed"
-    )
+    refund_amount = 0
+    for item in return_req.items:
+        if item.inspection_status == "passed":
+            refund_amount += item.refund_amount_vnd
     order = db.execute(
         select(Order).where(Order.order_id == return_req.order_id).with_for_update()
     ).scalar_one()

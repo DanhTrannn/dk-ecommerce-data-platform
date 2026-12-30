@@ -16,6 +16,7 @@ from platform_app.api.modules.catalog.schemas import (
     ProductDetailResponse,
     ProductListItem,
     ProductListResponse,
+    ProductSearch,
     ProductSort,
     VariantResponse,
 )
@@ -85,7 +86,16 @@ def get_catalog_facets(db: Session) -> CatalogFacetsResponse:
 
 
 def _normalize_values(values: list[str] | None, field_name: str) -> list[str]:
-    normalized = list(dict.fromkeys(value.strip() for value in values or [] if value.strip()))
+    """Keep distinct non-blank facet values in request order before enforcing the limit."""
+    normalized = []
+    seen = set()
+    for raw_value in values or []:
+        value = raw_value.strip()
+        if not value or value in seen:
+            continue
+        seen.add(value)
+        normalized.append(value)
+
     if len(normalized) > _MAX_FACET_VALUES:
         raise AppError(
             VALIDATION_ERROR,
@@ -124,23 +134,15 @@ def _decode_product_cursor(cursor: str, sort: ProductSort) -> tuple[datetime | i
         raise AppError(VALIDATION_ERROR, "Cursor không hợp lệ.", status_code=400) from error
 
 
-def list_products(
-    db: Session,
-    category_code: str | None,
-    query: str | None,
-    sizes: list[str] | None,
-    colors: list[str] | None,
-    min_price_vnd: int | None,
-    max_price_vnd: int | None,
-    in_stock_only: bool,
-    sort: ProductSort,
-    cursor: str | None,
-) -> ProductListResponse:
+def list_products(db: Session, search: ProductSearch) -> ProductListResponse:
+    """Page through products whose active variants match the search criteria."""
     settings = get_settings()
     page_size = settings.catalog_page_size
-    normalized_query = query.strip() if query else None
-    normalized_sizes = _normalize_values(sizes, "size")
-    normalized_colors = _normalize_values(colors, "màu")
+    normalized_query = search.query.strip() if search.query else None
+    normalized_sizes = _normalize_values(search.sizes, "size")
+    normalized_colors = _normalize_values(search.colors, "màu")
+    min_price_vnd = search.min_price_vnd
+    max_price_vnd = search.max_price_vnd
     if min_price_vnd is not None and max_price_vnd is not None and min_price_vnd > max_price_vnd:
         raise AppError(
             VALIDATION_ERROR,
@@ -165,7 +167,7 @@ def list_products(
         variant_stats_stmt = variant_stats_stmt.where(ProductVariant.price_vnd >= min_price_vnd)
     if max_price_vnd is not None:
         variant_stats_stmt = variant_stats_stmt.where(ProductVariant.price_vnd <= max_price_vnd)
-    if in_stock_only:
+    if search.in_stock_only:
         variant_stats_stmt = variant_stats_stmt.where(Inventory.on_hand > 0)
     variant_stats = variant_stats_stmt.group_by(ProductVariant.product_id).subquery()
 
@@ -180,8 +182,8 @@ def list_products(
         .join(variant_stats, variant_stats.c.product_id == Product.product_id)
         .where(Product.is_active.is_(True), Category.is_active.is_(True))
     )
-    if category_code:
-        stmt = stmt.where(Category.code == category_code)
+    if search.category_code:
+        stmt = stmt.where(Category.code == search.category_code)
     if normalized_query:
         pattern = _search_pattern(normalized_query)
         stmt = stmt.where(
@@ -193,8 +195,9 @@ def list_products(
 
     cursor_value: datetime | int | None = None
     cursor_id: int | None = None
-    if cursor:
-        cursor_value, cursor_id = _decode_product_cursor(cursor, sort)
+    sort = search.sort
+    if search.cursor:
+        cursor_value, cursor_id = _decode_product_cursor(search.cursor, sort)
 
     if sort == "newest":
         if cursor_value is not None and cursor_id is not None:

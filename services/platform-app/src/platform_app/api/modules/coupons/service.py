@@ -103,6 +103,7 @@ def list_available_coupons(
     subtotal_vnd: int,
     now: datetime | None = None,
 ) -> AvailableCouponListResponse:
+    """Rank eligible coupons by discount, then expiry and normalized code."""
     if subtotal_vnd <= 0:
         return AvailableCouponListResponse(subtotal_vnd=subtotal_vnd, items=[])
 
@@ -152,11 +153,9 @@ def list_available_coupons(
         )
         if discount_amount_vnd <= 0:
             continue
-        remaining_uses = (
-            max(0, coupon.total_usage_limit - coupon.used_count)
-            if coupon.total_usage_limit is not None
-            else None
-        )
+        remaining_uses = None
+        if coupon.total_usage_limit is not None:
+            remaining_uses = max(0, coupon.total_usage_limit - coupon.used_count)
         items.append(
             AvailableCouponResponse(
                 code=coupon.code_normalized,

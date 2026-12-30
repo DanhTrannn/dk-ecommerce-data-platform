@@ -9,6 +9,7 @@ from platform_app.api.modules.catalog.schemas import (
     CategoryResponse,
     ProductDetailResponse,
     ProductListResponse,
+    ProductSearch,
 )
 from platform_app.api.modules.catalog.service import (
     get_catalog_facets,
@@ -46,8 +47,8 @@ def get_products(
     cursor: str | None = Query(default=None),
     db: Session = Depends(get_db),
 ) -> ProductListResponse:
-    return list_products(
-        db=db,
+    """Translate the public query parameters into a single catalog search."""
+    search = ProductSearch(
         category_code=category,
         query=q,
         sizes=size,
@@ -58,6 +59,7 @@ def get_products(
         sort=sort,
         cursor=cursor,
     )
+    return list_products(db, search)
 
 
 @router.get("/products/{slug}", response_model=ProductDetailResponse)
