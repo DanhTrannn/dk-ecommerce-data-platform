@@ -45,21 +45,31 @@ def source_reconciliation(connection, table, created_before):
 
 
 def read_extract(catalog, table, columns):
+    """Load only the staging columns needed for reconciliation."""
     return pl.from_arrow(staging_rows(catalog, table, columns).read_all())
 
 
 def ledger_failures(catalog, ledger, source_stock):
+    """Compare net movements per store and variant, including keys found on just one side."""
     movements = read_extract(catalog, ledger, ["store_id", "variant_id", "quantity_delta"])
-    balances = {
-        (row["store_id"], row["variant_id"]): row["quantity_delta"]
-        for row in movements.group_by("store_id", "variant_id").agg(pl.col("quantity_delta").sum()).iter_rows(named=True)
-    }
-    mismatched = sum(balances.get(key, 0) != source_stock.get(key, 0) for key in balances.keys() | source_stock.keys())
+    totals = movements.group_by("store_id", "variant_id").agg(pl.col("quantity_delta").sum())
+    balances = {}
+    for row in totals.iter_rows(named=True):
+        key = (row["store_id"], row["variant_id"])
+        balances[key] = row["quantity_delta"]
+
+    mismatched = 0
+    for key in balances.keys() | source_stock.keys():
+        if balances.get(key, 0) != source_stock.get(key, 0):
+            mismatched += 1
     return [f"inventory_transactions: ledger_balance_mismatch = {mismatched}"] if mismatched else []
 
 
 def reconcile_table(catalog, table, source):
-    columns = [table.pk, *([MONEY_TOTALS[table.name]] if table.name in MONEY_TOTALS else [])]
+    """Raise a single error listing all mismatches between staging and the source."""
+    columns = [table.pk]
+    if table.name in MONEY_TOTALS:
+        columns.append(MONEY_TOTALS[table.name])
     frame = read_extract(catalog, table, columns)
     failures = []
     if frame.height != source["rows"]:

@@ -2,9 +2,9 @@ import pyarrow as pa
 
 from lakehouse.oltp.bronze import DELETE_FIELDS, RELOAD_PENDING, reload_pending
 from lakehouse.oltp.drift import classify, refuse, source_columns
-from lakehouse.oltp.staging import LINEAGE_FIELDS
+from lakehouse.oltp.staging import INGESTED_AT
 from lakehouse.oltp.sources import SOURCE_TABLES
-from lakehouse.utils.iceberg import PROPERTIES, current_snapshot_has_manifests
+from lakehouse.utils.iceberg import PROPERTIES
 from lakehouse.utils.postgres import source_read_transaction
 
 LAYERS = ("staging", "bronze", "silver", "gold")
@@ -22,6 +22,7 @@ def create_or_evolve(catalog, key, schema, properties):
 
 
 def create_staging_and_bronze(catalog, table, schema):
+    """Prepare both tables, adding soft-delete metadata only to Bronze."""
     create_or_evolve(catalog, ("staging", table.name), schema, PROPERTIES)
     create_or_evolve(catalog, ("bronze", table.name), pa.schema([*schema, *DELETE_FIELDS]), PROPERTIES)
 
@@ -52,15 +53,21 @@ def rewrite_files_lacking_columns(target):
     PyIceberg cannot upsert into a table whose older files lack a column. Deciding from the files, not from the
     change, lets a retry finish a rewrite that failed.
     """
-    if not current_snapshot_has_manifests(target):
+    snapshot = target.current_snapshot()
+    if snapshot is None or not snapshot.manifests(target.io):
         return
     field_ids = {field.field_id for field in target.schema().fields}
-    files = [file for file in target.inspect.files().to_pylist() if file["content"] == 0]
-    if any(field_ids - set(dict(file["value_counts"] or [])) for file in files):
-        target.overwrite(target.scan().to_arrow_batch_reader())
+    for data_file in target.inspect.files().to_pylist():
+        if data_file["content"] != 0:
+            continue
+        recorded_fields = dict(data_file["value_counts"] or [])
+        if field_ids.difference(recorded_fields):
+            target.overwrite(target.scan().to_arrow_batch_reader())
+            return
 
 
 def create_oltp_schema(catalog, connection):
+    """Create namespaces and reconcile configured columns with the source before loading."""
     for layer in LAYERS:
         catalog.create_namespace_if_not_exists(layer)
     with source_read_transaction(connection):
@@ -72,5 +79,5 @@ def create_oltp_schema(catalog, connection):
         else:
             refuse(table, classify(table, source, pa.schema([])), ("dropped",))
             columns = [pa.field(name, source[name]) for name in table.columns]
-            create_staging_and_bronze(catalog, table, pa.schema([*columns, *LINEAGE_FIELDS]))
+            create_staging_and_bronze(catalog, table, pa.schema([*columns, INGESTED_AT]))
         print(f"INIT table={table.name}", flush=True)

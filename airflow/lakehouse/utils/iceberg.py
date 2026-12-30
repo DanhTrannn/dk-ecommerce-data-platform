@@ -9,6 +9,7 @@ PROPERTIES = {"format-version": "2", "write.parquet.compression-codec": "zstd"}
 
 
 def catalog_properties():
+    """Build the REST catalog settings from the batch principal credentials."""
     required = ("POLARIS_CATALOG_URI", "POLARIS_CATALOG_NAME")
     if any(not os.environ.get(key, "").strip() for key in required):
         raise ValueError("Configure the Polaris catalog URI and name")
@@ -41,15 +42,12 @@ def catalog_properties():
 
 
 def iceberg_catalog():
+    """Open the configured Polaris catalog using delegated storage credentials."""
     return load_catalog(os.environ.get("POLARIS_CATALOG_NAME", "lakehouse"), **catalog_properties())
 
 
-def current_snapshot_has_manifests(table):
-    snapshot = table.current_snapshot()
-    return snapshot is not None and bool(snapshot.manifests(table.io))
-
-
 def load_table(catalog, key):
+    """Open a table or explain how to initialize it when missing."""
     try:
         return catalog.load_table(key)
     except NoSuchTableError:

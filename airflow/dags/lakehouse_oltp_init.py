@@ -16,7 +16,6 @@ from lakehouse.oltp.sources import SOURCE_TABLES
 from tasks import oltp
 from tasks.dbt import DBT_POOL, dbt_command, dbt_env, gold_task_group
 
-# Each task holds a table's batches in memory, so the pool (4 slots) bounds memory use.
 POOL = "lakehouse_oltp"
 
 with DAG(

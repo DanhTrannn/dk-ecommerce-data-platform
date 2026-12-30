@@ -2,7 +2,7 @@ from datetime import UTC
 
 import pyarrow as pa
 
-from lakehouse.utils.postgres import source_keys_query, source_query
+from lakehouse.utils.postgres import ExtractWindow, source_keys_query, source_query
 
 # Rows per fetch: each chunk is held as Python rows until it becomes an Arrow table.
 CHUNK_ROWS = 10_000
@@ -26,6 +26,7 @@ PG_TYPES = {
 
 
 def arrow_source_schema(description):
+    """Map PostgreSQL result columns to Arrow fields without losing decimal precision."""
     fields = []
     for column in description:
         dtype = PG_TYPES.get(column.type_code)
@@ -38,6 +39,7 @@ def arrow_source_schema(description):
 
 
 def to_arrow(rows, description):
+    """Convert source rows to Arrow with text UUIDs and UTC timestamps."""
     schema = arrow_source_schema(description)
     records = []
     for row in rows:
@@ -53,15 +55,13 @@ def to_arrow(rows, description):
     return pa.Table.from_pylist(records, schema=schema)
 
 
-def source_chunks(connection, table, start=None, end=None, *, created_before=None, keys=None, columns=None):
+def source_chunks(connection, table, window: ExtractWindow | None = None, *, keys=None, columns=None):
     """Yield the source rows in chunks of CHUNK_ROWS, or one empty chunk when there are none.
 
     The named cursor keeps the result on the server and needs the transaction source_read_transaction opens.
     """
-    if (start is None) != (end is None):
-        raise ValueError("Both interval bounds are required")
     with connection.cursor(name=f"source_{table.name}") as cursor:
-        query = source_query(table, start, end, created_before=created_before, keys=keys is not None, columns=columns)
+        query = source_query(table, window, keys=keys is not None, columns=columns)
         cursor.execute(query, None if keys is None else {"keys": keys})
         while True:
             rows = cursor.fetchmany(CHUNK_ROWS)

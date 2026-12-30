@@ -15,27 +15,34 @@ REF = re.compile(r"""(?:ref|live)\(\s*['"]([a-z0-9_]+)['"]\s*\)""")
 
 
 def gold_seeds(project=DBT_PROJECT):
+    """Return Gold seed names from the CSV files mounted with the dbt project."""
     return {path.stem for path in (project / "seeds").glob("*.csv")}
 
 
 def gold_dependencies(project=DBT_PROJECT):
     """Map each Gold model and seed to the Gold models and seeds its SQL refs."""
     models = sorted((project / "models" / "oltp").glob("*.sql"))
-    names = gold_seeds(project) | {path.stem for path in models}
-    graph = {name: () for name in sorted(gold_seeds(project))}
+    seeds = gold_seeds(project)
+    names = seeds | {path.stem for path in models}
+    graph = {name: () for name in sorted(seeds)}
     for path in models:
-        graph[path.stem] = tuple(ref for ref in dict.fromkeys(REF.findall(path.read_text())) if ref in names)
+        dependencies = []
+        for parent in REF.findall(path.read_text()):
+            if parent in names and parent not in dependencies:
+                dependencies.append(parent)
+        graph[path.stem] = tuple(dependencies)
     return graph
 
 
 def dbt_command(verb, select):
+    """Build a dbt invocation, reserving cross-model tests for the final Gold task."""
     exclude = f" --exclude {GOLD_TESTS}" if verb == "build" else ""
     selector = " " if verb == "run-operation" else " --select "
     return f'echo "DBT_AS_OF=$DBT_AS_OF" && dbt {verb}{selector}{select}{exclude}'
 
 
 def dbt_env(node):
-    # The project is mounted read-only and tasks run in parallel, so each task writes to its own folder.
+    """Give parallel tasks separate writable directories outside the read-only project."""
     work = "/tmp/dbt/{{ run_id }}/" + node
     return {
         "DBT_PROJECT_DIR": str(DBT_PROJECT),
@@ -53,22 +60,31 @@ def gold_task_group(full_refresh, reference=None, outlets=None):
     """Build the Gold tasks: the reference nodes, the others (with the Gold tests), or every node when None."""
     refresh = " --full-refresh" if full_refresh else ""
     with TaskGroup("gold") as group:
-        graph, seeds = gold_dependencies(), gold_seeds()
-        nodes = [node for node in graph if reference is None or (node in REFERENCE_GOLD) == reference]
-        models = {
-            node: BashOperator(
+        graph = gold_dependencies()
+        seeds = gold_seeds()
+        models = {}
+        for node in graph:
+            is_reference = node in REFERENCE_GOLD
+            if reference is not None and is_reference != reference:
+                continue
+
+            if node in seeds:
+                command = dbt_command("seed", node)
+            else:
+                command = dbt_command("build", node) + refresh
+            models[node] = BashOperator(
                 task_id=node,
-                bash_command=dbt_command("seed", node) if node in seeds else dbt_command("build", node) + refresh,
+                bash_command=command,
                 env=dbt_env(node),
                 append_env=True,
                 pool=DBT_POOL,
             )
-            for node in nodes
-        }
-        for node in nodes:
-            for ref in graph[node]:
-                if ref in models:
-                    models[ref] >> models[node]
+
+        for node, task in models.items():
+            for parent in graph[node]:
+                if parent in models:
+                    models[parent] >> task
+
         if not reference:
             checks = BashOperator(
                 task_id="tests",

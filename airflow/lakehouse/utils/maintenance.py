@@ -14,11 +14,13 @@ STATEMENTS = {
 
 
 def statement(action, table):
+    """Build the Trino maintenance command for one Iceberg table."""
     schema, name = table
     return STATEMENTS[action].format(table=f"{CATALOG}.{schema}.{name}")
 
 
 def current_snapshot(cursor, table):
+    """Read the main snapshot ID for diagnostics before compaction."""
     schema, name = table
     cursor.execute(f'SELECT snapshot_id FROM {CATALOG}.{schema}."{name}$refs" WHERE name = \'main\'')
     row = cursor.fetchone()

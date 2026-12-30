@@ -27,10 +27,12 @@ class Drift:
 
     @property
     def breaking(self):
+        """List columns that cannot be migrated automatically."""
         return self.dropped + self.incompatible
 
     @property
     def evolve(self):
+        """List columns that require a schema update."""
         return self.approved + self.widened
 
 
@@ -40,7 +42,11 @@ class SchemaChanged(RuntimeError):
 
 def refuse(table, drift, kinds):
     """Raise SchemaChanged naming each column of the given kinds and what to do about it."""
-    problems = [f"{kind} {list(getattr(drift, kind))}: {ACTIONS[kind]}" for kind in kinds if getattr(drift, kind)]
+    problems = []
+    for kind in kinds:
+        columns = getattr(drift, kind)
+        if columns:
+            problems.append(f"{kind} {list(columns)}: {ACTIONS[kind]}")
     if problems:
         raise SchemaChanged(f"Source table {table.name} changed: " + "; ".join(problems))
 
@@ -50,13 +56,17 @@ def source_columns(connection, table):
     with connection.cursor() as cursor:
         cursor.execute(f'SELECT * FROM "public".{identifier(table.name)} LIMIT 0')
         description = cursor.description
-    return {
-        column.name: arrow_source_schema([column])[0].type if column.name in table.columns else None
-        for column in description
-    }
+    columns = {}
+    for column in description:
+        column_type = None
+        if column.name in table.columns:
+            column_type = arrow_source_schema([column])[0].type
+        columns[column.name] = column_type
+    return columns
 
 
 def normalized(kind):
+    """Use comparable Arrow types for equivalent string, binary and timestamp fields."""
     if pa.types.is_large_string(kind):
         return pa.string()
     if pa.types.is_large_binary(kind):
@@ -67,6 +77,7 @@ def normalized(kind):
 
 
 def promotes(old, new):
+    """Return whether Iceberg can widen the existing type in place."""
     if pa.types.is_decimal(old) and pa.types.is_decimal(new):
         return new.scale == old.scale and new.precision > old.precision
     return (old, new) in PROMOTIONS
@@ -74,7 +85,11 @@ def promotes(old, new):
 
 def classify(table, source, bronze):
     """Compare the source columns with sources.py and the Bronze schema; lineage columns are ignored."""
-    current = {field.name: normalized(field.type) for field in bronze if not field.name.startswith("_")}
+    current = {}
+    for field in bronze:
+        if not field.name.startswith("_"):
+            current[field.name] = normalized(field.type)
+
     found = {field.name: [] for field in fields(Drift)}
     for name in source:
         if name not in table.columns and name not in table.excluded:
@@ -82,10 +97,19 @@ def classify(table, source, bronze):
     for name in table.columns:
         if name not in source:
             found["dropped"].append(name)
-        elif name not in current:
+            continue
+        if name not in current:
             found["approved"].append(name)
-        elif normalized(source[name]) != current[name]:
-            old, new = current[name], normalized(source[name])
-            kind = "widened" if promotes(old, new) else "narrowed" if promotes(new, old) else "incompatible"
-            found[kind].append(name)
+            continue
+
+        old_type = current[name]
+        new_type = normalized(source[name])
+        if new_type == old_type:
+            continue
+        if promotes(old_type, new_type):
+            found["widened"].append(name)
+        elif promotes(new_type, old_type):
+            found["narrowed"].append(name)
+        else:
+            found["incompatible"].append(name)
     return Drift(**{kind: tuple(sorted(names)) for kind, names in found.items()})

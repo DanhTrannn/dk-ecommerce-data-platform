@@ -18,21 +18,26 @@ def filter_current(delta, current, table):
     """Drop rows that would replace a newer version: an older cursor, or the same cursor with no change."""
     if not delta.num_rows or not current.num_rows:
         return delta
-    business = [
-        name for name in delta.column_names if name in current.column_names
-        and name not in {table.pk, table.cursor_field} and (not name.startswith("_") or name == "_is_deleted")
-    ]
+    business = []
+    for name in delta.column_names:
+        if name not in current.column_names or name in {table.pk, table.cursor_field}:
+            continue
+        if not name.startswith("_") or name == "_is_deleted":
+            business.append(name)
     previous = pl.col("_current_cursor")
     cursor = pl.col(table.cursor_field)
-    changed = pl.any_horizontal([pl.col(name).ne_missing(pl.col("_current_" + name)) for name in business]) if business else pl.lit(True)
-    frame = pl.from_arrow(delta).join(
-        pl.from_arrow(current).select(
-            table.pk, cursor.alias("_current_cursor"),
-            *(pl.col(name).alias("_current_" + name) for name in business),
-        ),
-        on=table.pk,
-        how="left",
-    ).filter(previous.is_null() | (cursor > previous) | ((cursor == previous) & changed)).select(delta.column_names)
+    current_columns = [table.pk, cursor.alias("_current_cursor")]
+    differences = []
+    for name in business:
+        previous_name = "_current_" + name
+        current_columns.append(pl.col(name).alias(previous_name))
+        differences.append(pl.col(name).ne_missing(pl.col(previous_name)))
+
+    changed = pl.any_horizontal(differences) if differences else pl.lit(True)
+    keep_row = previous.is_null() | (cursor > previous) | ((cursor == previous) & changed)
+    existing_rows = pl.from_arrow(current).select(*current_columns)
+    frame = pl.from_arrow(delta).join(existing_rows, on=table.pk, how="left")
+    frame = frame.filter(keep_row).select(delta.column_names)
     return align_arrow(frame.to_arrow(), delta.schema)
 
 
@@ -49,14 +54,21 @@ def lots(reader, rows):
         yield pa.Table.from_batches(buffer)
 
 
-def replace_table(target, reader, transform, schema, tombstones):
+def prepare_active_rows(rows, schema):
+    """Match the Bronze schema and clear deletion markers for keys present in the source."""
+    aligned = align_arrow(rows, schema)
+    return with_values(aligned, {"_is_deleted": False, "_deleted_at": None})
+
+
+def replace_table(target, reader, schema, tombstones):
     """Write the whole table, and the deleted rows it keeps, in one commit, so readers never see a partial load."""
     written = 0
 
     def batches():
+        """Yield live rows followed by tombstones, counting only live rows."""
         nonlocal written
         for batch in reader:
-            rows = transform(batch)
+            rows = prepare_active_rows(batch, schema)
             written += rows.num_rows
             yield from rows.to_batches()
         yield from tombstones.to_batches()
@@ -66,12 +78,18 @@ def replace_table(target, reader, transform, schema, tombstones):
     return written
 
 
-def upsert_table(target, reader, transform, schema, table):
-    business = tuple(name for name in schema.names if not name.startswith("_") or name == "_is_deleted")
+def upsert_table(target, reader, schema, table):
+    """Check each batch against current keys before updating Bronze."""
+    business_columns = []
+    for name in schema.names:
+        if not name.startswith("_") or name == "_is_deleted":
+            business_columns.append(name)
+    selected_fields = tuple(business_columns)
     written = 0
     for lot in lots(reader, BATCH_ROWS):
-        delta = transform(lot)
-        current = target.scan(row_filter=In(table.pk, delta[table.pk].to_pylist()), selected_fields=business).to_arrow()
+        delta = prepare_active_rows(lot, schema)
+        keys = delta[table.pk].to_pylist()
+        current = target.scan(row_filter=In(table.pk, keys), selected_fields=selected_fields).to_arrow()
         delta = filter_current(delta, current, table)
         if delta.num_rows:
             target.upsert(delta, join_cols=[table.pk])
@@ -88,6 +106,7 @@ def with_values(rows, values):
 
 
 def live_keys(catalog, table):
+    """Read primary keys of Bronze rows that are not marked deleted."""
     target = load_table(catalog, ("bronze", table.name))
     return target.scan(row_filter=LIVE, selected_fields=(table.pk,)).to_arrow()[table.pk].combine_chunks()
 
@@ -127,19 +146,20 @@ def full_load_tombstones(catalog, target, table, schema):
 
 
 def merge_bronze(catalog, table, *, full):
+    """Replace the full snapshot or upsert changed rows, returning the number written."""
     target = load_table(catalog, ("bronze", table.name))
     schema = target.schema().as_arrow()
     reader = staging_rows(catalog, table)
-    transform = lambda rows: with_values(align_arrow(rows, schema), {"_is_deleted": False, "_deleted_at": None})  # noqa: E731
+
     if full:
         tombstones = full_load_tombstones(catalog, target, table, schema)
-        written = replace_table(target, reader, transform, schema, tombstones)
+        written = replace_table(target, reader, schema, tombstones)
         # A full load fills every column, so a pending reload is done. The flag goes only after the load committed.
         if reload_pending(target):
             with load_table(catalog, ("bronze", table.name)).transaction() as transaction:
                 transaction.remove_properties(RELOAD_PENDING)
     else:
-        written = upsert_table(target, reader, transform, schema, table)
+        written = upsert_table(target, reader, schema, table)
     print(f"BRONZE table={table.name} rows={written} full={full}", flush=True)
     return written
 
@@ -152,19 +172,29 @@ def overwrite_bronze(catalog, table):
     """
     target = load_table(catalog, ("bronze", table.name))
     schema = target.schema().as_arrow()
-    staged = align_arrow(staging_rows(catalog, table).read_all(), schema)
-    staged = with_values(staged, {"_is_deleted": False, "_deleted_at": None})
+    rows = staging_rows(catalog, table).read_all()
+    staged = prepare_active_rows(rows, schema)
     if target.current_snapshot() is not None and staged.num_rows:
-        compared = [name for name in schema.names if name != table.pk and (not name.startswith("_") or name == "_is_deleted")]
-        current = pl.from_arrow(target.scan(selected_fields=(table.pk, *compared, "_ingested_at")).to_arrow())
-        same = ~pl.any_horizontal([pl.col(name).ne_missing(pl.col("_current_" + name)) for name in compared])
-        frame = pl.from_arrow(staged).join(
-            current.select(table.pk, *(pl.col(name).alias("_current_" + name) for name in [*compared, "_ingested_at"])),
-            on=table.pk,
-            how="left",
-        )
-        kept = pl.when(pl.col("_current__ingested_at").is_not_null() & same)
-        frame = frame.with_columns(kept.then(pl.col("_current__ingested_at")).otherwise(pl.col("_ingested_at")).alias("_ingested_at"))
+        business = []
+        previous_columns = [table.pk]
+        comparisons = []
+        for name in schema.names:
+            if name == table.pk or (name.startswith("_") and name != "_is_deleted"):
+                continue
+            business.append(name)
+            previous_name = "_current_" + name
+            previous_columns.append(pl.col(name).alias(previous_name))
+            comparisons.append(pl.col(name).ne_missing(pl.col(previous_name)))
+
+        current = target.scan(selected_fields=(table.pk, *business, "_ingested_at")).to_arrow()
+        previous_columns.append(pl.col("_ingested_at").alias("_current__ingested_at"))
+        previous_rows = pl.from_arrow(current).select(*previous_columns)
+        frame = pl.from_arrow(staged).join(previous_rows, on=table.pk, how="left")
+        same = ~pl.any_horizontal(comparisons)
+        previous_time = pl.col("_current__ingested_at")
+        keep_time = previous_time.is_not_null() & same
+        ingested_at = pl.when(keep_time).then(previous_time).otherwise(pl.col("_ingested_at"))
+        frame = frame.with_columns(ingested_at.alias("_ingested_at"))
         staged = align_arrow(frame.select(staged.column_names).to_arrow(), schema)
     write = target.overwrite if target.current_snapshot() is not None else target.append
     write(staged)

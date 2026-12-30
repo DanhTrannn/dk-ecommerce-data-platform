@@ -7,9 +7,7 @@ class TableSpec:
     cursor_field: str
     pk: str
     columns: tuple[str, ...]
-    # Source columns deliberately not loaded, such as personal data; any other new source column stops the sync.
     excluded: tuple[str, ...] = ()
-    # Reference data: reloaded whole every day by lakehouse_oltp_full_daily instead of loaded by interval.
     full_load: bool = False
 
 
