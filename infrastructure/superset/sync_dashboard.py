@@ -80,57 +80,73 @@ def _select_filter(filter_id, name, dataset_id, column, excluded, cascade_parent
 
 
 def dashboard_date_filters(datasets, charts, definitions):
-    targets = [
-        {"datasetId": table.id, "column": {"name": DATASETS[name].date}}
-        for name, table in datasets.items()
-        if name not in SNAPSHOT_DATASETS
-    ]
+    """Exclude snapshot charts from the default date range."""
+    targets = []
+    for name, table in datasets.items():
+        if name not in SNAPSHOT_DATASETS:
+            targets.append({"datasetId": table.id, "column": {"name": DATASETS[name].date}})
     if not targets:
         return []
-    excluded = [
-        chart.id for chart, definition in zip(charts, definitions, strict=True)
-        if definition["dataset"] in SNAPSHOT_DATASETS
-    ]
+
+    excluded = []
+    for chart, definition in zip(charts, definitions, strict=True):
+        if definition["dataset"] in SNAPSHOT_DATASETS:
+            excluded.append(chart.id)
     return [_time_filter("NATIVE_FILTER-date", "Khoảng ngày", targets, excluded)]
 
 
+def _applies_to_chart(native_filter, definition):
+    """Explicit chart selections take precedence over dataset-based defaults."""
+    if native_filter.charts:
+        return definition["key"] in native_filter.charts
+    dataset = definition["dataset"]
+    if native_filter.filter_type == "filter_time":
+        return dataset not in SNAPSHOT_DATASETS
+    return native_filter.column in DATASETS[dataset].columns
+
+
 def dashboard_filters(datasets, charts, definitions, spec=None):
-    filters = getattr(spec, "filters", ()) if spec is not None else ()
+    """Build native filters and exclude charts outside each filter's scope."""
+    filters = getattr(spec, "filters", ())
     if not filters:
         return dashboard_date_filters(datasets, charts, definitions)
+
     result = []
-    for f in filters:
-        filter_id = f"NATIVE_FILTER-{f.key}"
-        if f.filter_type == "filter_time":
-            included_datasets = dict.fromkeys(
-                d["dataset"] for d in definitions
-                if (d["key"] in f.charts if f.charts else d["dataset"] not in SNAPSHOT_DATASETS)
-            )
-            targets = [
-                {"datasetId": datasets[name].id, "column": {"name": DATASETS[name].date}}
-                for name in included_datasets if name in datasets
-            ]
-            if not targets:
+    for native_filter in filters:
+        filter_id = f"NATIVE_FILTER-{native_filter.key}"
+        is_time_filter = native_filter.filter_type == "filter_time"
+        if not is_time_filter and native_filter.source not in datasets:
+            continue
+
+        excluded = []
+        targets = []
+        seen = set()
+        for chart, definition in zip(charts, definitions, strict=True):
+            if not _applies_to_chart(native_filter, definition):
+                excluded.append(chart.id)
                 continue
-            excluded = [
-                chart.id for chart, d in zip(charts, definitions, strict=True)
-                if (d["key"] not in f.charts if f.charts else d["dataset"] in SNAPSHOT_DATASETS)
-            ]
-            result.append(_time_filter(filter_id, f.name, targets, excluded))
-        else:
-            source = f.source
-            if source not in datasets:
-                continue
-            excluded = [
-                chart.id for chart, d in zip(charts, definitions, strict=True)
-                if (d["key"] not in f.charts if f.charts else f.column not in DATASETS[d["dataset"]].columns)
-            ]
-            cascade_parent_ids = (
-                [f"NATIVE_FILTER-{f.cascade_parent}"] if getattr(f, "cascade_parent", "") else []
-            )
-            result.append(
-                _select_filter(filter_id, f.name, datasets[source].id, f.column, excluded, cascade_parent_ids)
-            )
+            dataset = definition["dataset"]
+            if is_time_filter and dataset in datasets and dataset not in seen:
+                targets.append({"datasetId": datasets[dataset].id, "column": {"name": DATASETS[dataset].date}})
+                seen.add(dataset)
+
+        if is_time_filter:
+            if targets:
+                result.append(_time_filter(filter_id, native_filter.name, targets, excluded))
+            continue
+
+        cascade_parent_ids = []
+        if getattr(native_filter, "cascade_parent", ""):
+            cascade_parent_ids.append(f"NATIVE_FILTER-{native_filter.cascade_parent}")
+        select_filter = _select_filter(
+            filter_id,
+            native_filter.name,
+            datasets[native_filter.source].id,
+            native_filter.column,
+            excluded,
+            cascade_parent_ids,
+        )
+        result.append(select_filter)
     return result
 
 
@@ -390,6 +406,7 @@ COLUMN_LABELS = {
 
 
 def sync_dashboard(session, database, owner, key, spec):
+    """Reuse the current dashboard version or rebuild its datasets, charts and layout."""
     from superset.connectors.sqla.models import SqlaTable, SqlMetric, TableColumn
     from superset.models.dashboard import Dashboard
     from superset.models.slice import Slice
@@ -401,13 +418,12 @@ def sync_dashboard(session, database, owner, key, spec):
         metadata = json.loads(dashboard.json_metadata or "{}")
         if metadata.get("asset_fingerprint") == version:
             dashboard.css = DASHBOARD_CSS
-            legacy_filters = [
-                entry for entry in metadata.get("native_filter_configuration") or []
-                if "type" not in entry and entry.get("filterType")
-            ]
-            for entry in legacy_filters:
-                entry["type"] = "NATIVE_FILTER"
-            if legacy_filters:
+            migrated_filters = False
+            for entry in metadata.get("native_filter_configuration") or []:
+                if "type" not in entry and entry.get("filterType"):
+                    entry["type"] = "NATIVE_FILTER"
+                    migrated_filters = True
+            if migrated_filters:
                 dashboard.json_metadata = json.dumps(metadata)
             return dashboard_result(dashboard, version, reused=True)
 
@@ -562,6 +578,7 @@ def _is_repo_chart(chart, chart_keys):
 
 
 def _filter_target_dataset_ids(dashboards):
+    """Collect datasets referenced by native filters, even when no chart uses them."""
     dataset_ids = set()
     for dashboard in dashboards:
         metadata = json.loads(dashboard.json_metadata or "{}")
@@ -574,25 +591,30 @@ def _filter_target_dataset_ids(dashboards):
 
 
 def cleanup_stale_assets(session):
+    """Remove only repository-owned charts and datasets that are no longer referenced."""
     from superset.connectors.sqla.models import RowLevelSecurityFilter, SqlaTable
     from superset.models.dashboard import Dashboard
     from superset.models.slice import Slice
 
     all_dashboards = session.query(Dashboard).all()
-    active_dashboards = [
-        d for key in DASHBOARDS
-        if (d := find_retail_dashboard(session, key)) is not None
-    ]
-    active_chart_ids = {chart.id for d in active_dashboards for chart in d.slices}
-    active_dataset_ids = {
-        chart.datasource_id for d in active_dashboards for chart in d.slices
-        if chart.datasource_id is not None
-    }
-    referenced_chart_ids = {
-        chart.id for d in all_dashboards for chart in d.slices
-    }
-    protected_chart_ids = active_chart_ids | referenced_chart_ids
-    chart_keys = HISTORICAL_CHART_KEYS | {chart["key"] for spec in DASHBOARDS.values() for chart in spec.charts}
+    protected_chart_ids = set()
+    for dashboard in all_dashboards:
+        for chart in dashboard.slices:
+            protected_chart_ids.add(chart.id)
+
+    protected_dataset_ids = set()
+    chart_keys = set(HISTORICAL_CHART_KEYS)
+    for key, spec in DASHBOARDS.items():
+        for definition in spec.charts:
+            chart_keys.add(definition["key"])
+
+        dashboard = find_retail_dashboard(session, key)
+        if dashboard is None:
+            continue
+        for chart in dashboard.slices:
+            protected_chart_ids.add(chart.id)
+            if chart.datasource_id is not None:
+                protected_dataset_ids.add(chart.datasource_id)
 
     removed_charts = 0
     for chart in session.query(Slice).filter(Slice.datasource_name.like("retail_%")).all():
@@ -601,16 +623,18 @@ def cleanup_stale_assets(session):
             removed_charts += 1
     session.flush()
 
-    referenced_dataset_ids = {
-        chart.datasource_id for chart in session.query(Slice).all()
-        if chart.datasource_id is not None
-    }
-    filter_dataset_ids = _filter_target_dataset_ids(all_dashboards)
-    protected_dataset_ids = active_dataset_ids | referenced_dataset_ids | filter_dataset_ids
-    stale_tables = [
-        table for table in session.query(SqlaTable).filter(SqlaTable.table_name.like("retail_%")).all()
-        if table.id not in protected_dataset_ids and _is_repo_dataset(table)
-    ]
+    # Only inspect surviving charts after the chart deletions have been flushed.
+    for chart in session.query(Slice).all():
+        if chart.datasource_id is not None:
+            protected_dataset_ids.add(chart.datasource_id)
+    protected_dataset_ids.update(_filter_target_dataset_ids(all_dashboards))
+
+    stale_tables = []
+    retail_tables = session.query(SqlaTable).filter(SqlaTable.table_name.like("retail_%")).all()
+    for table in retail_tables:
+        if table.id not in protected_dataset_ids and _is_repo_dataset(table):
+            stale_tables.append(table)
+
     stale_table_ids = {table.id for table in stale_tables}
     if stale_table_ids:
         for rule in session.query(RowLevelSecurityFilter).all():
@@ -623,6 +647,7 @@ def cleanup_stale_assets(session):
 
 
 def sync():
+    """Synchronize access before refreshing dashboards and removing unused assets."""
     from superset.app import create_app
     from superset import db, security_manager
 
@@ -675,14 +700,12 @@ def sync():
                 for key, spec in DASHBOARDS.items()
             }
             cleanup = cleanup_stale_assets(db.session)
-            role_map = {
-                name: security_manager.find_role(name)
-                for name in {
-                    "Admin",
-                    *(f"bi_store_{sid}" for sid in access_result["managed_stores"]),
-                    *(role for roles in DASHBOARD_ROLES.values() for role in roles),
-                }
-            }
+            role_names = {"Admin"}
+            for store_id in access_result["managed_stores"]:
+                role_names.add(f"bi_store_{store_id}")
+            for roles in DASHBOARD_ROLES.values():
+                role_names.update(roles)
+            role_map = {name: security_manager.find_role(name) for name in role_names}
             sync_rls_rules(
                 db.session,
                 role_map,

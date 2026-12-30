@@ -172,14 +172,15 @@ def _managed_role(name: str) -> bool:
 
 
 def _find_store_tables(session: Any) -> list[Any]:
+    """Find retail datasets that require store-level access rules."""
     from superset.connectors.sqla.models import SqlaTable
 
-    all_tables = session.query(SqlaTable).all()
-    return [
-        table
-        for table in all_tables
-        if any(table.table_name.startswith(f"retail_{prefix}_") for prefix in STORE_SCOPED_DATASETS)
-    ]
+    prefixes = tuple(f"retail_{name}_" for name in STORE_SCOPED_DATASETS)
+    store_tables = []
+    for table in session.query(SqlaTable).all():
+        if table.table_name.startswith(prefixes):
+            store_tables.append(table)
+    return store_tables
 
 
 def _upsert_rls_rule(
@@ -263,6 +264,7 @@ def sync_dashboard_roles(session: Any, role_map: dict[str, Any]) -> None:
 
 
 def sync_access_controls(session: Any, security_manager: Any) -> dict[str, Any]:
+    """Reconcile managed BI roles for mapped and previously managed users."""
     entries = load_access_mapping()
     admin_username = os.environ.get("SUPERSET_ADMIN_USER", "admin")
     if any(entry.superset_username.casefold() == admin_username.casefold() for entry in entries):
@@ -286,10 +288,11 @@ def sync_access_controls(session: Any, security_manager: Any) -> dict[str, Any]:
         needed_role_names.update(role_set)
 
     role_map = {name: _ensure_role(security_manager, name) for name in sorted(needed_role_names)}
-    permissions = [
-        permission for action, resource in ALLOWED_PERMISSIONS
-        if (permission := security_manager.find_permission_view_menu(action, resource)) is not None
-    ]
+    permissions = []
+    for action, resource in ALLOWED_PERMISSIONS:
+        permission = security_manager.find_permission_view_menu(action, resource)
+        if permission is not None:
+            permissions.append(permission)
     for name, role in role_map.items():
         role.permissions = permissions if name in business_roles else []
     analyst_role = role_map.get(SQL_ANALYST_ROLE) or security_manager.find_role(SQL_ANALYST_ROLE)
@@ -304,11 +307,12 @@ def sync_access_controls(session: Any, security_manager: Any) -> dict[str, Any]:
     users_by_name = {user.username: user for user in all_users}
 
     counts = {"granted": 0, "updated": 0, "revoked": 0, "unchanged": 0, "missing_superset_users": []}
-    candidates = set(target_by_username.keys()) | {
-        user.username
-        for user in all_users
-        if user.username != admin_username and any(_managed_role(role.name) for role in user.roles)
-    }
+    candidates = set(target_by_username)
+    for user in all_users:
+        if user.username == admin_username:
+            continue
+        if any(_managed_role(role.name) for role in user.roles):
+            candidates.add(user.username)
 
     for username in sorted(candidates):
         user = users_by_name.get(username)

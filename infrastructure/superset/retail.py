@@ -69,16 +69,24 @@ class DashboardSpec:
 
     @property
     def all_rows(self):
-        return self.rows + tuple(row for _, tab_rows in self.tabs for row in tab_rows)
+        """Keep top-level rows first, then follow the configured tab order."""
+        rows = list(self.rows)
+        for _, tab_rows in self.tabs:
+            rows.extend(tab_rows)
+        return tuple(rows)
 
     @property
     def charts(self):
-        return [
-            {**chart, "date_column": DATASETS[chart["dataset"]].date}
-            for row in self.all_rows for chart in row
-        ]
+        """Attach the dataset date column to each chart in layout order."""
+        charts = []
+        for row in self.all_rows:
+            for chart in row:
+                dataset = DATASETS[chart["dataset"]]
+                charts.append({**chart, "date_column": dataset.date})
+        return charts
 
     def fingerprint(self):
+        """Identify the data, charts and layout that determine whether a dashboard can be reused."""
         charts = self.charts
         datasets = {chart["dataset"]: asdict(DATASETS[chart["dataset"]]) for chart in charts}
         placeholders = [
@@ -994,14 +1002,18 @@ DASHBOARDS = {
         ),
     ),
 }
-if HISTORY_END:
-    DASHBOARDS = {
-        key: spec if key == "platform_ops"
-        else replace(spec, description=f"{spec.description} Số liệu lịch sử đến hết {HISTORY_END:%d/%m/%Y}.")
-        for key, spec in DASHBOARDS.items()
-    }
 
-DASHBOARDS = {
-    key: spec if key == "platform_ops" else replace(spec, rows=((gold_publication_chart(f"{key}_gold_publication"),), *spec.rows))
-    for key, spec in DASHBOARDS.items()
-}
+
+def _with_publication(key, spec):
+    """Show the publication and optional history cutoff on business dashboards."""
+    if key == "platform_ops":
+        return spec
+
+    description = spec.description
+    if HISTORY_END:
+        description += f" Số liệu lịch sử đến hết {HISTORY_END:%d/%m/%Y}."
+    publication_row = (gold_publication_chart(f"{key}_gold_publication"),)
+    return replace(spec, description=description, rows=(publication_row, *spec.rows))
+
+
+DASHBOARDS = {key: _with_publication(key, spec) for key, spec in DASHBOARDS.items()}

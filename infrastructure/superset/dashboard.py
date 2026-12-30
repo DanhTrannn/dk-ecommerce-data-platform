@@ -5,13 +5,32 @@ from uuid import NAMESPACE_URL, uuid5
 
 
 def asset_uuid(fingerprint, key):
+    """Derive a stable asset identifier from the dashboard version and resource key."""
     return uuid5(NAMESPACE_URL, f"tlcn/retail-sales/{fingerprint}/{key}")
 
 
 def chart_payload(spec, dataset_id):
+    """Build matching Superset display parameters and query context for one chart."""
     date_column = spec["date_column"]
     row_limit = spec.get("row_limit", 10 if spec.get("groupby") else 10000)
-    filters = spec.get("filters", [])
+    adhoc_filters = []
+    column_filters = []
+    sql_conditions = []
+    for condition in spec.get("filters", []):
+        if "sql" in condition:
+            sql = condition["sql"]
+            adhoc_filters.append(dict(clause="WHERE", expressionType="SQL", sqlExpression=sql))
+            sql_conditions.append(f"({sql})")
+        else:
+            column_filters.append(condition)
+            adhoc_filters.append(dict(
+                clause="WHERE",
+                expressionType="SIMPLE",
+                subject=condition["col"],
+                operator=condition["op"],
+                comparator=condition.get("val"),
+            ))
+
     metrics = [spec["metric"]] if "metric" in spec else spec.get("metrics", [])
     # A bar chart's groupby is its category axis; only a trend's groupby splits it into series.
     series = spec.get("groupby", []) if spec.get("x_axis") else []
@@ -20,11 +39,7 @@ def chart_payload(spec, dataset_id):
         viz_type=spec["viz"],
         time_range="No filter",
         granularity_sqla=date_column,
-        adhoc_filters=[
-            dict(clause="WHERE", expressionType="SQL", sqlExpression=f["sql"]) if "sql" in f
-            else dict(clause="WHERE", expressionType="SIMPLE", subject=f["col"], operator=f["op"], comparator=f.get("val"))
-            for f in filters
-        ],
+        adhoc_filters=adhoc_filters,
         row_limit=row_limit,
         color_scheme="dk_coupler",
         y_axis_format=spec.get("value_format", ",.0f"),
@@ -35,8 +50,8 @@ def chart_payload(spec, dataset_id):
     query = dict(
         time_range="No filter",
         granularity=date_column,
-        filters=[f for f in filters if "sql" not in f],
-        extras={"having": "", "where": " AND ".join(f"({f['sql']})" for f in filters if "sql" in f)},
+        filters=column_filters,
+        extras={"having": "", "where": " AND ".join(sql_conditions)},
         row_limit=row_limit,
     )
     if spec["viz"] == "table":
