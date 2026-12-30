@@ -1,4 +1,3 @@
--- cost_price_vnd is the current cost; stock is valued at it (design §5).
 SELECT
   variant_id AS variant_key,
   product_id AS product_key,

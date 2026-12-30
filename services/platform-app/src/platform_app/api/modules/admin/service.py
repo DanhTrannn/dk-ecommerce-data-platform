@@ -138,7 +138,6 @@ def create_product(payload: CreateProductRequest) -> AdminProductResponse:
             "Slug, SKU hoặc tổ hợp size/màu đã tồn tại.",
             status_code=409,
         ) from error
-    # Read through a fresh transaction so the response always reflects committed data.
     from platform_app.api.db.session import SessionLocal
 
     db = SessionLocal()

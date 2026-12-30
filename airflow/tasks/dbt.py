@@ -6,11 +6,8 @@ from airflow.sdk import TaskGroup
 
 DBT_PROJECT = Path("/opt/project/dbt")
 GOLD_TESTS = "path:tests/oltp"
-# dbt runs on Trino, so its tasks get their own pool instead of the one bounding the Python tasks' memory.
 DBT_POOL = "lakehouse_dbt"
-# Gold built only from reference data, by lakehouse_oltp_full_daily; everything else is built from transactions.
 REFERENCE_GOLD = frozenset({"calendar_events", "delivery_sla", "dim_city", "dim_product", "dim_store", "dim_variant"})
-# Marts read Gold through the live() macro, which wraps ref(); both name a parent.
 REF = re.compile(r"""(?:ref|live)\(\s*['"]([a-z0-9_]+)['"]\s*\)""")
 
 

@@ -1,4 +1,3 @@
--- Delivery staff and the staff accounts that sold POS orders; keys are prefixed per source.
 WITH sellers AS (
   SELECT DISTINCT staff_id
   FROM {{ ref('orders') }}

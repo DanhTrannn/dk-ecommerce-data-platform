@@ -23,7 +23,6 @@ class Settings(BaseSettings):
     bootstrap_admin_password: str = Field(default="Admin@12345", min_length=8)
     bootstrap_admin_display_name: str = "Admin"
 
-    # Auth / cookie
     jwt_algorithm: str = "HS256"
     access_token_ttl_minutes: int = 720
     auth_cookie_name: str = "web_access"
@@ -32,17 +31,14 @@ class Settings(BaseSettings):
     cookie_samesite: str = "lax"
     cookie_domain: str | None = None
 
-    # Internal endpoints
     internal_secret: str = "change-me-internal-secret"
 
-    # Money / catalog
     shipping_flat_fee_vnd: int = 30000
     free_shipping_threshold_vnd: int = 500000
     cart_item_max_quantity: int = 20
     catalog_page_size: int = 12
     order_page_size: int = 10
 
-    # Concurrency
     checkout_max_retries: int = Field(default=3, ge=1)
 
     @property

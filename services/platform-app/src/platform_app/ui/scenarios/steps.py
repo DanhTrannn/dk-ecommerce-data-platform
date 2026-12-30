@@ -64,7 +64,6 @@ class Attempt:
 
 
 def expect(result, status, action):
-    # A write already happened, so a wrong state needs reconciliation, never a resend.
     if result.get("status") != status:
         raise ScenarioFailure(f"{action}: trạng thái {result.get('status')}, cần {status}; cần đối soát.", unknown=True)
     return result
@@ -77,7 +76,6 @@ def admin_login(client, email, password, csrf_cookie):
 
 
 def register_and_login(ctx: Attempt):
-    # Credentials and cookies never enter the journal.
     password = secrets.token_urlsafe(32)
     email = ctx.record["customer_email"]
     ctx.call("POST", "/auth/register", {"email": email, "password": password, "display_name": ctx.config.receiver_name})
@@ -134,7 +132,6 @@ def buy(ctx: Attempt, payment_method, coupon_code=None):
     if config.shipping_city_code is not None:
         payload["shipping_city_code"] = config.shipping_city_code
     result = ctx.call("POST", "/checkout", payload, key=ctx.record["idempotency_key"])
-    # Persist the known order before the verification GET; never replay a checkout.
     ctx.checkpoint(order_number=result["order_number"], total_vnd=result["total_vnd"], checkout_status=result["status"])
     try:
         detail = ctx.call("GET", "/orders/" + quote(result["order_number"], safe=""))

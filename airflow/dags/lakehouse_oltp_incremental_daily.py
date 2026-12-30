@@ -17,7 +17,6 @@ from lakehouse.oltp.sources import SOURCE_TABLES
 from tasks import oltp
 from tasks.dbt import DBT_POOL, dbt_command, dbt_env, gold_task_group
 
-# Each task holds a table's batches in memory, so the pool (4 slots) bounds memory use.
 POOL = "lakehouse_oltp"
 TRANSACTIONAL_TABLES = [table for table in SOURCE_TABLES if not table.full_load]
 
@@ -52,7 +51,6 @@ with DAG(
                 pool=DBT_POOL,
             )
 
-    # Facts look up the reference tables, so they wait until today's reload of them is complete.
     wait_full_daily = ExternalTaskSensor(
         task_id="wait_full_daily",
         external_dag_id="lakehouse_oltp_full_daily",

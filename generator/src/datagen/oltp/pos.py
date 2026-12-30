@@ -49,7 +49,7 @@ def draw_pos_lifecycle(
     weights = timeline.day_weight[days] / timeline.day_weight[days].sum()
     day = rng.choice(days, size=order_count, p=weights)
     opening, closing = pos.opening_hours
-    created = np.sort(  # order ids follow the time of sale
+    created = np.sort(
         timeline.day_start.astype(np.int64)[day]
         + rng.integers(opening, closing, order_count) * MICROS_PER_HOUR
         + rng.integers(0, 60, order_count) * MICROS_PER_MINUTE

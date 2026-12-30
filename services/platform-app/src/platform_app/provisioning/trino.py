@@ -86,7 +86,6 @@ def main():
         if not password:
             raise ValueError("Trino client secrets must be injected")
         salt = os.urandom(24)
-        # Trino 483's PBKDF2 file authenticator uses HmacSHA1 (see its EncryptionUtil).
         digest = hashlib.pbkdf2_hmac("sha1", password.encode(), salt, 200000, dklen=32)
         lines.append(f"{user}:200000:{salt.hex()}:{digest.hex()}")
     atomic_private(Path("/run/trino-auth/password.db"), "\n".join(lines) + "\n", uid=1000, gid=1000)

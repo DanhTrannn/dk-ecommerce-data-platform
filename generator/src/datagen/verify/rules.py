@@ -14,7 +14,7 @@ from datagen.postgres import number
 from datagen.presets import OltpPreset
 from datagen.verify.report import Check, check
 
-OLD_ORDER_DAYS = 45  # old enough that every event of the order has already happened
+OLD_ORDER_DAYS = 45
 
 ONLINE = "channel = 'online' AND data_origin = 'synthetic'"
 POS = "channel = 'pos' AND data_origin = 'synthetic'"
@@ -119,7 +119,6 @@ def checks(connection, preset: OltpPreset) -> list[Check]:
         "zone": preset.business_timezone,
         "sale_days": list(sale_event_dates(preset)),
         "minimum_subtotal": preset.coupons.minimum_subtotal_vnd,
-        # Slowest on-time order: dispatch on the next local day, pickup the day after, then the longest zone range.
         "on_time_days": max(days[1] for days in preset.fulfilment.delivery_days.values()) + 2,
     }
     expected = expectations(preset)

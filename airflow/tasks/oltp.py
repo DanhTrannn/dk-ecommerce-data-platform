@@ -149,10 +149,8 @@ def maintain(action, full_load=None):
 
     reference_gold = REFERENCE_GOLD
     if action == "expire":
-        # BI can still point to these dimensions until a transactional Gold run validates and republishes them.
         reference_gold = reference_gold - {"dim_product", "dim_store", "dim_variant"}
 
-    # Every load replaces staging whole, so it never needs its small files rewritten.
     layers = ("bronze", "silver") if action == "optimize" else ("staging", "bronze", "silver")
     tables = []
     for layer in layers:

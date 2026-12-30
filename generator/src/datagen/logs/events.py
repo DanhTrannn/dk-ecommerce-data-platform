@@ -4,7 +4,6 @@ import polars as pl
 
 SCHEMA_VERSION = "1.1.0"
 
-# action -> (method, route), as in the API's _ACTIONS table (services/platform-app/.../core/access_logging.py)
 ROUTES: dict[str, tuple[str, str]] = {
     "catalog_search": ("GET", "/api/v1/products"),
     "product_detail": ("GET", "/api/v1/products/{slug}"),
@@ -15,8 +14,6 @@ ROUTES: dict[str, tuple[str, str]] = {
 }
 
 NULL = pl.lit(None, dtype=pl.String)
-# Keys of the ecommerce object that do not apply to the action are null in the request row; like the API's
-# ecommerce_context the object leaves them out. A JSON string value is quoted, so only real nulls match.
 NULL_MEMBER = r',"\w+":null'
 
 
@@ -50,14 +47,13 @@ def _payload() -> pl.Expr:
             category=pl.lit("web"),
             kind=pl.lit("event"),
             outcome=pl.lit("success"),
-            duration_ns=pl.lit(0),  # latency is not simulated
+            duration_ns=pl.lit(0),
         ).alias("event"),
         pl.struct(request_method=method, route=route, status_code=pl.lit(200)).alias("http"),
         pl.struct(type=pl.col("actor_type"), key=pl.col("actor_key")).alias("actor"),
         pl.struct(code=NULL, type=NULL).alias("error"),
         pl.lit("synthetic").alias("data_origin"),
     ).struct.json_encode()
-    # A struct cannot be empty and the ecommerce object varies per action, so both are spliced in as text.
     return pl.concat_str(pl.lit('{"client":{},"ecommerce":'), ecommerce, pl.lit(","), body.str.slice(1))
 
 

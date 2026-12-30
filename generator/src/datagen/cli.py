@@ -24,7 +24,6 @@ from datagen.verify import ledger, rules
 from datagen.verify.report import render
 
 DATABASE_URL_VARIABLE = "GENERATOR_DATABASE_URL"
-# A rolled-back load leaves no visible row, but its rows still take disk space until the tables are emptied.
 RECLAIM_HINT = (
     "Mọi dòng đã được hoàn tác nhưng vẫn chiếm đĩa; trước khi chạy lại: 'datagen reset --yes' rồi 'make seed'"
 )

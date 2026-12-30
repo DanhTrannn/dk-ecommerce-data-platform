@@ -1,7 +1,3 @@
--- D&K PostgreSQL 16 source schema. EMPTY database only; no data migration.
--- Generated from ORM: python -m platform_app.api.db.schema --output database/schema.sql
--- UUID is native; timestamps are timestamptz (sessions use UTC); VND is integer.
-
 BEGIN;
 
 SET LOCAL search_path TO public;

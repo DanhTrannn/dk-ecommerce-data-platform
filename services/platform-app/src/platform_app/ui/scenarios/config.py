@@ -33,12 +33,10 @@ class ScenarioSettings(BaseSettings):
     @field_validator("admin_email", "admin_password", mode="before")
     @classmethod
     def blank_is_unset(cls, value):
-        # Compose passes an unset variable as an empty string.
         return value or None
 
 
 ADMIN_SCENARIOS = frozenset({"delivered", "failed_delivery", "review", "return", "coupon", "pos"})
-# Scenarios that never register a customer.
 STAFF_ONLY_SCENARIOS = frozenset({"pos"})
 
 

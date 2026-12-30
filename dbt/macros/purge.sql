@@ -1,5 +1,3 @@
-{#- Delete for good the rows flagged as deleted in Gold dimensions and facts, then in Silver. Gold goes first, so
-    no Gold row outlives the Silver row it came from. -#}
 {% macro purge_deleted() %}
   {% for tag in ('oltp', 'silver') %}
     {% for node in graph.nodes.values()

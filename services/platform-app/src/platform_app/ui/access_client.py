@@ -54,7 +54,6 @@ class AccessSession:
                 "Không kết nối được API quản trị. Kiểm tra service platform-app; không tự gửi lại thao tác ghi."
             ) from None
         if not 200 <= response.status_code < 300:
-            # Backend returns sanitized messages; no arbitrary upstream body is rendered.
             message = "Yêu cầu quản trị thất bại; tải lại quyền trước khi thao tác tiếp."
             try:
                 error = response.json().get("error", {})

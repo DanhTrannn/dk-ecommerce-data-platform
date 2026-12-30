@@ -54,7 +54,6 @@ SELECT
   i.quantity,
   CASE WHEN i.inspection_status = 'passed' THEN i.quantity ELSE 0 END AS accepted_quantity,
   coalesce(i.refund_amount_vnd, 0) AS refund_requested_vnd,
-  -- Cumulative flooring allocates the actual refund in whole VND, including any remainder.
   CASE WHEN f.refunded_vnd > 0 AND i.refund_weight_vnd > 0 THEN
     {{ floor_allocate('f.refunded_vnd', 'i.running_weight_vnd', 'i.total_weight_vnd') }}
       - {{ floor_allocate('f.refunded_vnd', 'i.running_weight_vnd - i.refund_weight_vnd', 'i.total_weight_vnd') }}

@@ -1,4 +1,3 @@
--- Recognized POS orders by local hour of sale and the staff member who sold them.
 SELECT
   o.order_date,
   {{ vn_hour('o.created_at') }} AS order_hour,

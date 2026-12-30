@@ -35,7 +35,6 @@ def create_inbound_receipt(
     now = datetime.now(UTC)
     receipt_code, digest = _generate_receipt_code(now, idempotency_key)
 
-    # Idempotency check: search if any receipt exists with receipt_code like f"INB-%-{digest}"
     existing = db.execute(
         select(InboundReceipt)
         .where(InboundReceipt.receipt_code.like(f"INB-%-{digest}"))
@@ -63,7 +62,6 @@ def create_inbound_receipt(
         db.add(receipt)
         db.flush()
 
-        # Sort items by variant_id to guarantee consistent row lock acquisition order and prevent deadlocks
         sorted_items = sorted(payload.items, key=lambda x: x.variant_id)
 
         for item in sorted_items:
@@ -94,8 +92,6 @@ def create_inbound_receipt(
             current_qty = inv.on_hand
             current_cost = int(variant.cost_price_vnd or 0)
 
-            # Moving Weighted Average Costing formula
-            # If Q_current == 0 (or <= 0), new cost = inbound unit cost
             if current_qty > 0:
                 new_cost = round(
                     (current_qty * current_cost + item.quantity * item.unit_cost_vnd)
@@ -106,16 +102,13 @@ def create_inbound_receipt(
 
             new_cost_int = int(new_cost)
 
-            # Update variant cost price
             variant.cost_price_vnd = new_cost_int
             variant.updated_at = now
 
-            # Opening balance is fixed; inbound is represented by the ledger.
             inv.on_hand += item.quantity
             inv.version += 1
             inv.updated_at = now
 
-            # Create inventory transaction record (sliced to 255 chars max for DB column constraint)
             inv_tx = InventoryTransaction(
                 public_id=uuid4(),
                 variant_id=variant.variant_id,
@@ -129,7 +122,6 @@ def create_inbound_receipt(
             )
             db.add(inv_tx)
 
-            # Record receipt item
             receipt_item = InboundReceiptItem(
                 public_id=uuid4(),
                 receipt_id=receipt.receipt_id,

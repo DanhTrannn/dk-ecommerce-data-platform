@@ -1,5 +1,4 @@
 #!/bin/sh
-# Create the lakehouse bucket and the storage account Polaris uses to vend credentials. Every step is idempotent.
 set -eu
 
 mc alias set lakehouse http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null

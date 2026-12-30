@@ -1,4 +1,3 @@
--- Inbound value comes from receipt lines; receipts always stock the central warehouse.
 WITH stock AS (
   SELECT
     f.inventory_date,

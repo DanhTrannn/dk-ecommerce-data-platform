@@ -1,4 +1,3 @@
--- Orders by the day they were placed; status_group splits them into completed, cancelled, failed and processing.
 SELECT
   o.order_date,
   o.channel,

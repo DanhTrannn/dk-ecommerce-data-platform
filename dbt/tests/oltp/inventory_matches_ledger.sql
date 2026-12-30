@@ -1,4 +1,3 @@
--- Check closing stock through the report's Vietnam business day, including later movements on that day.
 WITH ledger AS (
   SELECT location_type, store_id AS store_key, variant_id AS variant_key, sum(quantity_delta) AS balance
   FROM {{ live('inventory_transactions') }}

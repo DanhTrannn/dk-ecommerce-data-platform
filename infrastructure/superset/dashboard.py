@@ -32,7 +32,6 @@ def chart_payload(spec, dataset_id):
             ))
 
     metrics = [spec["metric"]] if "metric" in spec else spec.get("metrics", [])
-    # A bar chart's groupby is its category axis; only a trend's groupby splits it into series.
     series = spec.get("groupby", []) if spec.get("x_axis") else []
     params = dict(
         datasource=f"{dataset_id}__table",
@@ -93,7 +92,6 @@ def chart_payload(spec, dataset_id):
             metrics=metrics,
             metricsLayout="COLUMNS",
             aggregateFunction="Sum",
-            # With metrics in columns, the rightmost total would sum different KPIs.
             rowTotals=len(metrics) == 1,
             colTotals=True,
             rowSubTotals=True,
@@ -142,7 +140,6 @@ def chart_payload(spec, dataset_id):
         )
         query.update(columns=[axis], metrics=[metric], orderby=[[axis, True]], is_timeseries=False)
     elif spec["viz"] == "big_number":
-        # The headline is the last period, compared with the one before it, over a trend of every period.
         grain = spec.get("time_grain", "P1M")
         params.update(
             metric=spec["metric"], x_axis=date_column, time_grain_sqla=grain,
@@ -201,7 +198,6 @@ def chart_payload(spec, dataset_id):
             if spec.get("sort_by_axis"):
                 params.update(x_axis_sort=column, x_axis_sort_asc=True)
             else:
-                # Horizontal bars draw the first category at the bottom, so ascending puts the largest on top.
                 params.update(x_axis_sort=metric, x_axis_sort_asc=orientation == "horizontal")
             query.update(columns=[column], is_timeseries=False, orderby=[[metric, False]])
         else:

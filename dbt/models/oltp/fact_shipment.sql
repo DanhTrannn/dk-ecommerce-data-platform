@@ -1,5 +1,4 @@
 {{ config(materialized='incremental', unique_key='shipment_id', properties={"partitioning": "ARRAY['month(created_at)']"}) }}
--- On time: delivered within the receiving city's SLA counted from order placement (design §5).
 WITH
 {% if is_incremental() %}
 changed AS (

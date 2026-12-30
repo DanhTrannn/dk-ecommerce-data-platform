@@ -23,7 +23,7 @@ class InventoryTransaction(Base):
         ForeignKey("product_variants.variant_id", ondelete="RESTRICT"),
         nullable=False,
     )
-    location_type: Mapped[str] = mapped_column(String(24), nullable=False)  # 'central_warehouse' | 'store'
+    location_type: Mapped[str] = mapped_column(String(24), nullable=False)
     store_id: Mapped[int | None] = mapped_column(
         BigInteger,
         ForeignKey("stores.store_id", ondelete="RESTRICT"),
@@ -31,7 +31,6 @@ class InventoryTransaction(Base):
     )
     movement_type: Mapped[str] = mapped_column(String(32), nullable=False)
     quantity_delta: Mapped[int] = mapped_column(Integer, nullable=False)
-    # Typed source document; reference_code stays as the human-readable code.
     order_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("orders.order_id", ondelete="RESTRICT"), nullable=True
     )

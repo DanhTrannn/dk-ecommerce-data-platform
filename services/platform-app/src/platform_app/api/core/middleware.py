@@ -18,8 +18,6 @@ logger = logging.getLogger("ecommerce_api.access")
 _REQUEST_ID_HEADER = "X-Request-ID"
 class RequestContextMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
-        # Always mint the server request identity. Trusting a caller-supplied value
-        # would allow collisions to erase distinct requests during Silver deduplication.
         request_id = new_request_id()
         request.state.request_id = request_id
         request.state.actor_type = "anonymous"

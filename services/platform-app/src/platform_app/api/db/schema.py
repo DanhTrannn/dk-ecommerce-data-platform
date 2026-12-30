@@ -7,7 +7,7 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.schema import AddConstraint, CreateIndex, CreateTable
 from sqlalchemy.util import OrderedSet
 
-from platform_app.api import models  # noqa: F401 — register all source tables
+from platform_app.api import models  # noqa: F401
 from platform_app.api.db.base import Base
 
 
@@ -30,14 +30,10 @@ def render_schema() -> str:
     dialect = postgresql.dialect()
     tables = sorted(Base.metadata.tables.values(), key=lambda table: table.name)
     statements = [
-        "-- D&K PostgreSQL 16 source schema. EMPTY database only; no data migration.",
-        "-- Generated from ORM: python -m platform_app.api.db.schema --output database/schema.sql",
-        "-- UUID is native; timestamps are timestamptz (sessions use UTC); VND is integer.",
         "BEGIN;",
         "SET LOCAL search_path TO public;",
         "SET LOCAL TIME ZONE 'UTC';",
     ]
-    # Add FKs only after all tables exist, including customer/store/order cycles.
     for table in tables:
         for column in table.c:
             column.constraints = OrderedSet(sorted(column.constraints, key=lambda constraint: constraint.name))
@@ -59,8 +55,7 @@ def render_schema() -> str:
             f"FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at_utc({generated});"
         )
     statements.append("COMMIT;")
-    header = "\n".join(statements[:3])
-    return (header + "\n\n" + "\n\n".join(statements[3:])).replace(" \n", "\n") + "\n"
+    return "\n\n".join(statements).replace(" \n", "\n") + "\n"
 
 
 def main() -> None:

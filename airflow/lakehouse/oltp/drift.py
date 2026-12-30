@@ -5,7 +5,6 @@ import pyarrow as pa
 from lakehouse.oltp.source import arrow_source_schema
 from lakehouse.utils.postgres import identifier
 
-# The type changes Iceberg can apply in place: int to long, float to double, and a wider decimal of the same scale.
 PROMOTIONS = {(pa.int32(), pa.int64()), (pa.float32(), pa.float64())}
 ACTIONS = {
     "dropped": "remove it from sources.py and the Silver model, then clear the task",

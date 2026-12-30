@@ -34,7 +34,6 @@ def render():
             active = run
             break
 
-    # Outside the form so that the fields below follow the chosen scenario.
     scenario = st.selectbox("Kịch bản", list(SCENARIOS), format_func=lambda code: SCENARIOS[code].label)
     st.caption("Các bước: " + SCENARIOS[scenario].steps + ".")
     st.caption("Mart Gold thay đổi sau lần chạy pipeline kế tiếp: " + SCENARIOS[scenario].marts + ".")
@@ -83,7 +82,6 @@ def render():
     if not history:
         st.info("Chưa có kịch bản. Khởi tạo schema và nạp catalog/tồn kho trước khi chạy.")
         return
-    # Runs saved before scenarios existed were purchases.
     runs = {}
     for run in history:
         if run["config"].get("scenario", "purchase") == scenario:
@@ -105,7 +103,6 @@ def render():
     columns[0].metric("Đã xác minh", sum(row["status"] == "succeeded" for row in attempts))
     columns[1].metric("Thất bại", sum(row["status"] == "failed" for row in attempts))
     columns[2].metric("Chưa xác định", sum(row["status"] == "unknown" for row in attempts))
-    # Business results live in the source database; only attempts that need a look are listed here.
     for row in attempts:
         if row["status"] in {"failed", "unknown"}:
             order = f" · đơn {row['order_number']}" if row.get("order_number") else ""

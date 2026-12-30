@@ -19,7 +19,6 @@ def set_auth_cookies(response: Response, public_id: str) -> None:
         domain=settings.cookie_domain,
         path="/",
     )
-    # CSRF cookie is readable by JS (double-submit pattern), not HttpOnly.
     response.set_cookie(
         key=settings.csrf_cookie_name,
         value=csrf,

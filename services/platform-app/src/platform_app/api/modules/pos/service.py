@@ -55,7 +55,6 @@ def create_pos_transaction(
     request: POSTransactionRequest, staff_id: int
 ) -> dict:
     def _work(db: Session) -> dict:
-        # Validate store exists and is active
         store = db.execute(
             select(Store).where(Store.store_id == request.store_id, Store.is_active == True)  # noqa: E712
         ).scalar_one_or_none()
@@ -69,7 +68,6 @@ def create_pos_transaction(
         now = datetime.now(timezone.utc)
         order_number = new_order_number()
 
-        # Build order items and validate stock
         order_items = []
         ledger: list[InventoryTransaction] = []
         subtotal = 0
@@ -135,7 +133,6 @@ def create_pos_transaction(
                 "category_name": category.name,
             })
 
-            # Deduct store inventory
             store_inv.on_hand -= item.quantity
             store_inv.version += 1
             store_inv.updated_at = now
@@ -154,7 +151,7 @@ def create_pos_transaction(
                 )
             )
 
-        total = subtotal  # POS: no shipping fee
+        total = subtotal
 
         if request.payment_method == "cash":
             if request.amount_received_vnd is not None and request.amount_received_vnd < total:
@@ -170,7 +167,6 @@ def create_pos_transaction(
                 status_code=400,
             )
 
-        # Resolve customer if provided (walk-in guest by default: customer_id = None)
         order_customer_id = None
         receiver_name = "POS Customer"
         receiver_phone = ""
@@ -189,7 +185,6 @@ def create_pos_transaction(
             order_customer_id = matched_cust.customer_id
             receiver_name = matched_cust.display_name
 
-        # Create order
         order = Order(
             order_number=order_number,
             customer_id=order_customer_id,
@@ -217,7 +212,6 @@ def create_pos_transaction(
             entry.order_id = order.order_id
         db.add_all(ledger)
 
-        # Create order items
         for item_data in order_items:
             order_item = OrderItem(
                 public_id=uuid7(),
@@ -238,7 +232,6 @@ def create_pos_transaction(
             )
             db.add(order_item)
 
-        # Create payment
         payment = Payment(
             order_id=order.order_id,
             payment_reference=new_payment_reference(),
@@ -250,7 +243,6 @@ def create_pos_transaction(
         )
         db.add(payment)
 
-        # Create status history
         history = OrderStatusHistory(
             order_id=order.order_id,
             from_status=None,

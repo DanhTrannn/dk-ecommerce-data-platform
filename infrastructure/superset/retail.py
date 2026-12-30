@@ -12,12 +12,9 @@ SNAPSHOT_DATASETS = frozenset(
     {"inventory", "store_inventory", "lakehouse_layers", "gold_marts", "gold_snapshots", "gold_publication", "bronze_health"}
 )
 MILLION_VND = "(triệu VND)"
-# Last day of the generated history (YYYY-MM-DD). When set, the business dashboards report that history only:
-# later rows come from scenario runs, and stock snapshots are taken on that day instead of the last built one.
 HISTORY_END = date.fromisoformat(os.environ["SUPERSET_HISTORY_END"]) if os.environ.get("SUPERSET_HISTORY_END") else None
 COHORT_ACTIVITY_MONTH = "date_add('month', months_since_first_order, cohort_month)"
 OPERATIONS_DATASETS = frozenset({"lakehouse_layers", "gold_marts", "bronze_health", "gold_snapshots", "gold_publication"})
-# Store, product and staff names are unique, so labels carry no key.
 STORE_LABEL_SQL = (
     "CASE WHEN store_key IS NOT NULL THEN coalesce(store_name, 'Cửa hàng') "
     f"WHEN channel = 'online' THEN '{ONLINE_STORE}' "

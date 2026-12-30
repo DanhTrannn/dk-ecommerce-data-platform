@@ -1,6 +1,3 @@
--- Online orders still open at the end of each day: confirmed but not dispatched, or dispatched but not yet
--- delivered or failed. Age buckets follow the delivery SLAs (seed delivery_sla): within the shortest (4 days),
--- within the longest (8 days), past every SLA.
 WITH shipments AS (
   SELECT order_id, min(dispatched_at) AS dispatched_at, max(coalesce(delivered_at, failed_at)) AS ended_at
   FROM {{ live('fact_shipment') }}

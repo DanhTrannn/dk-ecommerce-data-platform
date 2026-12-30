@@ -9,7 +9,7 @@ import polars as pl
 
 from datagen.presets import OltpPreset
 
-CUSTOMERS_PER_BATCH = 50_000  # fixed: changing it changes which stream each customer draws from
+CUSTOMERS_PER_BATCH = 50_000
 
 
 class IdAllocator:
@@ -28,11 +28,11 @@ class IdAllocator:
 class Timeline:
     history_start: datetime
     anchor: datetime
-    local_date: np.ndarray  # datetime64[D], business-timezone calendar day
-    day_start: np.ndarray  # datetime64[us], that day's local midnight expressed in UTC
-    day_weight: np.ndarray  # share of orders placed on each day, sums to 1
+    local_date: np.ndarray
+    day_start: np.ndarray
+    day_weight: np.ndarray
     is_sale_day: np.ndarray
-    yearmonth: np.ndarray  # e.g. 202507, of the local day
+    yearmonth: np.ndarray
 
 
 def _nth_weekday(year: int, month: int, weekday: int, index: int) -> date:
@@ -125,7 +125,6 @@ def customer_batches(preset: OltpPreset) -> list[CustomerBatch]:
     while done < total:
         count = min(CUSTOMERS_PER_BATCH, total - done)
         done += count
-        # Cumulative rounding keeps the batch buyer counts summing exactly to buying_customers.
         buyers_through = round(done * buyers / total)
         batches.append(CustomerBatch(len(batches), count, buyers_through - buyers_done))
         buyers_done = buyers_through

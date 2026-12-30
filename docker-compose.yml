@@ -225,7 +225,6 @@ services:
       <<: *airflow-environment
       AIRFLOW_ADMIN_USER: ${AIRFLOW_ADMIN_USER:-airflow}
       AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-password}
-      # Seeds the oltp_postgres connection on the first start only; later changes are made in the Airflow UI.
       POSTGRES_ECOMMERCE_DB: ${POSTGRES_ECOMMERCE_DB:-ecommerce}
       POSTGRES_ECOMMERCE_READER_USER: ${POSTGRES_ECOMMERCE_READER_USER:-ecommerce_reader}
       POSTGRES_ECOMMERCE_READER_PASSWORD: ${POSTGRES_ECOMMERCE_READER_PASSWORD:-}

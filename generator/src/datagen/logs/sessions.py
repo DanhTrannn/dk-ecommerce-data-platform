@@ -12,7 +12,7 @@ from datagen.presets import LogPreset
 from datagen.randomness import uuid4_strings
 
 MICROS_PER_SECOND = 1_000_000
-MAX_GAP_MICROS = 1800 * MICROS_PER_SECOND  # a longer pause would start a new session (30 min inactivity)
+MAX_GAP_MICROS = 1800 * MICROS_PER_SECOND
 MICROS_PER_HOUR = 3600 * MICROS_PER_SECOND
 
 REQUESTS_SCHEMA = pl.Schema(
@@ -29,7 +29,6 @@ REQUESTS_SCHEMA = pl.Schema(
     }
 )
 
-# Position of each request kind inside a session; requests of the same stage keep their own order key.
 SEARCH, VIEW, CART, CART_READ, QUOTE, SUBMIT = range(6)
 
 
@@ -68,7 +67,6 @@ def _finish(rows: pl.DataFrame, sessions: pl.DataFrame, preset: LogPreset, rng: 
         is_first=pl.col("session") != pl.col("session").shift(1, fill_value=-1),
     )
     if anchor == "end":
-        # offset before the end = sum of the gaps from this request to the last one, the last gap being 0
         rows = rows.with_columns(gap=pl.when(pl.col("is_last")).then(0).otherwise(pl.col("gap")))
         offset = -pl.col("gap").cum_sum(reverse=True).over("session")
     else:

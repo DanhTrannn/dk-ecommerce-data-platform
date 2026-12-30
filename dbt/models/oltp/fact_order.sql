@@ -1,7 +1,4 @@
 {{ config(materialized='incremental', unique_key='order_id', properties={"partitioning": "ARRAY['month(order_date)']"}) }}
--- Revenue is recognized on the day an order is both completed and paid (the later of the two, design §5).
--- Child rows deleted at the source drop out of the values, but their `_ingested_at` still counts, so the order
--- picks up the deletion and its watermark moves past it.
 WITH
 {% if is_incremental() %}
 changed AS (
@@ -50,7 +47,6 @@ SELECT
   o.order_number,
   o.channel,
   o.store_id AS store_key,
-  -- Online orders ship to shipping_city_id; POS orders are handed over in the store's city.
   coalesce(o.shipping_city_id, s.city_id) AS city_key,
   o.customer_id AS customer_key,
   CASE WHEN o.staff_id IS NOT NULL THEN 'sales-' || CAST(o.staff_id AS varchar) END AS sales_staff_key,
@@ -58,7 +54,6 @@ SELECT
   o.coupon_id,
   o.coupon_code_snapshot AS coupon_code,
   CASE WHEN o.coupon_type_snapshot = 'percentage' THEN o.coupon_value_snapshot END AS coupon_discount_pct,
-  -- The generator names sale-campaign coupons SALE-<event>.
   CASE WHEN o.coupon_code_snapshot LIKE 'SALE-%' THEN substr(o.coupon_code_snapshot, 6) END AS sale_event,
   o.status,
   CASE

@@ -35,10 +35,8 @@ docs/superpowers/
 skills/
 
 
-# Python package build output
 airflow/build/
 
-# Local test suites and reports
 test/
 tests/
 __tests__/
@@ -53,13 +51,11 @@ conftest.py
 htmlcov/
 test-reports/
 
-# dbt data checks run as part of the Airflow pipeline.
 !/dbt/tests/
 
 AGENTS.md
 CLAUDE.md
 
-# dbt generated artifacts
 **/dbt/target/
 **/dbt/logs/
 **/dbt/dbt_packages/

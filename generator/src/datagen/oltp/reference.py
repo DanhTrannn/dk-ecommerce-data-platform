@@ -18,14 +18,14 @@ ARCHIVE_REASON = "Ngừng kinh doanh"
 
 @dataclass(frozen=True)
 class Reference:
-    cities: pl.DataFrame  # city_id, code, name, share
-    stores: pl.DataFrame  # store_id, city_id, address
-    store_staff: pl.DataFrame  # customer_id, store_id
+    cities: pl.DataFrame
+    stores: pl.DataFrame
+    store_staff: pl.DataFrame
     delivery_staff_ids: np.ndarray
     back_office_customer_id: int
-    variants: pl.DataFrame  # sellable variants with their order-item snapshot columns
-    products: pl.DataFrame  # product_id, weight (sellable products, weights sum to 1)
-    coupons: pl.DataFrame  # coupon_id, code, percentage, minimum_subtotal_vnd, per_customer_usage_limit, sale_event
+    variants: pl.DataFrame
+    products: pl.DataFrame
+    coupons: pl.DataFrame
 
 
 def build_reference(

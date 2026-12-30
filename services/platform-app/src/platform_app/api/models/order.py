@@ -321,7 +321,6 @@ class Refund(Base):
             name="completion_consistency",
         ),
         Index("uq_refunds_public_id", "public_id", unique=True),
-        # Each return request refunds once; a payment has at most one cancellation refund (no return).
         Index("uq_refunds_return_id", "return_id", unique=True),
         Index(
             "uq_refunds_payment_id_cancellation",

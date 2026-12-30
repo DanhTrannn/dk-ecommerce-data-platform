@@ -61,7 +61,7 @@ def draw_order_times(
 
     mean_gap = np.repeat(repeat_gap_mean_days(days, k, preset.customers.repeat_gap.shrink_c), k)
     gap = np.maximum(rng.exponential(mean_gap), 1.0)
-    gap[starts] = 0.0  # the first order of a customer has no preceding gap
+    gap[starts] = 0.0
     span = np.add.reduceat(gap, starts)
     scale = np.where(span > days - 1, (days - 1) / np.maximum(span, 1e-9), 1.0)
     offset = np.cumsum(gap) - np.repeat(np.cumsum(gap)[starts], k)
@@ -156,7 +156,6 @@ def price_orders(
         how="left",
         maintain_order="left",
     )
-    # Usage beyond the per-customer limit falls back to no coupon, counted in order time.
     use_rank = pl.int_range(1, pl.len() + 1).over("customer_id", "coupon_id", order_by=["created_at", "order_index"])
     orders = orders.with_columns(
         pl.when(use_rank > pl.col("per_customer_usage_limit")).then(None).otherwise(pl.col(name)).alias(name)

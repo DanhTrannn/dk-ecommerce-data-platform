@@ -12,10 +12,9 @@ from datagen.oltp.tables import ID_COLUMNS, LOAD_ORDER, SCHEMAS
 UNIQUE = "ràng buộc unique"
 INDEX = "index"
 FOREIGN_KEY = "khóa ngoại"
-LOCK_TIMEOUT = "10s"  # fail fast when another session holds a table, instead of waiting silently
-MAINTENANCE_WORK_MEM = "1GB"  # sort memory for rebuilding the indexes after the load
+LOCK_TIMEOUT = "10s"
+MAINTENANCE_WORK_MEM = "1GB"
 
-# Primary keys, CHECK and NOT NULL stay: they are cheap per row and catch a bad batch while it loads.
 _DROPPABLE = """
     SELECT kind, name, drop_statement, create_statement
     FROM (

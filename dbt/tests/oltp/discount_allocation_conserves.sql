@@ -1,4 +1,3 @@
--- Allocated line discounts add up to the order discount (capped at the order's line total).
 SELECT o.order_id
 FROM {{ ref('fact_order') }} o
 JOIN (

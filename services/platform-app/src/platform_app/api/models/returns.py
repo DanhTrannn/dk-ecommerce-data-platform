@@ -42,7 +42,7 @@ class ReturnRequest(Base):
         ForeignKey("customers.customer_id", ondelete="RESTRICT"),
         nullable=False,
     )
-    action_type: Mapped[str] = mapped_column(String(16), nullable=False)  # 'exchange' | 'refund'
+    action_type: Mapped[str] = mapped_column(String(16), nullable=False)
     status: Mapped[str] = mapped_column(
         String(32), nullable=False, default="pending_review", server_default=text("'pending_review'")
     )

@@ -167,7 +167,6 @@ DASHBOARD_CSS = """
     font-family: Inter, system-ui, sans-serif;
 }
 
-/* Chart container */
 
 .dashboard-content .dashboard-component-chart-holder {
     background: var(--dk-card);
@@ -176,7 +175,6 @@ DASHBOARD_CSS = """
     box-shadow: none;
 }
 
-/* Chart titles */
 
 .dashboard-content .chart-header {
     color: var(--dk-text);
@@ -185,7 +183,6 @@ DASHBOARD_CSS = """
     padding: 12px 16px;
 }
 
-/* KPI cards */
 
 .dashboard-content [data-test-viz-type="big_number_total"],
 .dashboard-content [data-test-viz-type="big_number"] {
@@ -201,7 +198,6 @@ DASHBOARD_CSS = """
     letter-spacing: -0.025em;
 }
 
-/* Tables */
 
 .dashboard-content [data-test-viz-type="table"] table {
     width: 100%;
@@ -232,7 +228,6 @@ DASHBOARD_CSS = """
     display: none;
 }
 
-/* Dashboard markdown */
 
 .dashboard-content .dashboard-component-markdown {
     overflow: visible !important;
@@ -258,7 +253,6 @@ DASHBOARD_CSS = """
     line-height: 1.6;
 }
 
-/* Tabs */
 
 .dashboard-content .ant-tabs-tab {
     font-size: 13px;
@@ -273,7 +267,6 @@ DASHBOARD_CSS = """
     background: var(--dk-primary);
 }
 
-/* Focus accessibility */
 
 .dashboard-content button:focus-visible {
     outline: 2px solid var(--dk-primary);
@@ -361,21 +354,18 @@ def sync_css_template(session, owner):
     template.changed_by = owner
 
 
-# From one star to five: red to green.
 RATING_COLORS = ("#b91c1c", "#ea580c", "#facc15", "#65a30d", "#15803d")
 BACKLOG_COLORS = (
     (("0–4 ngày", "backlog_0_4"), "#93c5fd"),
     (("5–8 ngày", "backlog_5_8"), "#f59e0b"),
     (("Từ 9 ngày", "backlog_9_plus"), "#b91c1c"),
 )
-# Order status: done in the brand color, open in gray, cancelled in amber, failed in red.
 ORDER_STATUS_COLORS = (
     (("Hoàn tất", "completed_orders"), "#007FA8"),
     (("Đang xử lý", "processing_orders"), "#98A2B3"),
     (("Đã hủy", "cancelled_orders"), "#D97706"),
     (("Thất bại", "failed_orders"), "#DC2626"),
 )
-# A category keeps its color on every chart and dashboard.
 CATEGORY_COLORS = {
     "Áo": "#007FA8", "Quần": "#E5AA16", "Đầm": "#8B397C", "Váy": "#14B8A6",
     "Áo khoác": "#16852D", "Giày": "#64748B", "Phụ kiện": "#6366F1", "Túi xách": "#DC2626",
@@ -516,7 +506,6 @@ def sync_dashboard(session, database, owner, key, spec):
             "Thất bại": "#b91c1c",
             "Vận đơn thất bại": "#b91c1c",
             "failed_shipments": "#b91c1c",
-            # Charts look colors up by metric name, so each rating and age bucket is keyed by both names.
             **{key: color for n, color in enumerate(RATING_COLORS, 1) for key in (f"{n} sao", f"rating_{n}")},
             **{key: color for keys, color in BACKLOG_COLORS for key in keys},
             **CATEGORY_COLORS,
@@ -623,7 +612,6 @@ def cleanup_stale_assets(session):
             removed_charts += 1
     session.flush()
 
-    # Only inspect surviving charts after the chart deletions have been flushed.
     for chart in session.query(Slice).all():
         if chart.datasource_id is not None:
             protected_dataset_ids.add(chart.datasource_id)
@@ -655,7 +643,6 @@ def sync():
     with app.app_context():
         from superset.models.core import Database
 
-        # Commit permission changes independently so a mart outage cannot delay revocation.
         try:
             access_result = sync_access_controls(db.session, security_manager)
             db.session.commit()

@@ -31,7 +31,6 @@ CATEGORIES = [
     {"code": "phu-kien", "name": "Phụ kiện"},
 ]
 
-# product -> (category_code, name, description, base_price, [(size, color)])
 PRODUCTS = [
     (
         "ao-thun-basic",
@@ -195,7 +194,6 @@ def seed(session_factory=None, settings=None) -> None:
                     raise RuntimeError(f"Seed SKU belongs to another product: {sku}")
                 if session.get(Inventory, variant.variant_id) is None:
                     opening = _OPENING_BY_INDEX[idx % len(_OPENING_BY_INDEX)]
-                    # The opening stock is a ledger adjustment, so the ledger alone sums to on_hand.
                     session.add(Inventory(variant_id=variant.variant_id, opening_on_hand=0, on_hand=opening, version=0))
                     session.add(
                         InventoryTransaction(

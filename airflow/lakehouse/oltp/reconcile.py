@@ -6,8 +6,6 @@ from lakehouse.oltp.staging import staging_rows
 from lakehouse.utils.postgres import identifier
 
 MONEY_TOTALS = {"orders": "total_vnd", "payments": "amount_vnd", "refunds": "amount_vnd"}
-# Ledger movements exclude the opening stock, so a position's ledger sum up to the cutoff equals
-# on_hand - opening_on_hand minus the movements since the cutoff. One query reads both sides at one moment.
 SOURCE_STOCK = """
     WITH later AS (
         SELECT store_id, variant_id, sum(quantity_delta) AS moved

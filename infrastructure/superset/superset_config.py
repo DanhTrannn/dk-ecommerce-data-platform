@@ -24,7 +24,7 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = os.environ.get("SUPERSET_COOKIE_SECURE", "false").lower() == "true"
 ENABLE_PROXY_FIX = os.environ.get("SUPERSET_PROXY_FIX", "false").lower() == "true"
-TALISMAN_ENABLED = False  # Local HTTP only; shared/public deployment is outside this PoC.
+TALISMAN_ENABLED = False
 FEATURE_FLAGS = {
     "ENABLE_TEMPLATE_PROCESSING": False,
     "GLOBAL_ASYNC_QUERIES": False,

@@ -1,5 +1,3 @@
--- Shipments that ended (delivered or failed) per day; durations are sums with their counts so averages stay
--- correct at any roll-up.
 SELECT
   s.end_date,
   s.city_key,

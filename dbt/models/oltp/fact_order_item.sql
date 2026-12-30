@@ -1,7 +1,4 @@
 {{ config(materialized='incremental', unique_key='order_item_id', properties={"partitioning": "ARRAY['month(order_date)']"}) }}
--- The order discount is split over its lines in proportion to line totals; cumulative flooring makes the
--- allocated amounts add up to the order discount exactly. A changed order recomputes all of its lines; a line
--- deleted at the source is kept, flagged, with no share of the discount.
 WITH
 {% if is_incremental() %}
 changed AS (
@@ -59,7 +56,6 @@ SELECT
   l.line_total_vnd,
   l.allocated_discount_vnd,
   l.line_total_vnd - l.allocated_discount_vnd AS revenue_vnd,
-  -- Cost of goods uses the cost captured on the order line (design §5).
   l.cost_price_vnd * l.quantity AS cost_vnd,
   l.order_date,
   l.revenue_date,

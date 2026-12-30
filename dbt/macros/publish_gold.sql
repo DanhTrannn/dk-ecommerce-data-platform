@@ -26,7 +26,6 @@
     {% endif %}
   {% endfor %}
 
-  {# Switch only after every BI view points to a checked snapshot. #}
   {% set publish_sql %}
     CREATE OR REPLACE TABLE {{ publication }} AS
     SELECT '{{ publication_id }}' AS publication_id, {{ business_date() }} AS business_date,

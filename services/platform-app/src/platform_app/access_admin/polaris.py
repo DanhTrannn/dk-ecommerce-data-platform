@@ -276,8 +276,6 @@ class PolarisAccess:
                             "endpointInternal": self.settings.minio_url,
                             "region": "us-east-1",
                             "pathStyleAccess": True,
-                            # Polaris asks MinIO STS for short-lived credentials scoped to each table it opens,
-                            # so engines hold only their Polaris credential and grants also gate the data files.
                             "stsEndpoint": self.settings.minio_url,
                             "stsUnavailable": False,
                             "kmsUnavailable": True,
@@ -426,7 +424,6 @@ class PolarisAccess:
                 require_empty([grant for grant in grants if grant not in builtin_grants])
 
     def mutate(self, change, payload):
-        # Consume before checking or writing. An uncertain remote outcome must never be retried.
         validated, self._validated = self._validated, None
         if validated is None:
             raise AppError("ACCESS_STALE", "Cần kiểm tra lại thay đổi Polaris.", 409)

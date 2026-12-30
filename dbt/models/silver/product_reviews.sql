@@ -18,6 +18,5 @@ SELECT
   CAST(_ingested_at AS timestamp(6) with time zone) AS _ingested_at
 FROM {{ source('bronze', 'product_reviews') }}
 {% if is_incremental() %}
--- Only the Bronze rows written since the last merge; Bronze already dropped older versions.
 WHERE _ingested_at > (SELECT coalesce(max(_ingested_at), TIMESTAMP '1970-01-01 00:00:00 UTC') FROM {{ this }})
 {% endif %}

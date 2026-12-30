@@ -3,7 +3,6 @@
 from datagen.postgres import number
 from datagen.verify.report import Check, check
 
-# Each query counts violations; the expected count is always 0.
 VIOLATIONS = {
     "ledger.central_balance_mismatches": """
         SELECT count(*)

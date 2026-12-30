@@ -12,8 +12,6 @@ models:
     +schema: gold
     oltp:
       +tags: [oltp]
-      # Facts merge the keys whose inputs changed; dimensions and marts are rebuilt each run. A full refresh
-      # rebuilds with CREATE OR REPLACE, since Polaris refuses DROP TABLE (purge).
       +materialized: table
       +incremental_strategy: merge
       +on_table_exists: replace
@@ -21,8 +19,6 @@ models:
       +schema: silver
       +on_schema_change: append_new_columns
       +tags: [silver]
-      # An incremental run merges the Bronze rows written since the last merge, by primary key. A full refresh
-      # rebuilds with CREATE OR REPLACE, since Polaris refuses DROP TABLE (purge).
       +materialized: incremental
       +incremental_strategy: merge
       +on_table_exists: replace
@@ -30,7 +26,6 @@ seeds:
   retail_lakehouse:
     +schema: gold
     +tags: [oltp]
-    # Polaris refuses DROP TABLE (purge); replace keeps the same table.
     +on_table_exists: replace
 data_tests:
   retail_lakehouse:

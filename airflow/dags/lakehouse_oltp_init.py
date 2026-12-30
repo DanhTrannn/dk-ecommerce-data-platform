@@ -35,7 +35,6 @@ with DAG(
                 task_id=table.name, python_callable=oltp.staging_full, op_kwargs={"table": table.name}, pool=POOL
             )
 
-    # Runs before Bronze so that an incomplete extract never replaces Bronze, Silver or Gold.
     with TaskGroup("reconcile") as reconcile:
         for table in SOURCE_TABLES:
             PythonOperator(

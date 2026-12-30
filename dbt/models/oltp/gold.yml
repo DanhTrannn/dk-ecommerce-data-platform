@@ -1,5 +1,4 @@
 version: 2
-# Post-Gold checks: warn only (dbt_project.yml), results stay in the Airflow log.
 models:
 - name: dim_date
   columns:

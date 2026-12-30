@@ -9,7 +9,6 @@ from lakehouse.oltp.source import source_chunks
 from lakehouse.utils.iceberg import load_table
 from lakehouse.utils.postgres import ExtractWindow, source_read_transaction
 
-# Rows buffered before an Iceberg write.
 BATCH_ROWS = 200_000
 INGESTED_AT = pa.field("_ingested_at", pa.timestamp("us", tz="UTC"))
 

@@ -10,7 +10,6 @@ from datagen.presets import OltpPreset
 from datagen.randomness import uuid4_strings
 
 ONLINE_HISTORY = (
-    # (to_status, time column, from_status for VietQR, from_status for COD); a missing time means no row.
     ("pending_payment", "created_at", None, "-"),
     ("confirmed", "created_at", "-", None),
     ("paid", "paid_at", "pending_payment", "-"),

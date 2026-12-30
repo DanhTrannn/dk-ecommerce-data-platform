@@ -1,5 +1,4 @@
 #!/bin/sh
-# Explicitly provision a dedicated reader after the business schema exists.
 set -eu
 : "${POSTGRES_ECOMMERCE_READER_USER:?set POSTGRES_ECOMMERCE_READER_USER}"
 : "${POSTGRES_ECOMMERCE_READER_PASSWORD:?set POSTGRES_ECOMMERCE_READER_PASSWORD}"
@@ -17,7 +16,6 @@ INSERT INTO analytical_sources VALUES
 ('refunds'),('product_reviews'),('cities'),('stores'),('store_inventory'),
 ('delivery_staff'),('shipments'),('return_requests'),('return_items'),
 ('inventory_transactions'),('inbound_receipts'),('inbound_receipt_items'),('shipment_attempts');
--- Fail before changing any privileges if bootstrap is incomplete.
 SELECT count(*) = 27 AS schema_ready FROM analytical_sources
 WHERE to_regclass(format('public.%I', name)) IS NOT NULL \gset
 \if :schema_ready
@@ -52,6 +50,5 @@ REVOKE CREATE ON SCHEMA public FROM :"reader_user";
 GRANT USAGE ON SCHEMA public TO :"reader_user";
 SELECT format('GRANT SELECT ON TABLE public.%I TO %I', name, :'reader_user')
 FROM analytical_sources ORDER BY name \gexec
--- Do not grant default privileges: future tables need an explicit review.
 COMMIT;
 SQL

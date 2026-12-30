@@ -13,8 +13,6 @@ from platform_app.api.db.session import SessionLocal
 
 T = TypeVar("T")
 
-# Retry only transaction-abort conditions; connection failures can leave the
-# commit outcome unknown and must not replay non-idempotent work automatically.
 _TRANSIENT_POSTGRES_CODES = {DEADLOCK_DETECTED, SERIALIZATION_FAILURE, LOCK_NOT_AVAILABLE}
 
 

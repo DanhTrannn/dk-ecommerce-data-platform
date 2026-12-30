@@ -21,14 +21,12 @@ def failed_delivery(ctx: Attempt):
     dispatch(ctx, order_number)
     path = f"/admin/orders/{quote(order_number, safe='')}/failed-delivery"
     body = {"reason": "Khách không nghe máy (mô phỏng)"}
-    # The API allows three delivery attempts; the order stays shipping until the last one fails.
     for attempt in (1, 2, 3):
         status = "failed_delivery" if attempt == 3 else "shipping"
         expect(ctx.admin_call("POST", path, body, key=ctx.key(f"fail{attempt}")), status, "failed-delivery")
 
 
 def cancelled(ctx: Attempt):
-    # Customers may cancel only paid orders, so this scenario pays by VietQR.
     order_number = buy(ctx, "vietqr")["order_number"]
     body = {"reason": "Đổi ý (mô phỏng)"}
     path = f"/orders/{quote(order_number, safe='')}/cancel"
@@ -69,7 +67,6 @@ def return_refund(ctx: Attempt):
 
 
 def coupon(ctx: Attempt):
-    # One coupon per run, created by the first attempt.
     if "coupon_code" not in ctx.run_state:
         now = datetime.now(UTC)
         body = {
@@ -103,7 +100,6 @@ def pos(ctx: Attempt):
         if city["store_count"]:
             stores += ctx.admin_call("GET", f"/locations/cities/{quote(city['code'], safe='')}/stores")
     ctx.rng.shuffle(stores)
-    # Stores do not stock every variant, so try a few random ones before giving up.
     for _ in range(3):
         variant = pick_variant(ctx)
         found = store_stock(ctx, stores, variant["sku"], quantity)
@@ -130,7 +126,6 @@ class Scenario(NamedTuple):
     steps: str
 
 
-# In console order.
 SCENARIOS = {
     "purchase": Scenario(
         "Mua hàng", purchase, "đơn, doanh thu", "khách đăng ký → thêm giỏ → checkout (COD hoặc VietQR) → xác minh đơn"

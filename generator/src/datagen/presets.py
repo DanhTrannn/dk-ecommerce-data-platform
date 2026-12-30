@@ -101,14 +101,12 @@ class ProductRules(Strict):
     popularity: Popularity
     categories: dict[str, CategoryShare]
     price_independent_of_popularity: bool
-    # An exchange swaps to another variant of the same product, and each variant is one catalog size.
     variants_per_product: Annotated[int, Field(ge=2, le=len(SIZES))]
     price_bands: PriceBands
 
     @field_validator("categories", mode="before")
     @classmethod
     def _drop_source_label(cls, value):
-        # The YAML block carries its provenance label next to the category codes.
         return {code: rule for code, rule in value.items() if code != "source"}
 
     @field_validator("categories")
@@ -202,7 +200,7 @@ class Fulfilment(Strict):
     """R07: the carrier picks a parcel dispatched before the cutoff up the same day, otherwise the next day, and
     delivers it a number of days later drawn evenly from the range of the receiving city's zone."""
 
-    pickup_cutoff_minutes: Annotated[int, Field(ge=0, lt=24 * 60)]  # local minute of the day
+    pickup_cutoff_minutes: Annotated[int, Field(ge=0, lt=24 * 60)]
     delivery_days: dict[DeliveryZone, IntRange]
     late_rate: Rate
     late_buckets: dict[Literal["late_1_3", "late_4_7", "late_8_plus"], LateBucket]
@@ -246,7 +244,7 @@ class City(Strict):
     code: str
     name: str
     share: Rate
-    delivery_zone: DeliveryZone  # seen from the central warehouse
+    delivery_zone: DeliveryZone
 
 
 class Locations(Strict):

@@ -324,7 +324,6 @@ def sync_access_controls(session: Any, security_manager: Any) -> dict[str, Any]:
         if current_roles == target_bi:
             counts["unchanged"] += 1
             continue
-        # Role permissions are additive, including permissions from the default Gamma role.
         user.roles = [role_map[name] for name in sorted(target_bi)]
         if not target_bi:
             counts["revoked"] += 1

@@ -162,7 +162,6 @@ def render():
             "Credential": lambda: access_create.polaris(state, section="credentials"),
             "Cấp cho workload": lambda: access_workloads.render(state),
         }
-        # A keyed, stateful tab bar keeps the open tab across reruns, and only that tab runs.
         for tab, view in zip(st.tabs(list(views), key="access_tab", on_change="rerun"), views.values()):
             if tab.open:
                 with tab:

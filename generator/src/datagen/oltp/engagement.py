@@ -98,7 +98,6 @@ def cart_tables(
                 "updated_at": utc_series("updated_at", updated),
             }
         )
-        # Constants are added as literals: a scalar in the constructor loses every column type when no cart exists.
         .with_columns(status=pl.lit("active"), checked_out_at=pl.lit(None, dtype=pl.Datetime("us", "UTC")))
         .select(checked_carts.columns)
     )
@@ -199,7 +198,6 @@ def wishlist_table(
         customers.select("customer_id", _micros("created_at").alias("joined")), on="customer_id", maintain_order="left"
     )
     count = rows.height
-    # Nothing is added before the account exists, as for checked-out carts.
     first = np.maximum(rows["first"].to_numpy(), joined["joined"].to_numpy())
     last = np.minimum(np.maximum(rows["last"].to_numpy(), first), anchor)
     removed = rng.random(count) < policy.removal_rate

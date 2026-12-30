@@ -1,6 +1,3 @@
--- Revenue after discount is the same in the line fact, mart_sales_daily and mart_product_sales_daily;
--- mart refunds equal the succeeded refunds of recognized orders overall and per Vietnam refund day, channel, and store;
--- both marts take back the same returned cost.
 WITH lines AS (SELECT sum(revenue_vnd) AS revenue FROM {{ live('fact_order_item') }} WHERE revenue_date IS NOT NULL),
 sales AS (
   SELECT sum(gross_revenue_vnd - discount_vnd) AS revenue, sum(refund_vnd) AS refunds, sum(returned_cogs_vnd) AS returned_cogs

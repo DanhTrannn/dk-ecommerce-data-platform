@@ -1,5 +1,3 @@
-{#- A Silver table holds the same keys as its Bronze table after every load, full or incremental.
-    Returns the keys found in only one of them; both are keyed on `key`, so equal key sets mean equal row counts. -#}
 {% test matches_bronze(model, key, bronze) %}
 WITH bronze AS (
   SELECT {{ key }} AS key FROM {{ bronze }}

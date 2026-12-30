@@ -1,4 +1,3 @@
--- Whole calendar years covering every order, stock movement and the run's as-of date.
 WITH bounds AS (
   SELECT
     date_trunc('year', least(coalesce(o.first_day, {{ business_date() }}), coalesce(t.first_day, {{ business_date() }}), {{ business_date() }})) AS first_day,

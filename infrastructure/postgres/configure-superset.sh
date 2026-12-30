@@ -1,5 +1,4 @@
 #!/bin/sh
-# Create dedicated Superset metadata storage on new and retained PostgreSQL volumes.
 set -eu
 : "${SUPERSET_DB_PASSWORD:?set SUPERSET_DB_PASSWORD}"
 psql -X -v ON_ERROR_STOP=1 --username "${POSTGRES_USER:-postgres}" --dbname postgres \
@@ -21,7 +20,6 @@ SELECT :'bi_db' NOT IN ('postgres', 'template0', 'template1', :'source_db', :'ai
 \endif
 SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', :'bi_user', :'bi_password')
   WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=:'bi_user') \gexec
--- Preserve existing role credentials. Changing .env does not rotate a retained role.
 SELECT format('CREATE DATABASE %I OWNER %I', :'bi_db', :'bi_user')
   WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname=:'bi_db') \gexec
 SELECT format('ALTER ROLE %I SET timezone=''UTC''', :'bi_user') \gexec

@@ -22,9 +22,9 @@ def stream(seed: int, stream_id: int, batch_index: int = 0) -> np.random.Generat
 def uuid4_strings(rng: np.random.Generator, count: int) -> pl.Series:
     """Version-4 UUIDs built from the stream's bytes instead of the OS random source."""
     raw = rng.integers(0, 256, size=(count, 16), dtype=np.uint8)
-    raw[:, 6] = (raw[:, 6] & 0x0F) | 0x40  # version 4
-    raw[:, 8] = (raw[:, 8] & 0x3F) | 0x80  # RFC 4122 variant
-    hex_pairs = HEX_BYTES[raw]  # (count, 16) two-character strings
+    raw[:, 6] = (raw[:, 6] & 0x0F) | 0x40
+    raw[:, 8] = (raw[:, 8] & 0x3F) | 0x80
+    hex_pairs = HEX_BYTES[raw]
     digits = hex_pairs[:, 0]
     for column in range(1, 16):
         digits = np.char.add(digits, hex_pairs[:, column])

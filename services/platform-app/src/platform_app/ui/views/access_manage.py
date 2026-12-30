@@ -45,7 +45,6 @@ def overview(state):
     for kind, rows in groups.items():
         st.write(f"**{LABELS[kind]}**")
         if kind == "catalog_role":
-            # Dataframe list cells render dicts as [object Object].
             display_rows = []
             for role in rows:
                 labels = [grant_label(grant) for grant in role["grants"]]

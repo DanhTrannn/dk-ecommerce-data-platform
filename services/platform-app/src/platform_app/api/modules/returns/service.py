@@ -357,7 +357,6 @@ def inspect_and_resolve_admin_return(
     return_req, order_number = _get_admin_return(db, return_code, for_update=True)
 
     if return_req.status == "completed":
-        # Idempotent replay: resolution already finalized for this request.
         return _build_detail_response(db, order_number, return_req)
     if return_req.status != "goods_received":
         raise AppError(
@@ -384,7 +383,6 @@ def inspect_and_resolve_admin_return(
     for entry in payload.items:
         items_by_id[entry.return_item_id].inspection_status = entry.inspection_status
 
-    # Restock passed items with pessimistic row locking.
     for entry in payload.items:
         if entry.inspection_status != "passed":
             continue
@@ -420,7 +418,6 @@ def inspect_and_resolve_admin_return(
     ).scalar_one_or_none()
 
     if refund_amount > 0 and payment is not None:
-        # One refund per return request; the order row lock above serializes returns of the same order.
         already_refunded = db.execute(
             select(func.coalesce(func.sum(Refund.amount_vnd), 0)).where(
                 Refund.payment_id == payment.payment_id, Refund.status == "succeeded"
@@ -447,9 +444,7 @@ def inspect_and_resolve_admin_return(
     if payload.admin_note:
         return_req.admin_note = payload.admin_note
 
-    # Full-return detection: every ordered unit has been returned across
-    # all completed return requests for this order.
-    db.flush()  # ensure status/inspection mutations are visible to aggregate queries
+    db.flush()
     ordered_total = db.execute(
         select(func.coalesce(func.sum(OrderItem.quantity), 0)).where(
             OrderItem.order_id == order.order_id

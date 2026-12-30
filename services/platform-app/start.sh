@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -eu
 
-# Stop both services when either exits or Docker stops the container.
 trap 'kill "$api_pid" "$console_pid" 2>/dev/null || true; wait || true' EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT

@@ -36,7 +36,6 @@ def evolve_schema(catalog, table, source):
         with catalog.load_table(("staging", table.name)).update_schema() as update:
             update.union_by_name(changes)
         bronze = catalog.load_table(("bronze", table.name))
-        # The new columns and the reload they need are committed together, so a failure cannot leave one alone.
         with bronze.transaction() as transaction:
             with transaction.update_schema() as update:
                 update.union_by_name(changes)

@@ -173,7 +173,6 @@ def _load_history(preset: OltpPreset, connection, log) -> dict[str, int]:
     if has_synthetic_data(connection):
         raise AlreadyGenerated("Database đã có dữ liệu sinh; chạy 'datagen reset --yes' trước")
     if has_manual_orders(connection):
-        # reset refuses such a database, so loading into it would leave no supported way back.
         raise ManualOrdersPresent("Database có đơn do API tạo; generate chỉ chạy trên database chưa có đơn")
     try:
         rebuilds = begin_bulk_load(connection, LOAD_ORDER)

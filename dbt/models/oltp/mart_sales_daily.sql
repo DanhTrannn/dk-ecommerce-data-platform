@@ -1,7 +1,3 @@
--- Recognized orders count on their revenue day; refunds of recognized orders reduce revenue on the day they
--- succeed (design §5). Refunds of orders that were never recognized (paid, then cancelled) are not revenue.
--- Goods a refunded return puts back on the shelf (accepted at inspection) take their sold cost back out of
--- cost of goods on the refund day, so a fully returned order nets to zero profit.
 WITH
 items AS (
   SELECT

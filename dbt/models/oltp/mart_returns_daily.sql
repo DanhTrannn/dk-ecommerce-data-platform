@@ -1,4 +1,3 @@
--- Return requests by request day; a request's processing time counts once per variant it covers.
 WITH requests AS (
   SELECT
     request_date,

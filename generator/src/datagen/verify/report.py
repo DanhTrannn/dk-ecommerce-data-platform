@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 
-# name -> (tolerance, relative); relative tolerances are a fraction of the expected value.
 TOLERANCES: dict[str, tuple[float, bool]] = {
     "ledger.central_balance_mismatches": (0, False),
     "ledger.store_balance_mismatches": (0, False),

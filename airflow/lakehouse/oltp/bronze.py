@@ -7,10 +7,8 @@ from pyiceberg.expressions import EqualTo, In, IsNull, Or
 from lakehouse.oltp.staging import BATCH_ROWS, align_arrow, staging_rows
 from lakehouse.utils.iceberg import load_table
 
-# A row that vanished from the source stays in Bronze with these set, so its deletion is kept as history.
 DELETE_FIELDS = (pa.field("_is_deleted", pa.bool_()), pa.field("_deleted_at", pa.timestamp("us", tz="UTC")))
 LIVE = Or(IsNull("_is_deleted"), EqualTo("_is_deleted", False))
-# Bronze table property naming the columns the sync added and still has to fill by reloading the table.
 RELOAD_PENDING = "lakehouse.reload-pending"
 
 
@@ -154,7 +152,6 @@ def merge_bronze(catalog, table, *, full):
     if full:
         tombstones = full_load_tombstones(catalog, target, table, schema)
         written = replace_table(target, reader, schema, tombstones)
-        # A full load fills every column, so a pending reload is done. The flag goes only after the load committed.
         if reload_pending(target):
             with load_table(catalog, ("bronze", table.name)).transaction() as transaction:
                 transaction.remove_properties(RELOAD_PENDING)

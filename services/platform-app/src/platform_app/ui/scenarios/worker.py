@@ -69,7 +69,6 @@ def run(root, run_id, client_factory=None, csrf_cookie=None, rng=None, settings=
                     except ScenarioFailure as error:
                         checkpoint(status="unknown" if error.unknown else "failed", message=str(error))
                     except Exception:
-                        # Unexpected parsing/persistence errors may follow a committed write.
                         checkpoint(
                             status="unknown", message="Không xác định kết quả; kiểm tra lượt này trước khi chạy lại."
                         )
@@ -113,7 +112,7 @@ def run(root, run_id, client_factory=None, csrf_cookie=None, rng=None, settings=
 
                 store.update(run_id, mark_unknown)
             except Exception:
-                pass  # Reconciliation handles a journal that could not be saved.
+                pass
         return 1
 
 

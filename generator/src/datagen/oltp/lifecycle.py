@@ -9,7 +9,6 @@ from datagen.oltp.reference import Reference
 from datagen.presets import OltpPreset
 
 STATUS_BY_LATEST_EVENT = (
-    # First present time decides the order status.
     ("returned_at", "returned"),
     ("completed_at", "completed"),
     ("delivered_at", "delivered"),
@@ -81,7 +80,6 @@ def draw_lifecycle(
     cod = rng.random(n) < outcomes.cod_rate
     cancelled = rng.random(n) < outcomes.cancellation_rate
     failed = cod & ~cancelled & (rng.random(n) < outcomes.cod_failure_rate)
-    # A customer whose earlier COD orders failed cod_block_after_failures times pays later orders by VietQR.
     prior_failures = (
         pl.DataFrame(
             {"customer_id": o["customer_id"], "t": created, "i": o["order_index"], "f": failed.astype(np.int64)}
@@ -168,7 +166,6 @@ def draw_lifecycle(
         rating[rows] = sample_frequency_table(rng, getattr(reviews.rating_by_lateness, name), int(rows.sum()))
     review_status = _weighted(rng, list(reviews.status_weights), list(reviews.status_weights.values()), n)
 
-    # Cut at the anchor: whatever has not happened by then does not exist yet.
     anchor = utc_micros(preset.anchor_time)
     for name in t:
         present[name] &= t[name] <= anchor

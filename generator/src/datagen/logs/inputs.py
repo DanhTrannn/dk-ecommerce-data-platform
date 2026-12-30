@@ -21,11 +21,11 @@ class EmptyWindow(Exception):
 
 @dataclass(frozen=True)
 class LogInputs:
-    orders: pl.DataFrame  # order_number, created_at, local_date, customer_key
-    lines: pl.DataFrame  # order_number, product_id, product_slug, variant_key
-    products: pl.DataFrame  # product_id, product_slug, weight (share of all units ever sold)
-    variants: pl.DataFrame  # product_id, variant_key (active variants)
-    customers: pl.Series  # customer_key of active customers, sorted
+    orders: pl.DataFrame
+    lines: pl.DataFrame
+    products: pl.DataFrame
+    variants: pl.DataFrame
+    customers: pl.Series
 
 
 def _rows(connection, sql: str, parameters=None) -> list[tuple]:

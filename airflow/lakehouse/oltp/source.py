@@ -4,7 +4,6 @@ import pyarrow as pa
 
 from lakehouse.utils.postgres import ExtractWindow, source_keys_query, source_query
 
-# Rows per fetch: each chunk is held as Python rows until it becomes an Arrow table.
 CHUNK_ROWS = 10_000
 
 PG_TYPES = {
@@ -15,7 +14,7 @@ PG_TYPES = {
     25: pa.string(),
     1042: pa.string(),
     1043: pa.string(),
-    2950: pa.string(),  # uuid, as text
+    2950: pa.string(),
     1114: pa.timestamp("us", tz="UTC"),
     1184: pa.timestamp("us", tz="UTC"),
     1082: pa.date32(),

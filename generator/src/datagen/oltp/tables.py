@@ -9,7 +9,7 @@ import polars as pl
 I64 = pl.Int64
 I32 = pl.Int32
 BOOL = pl.Boolean
-STR = pl.String  # VARCHAR, TEXT, UUID and JSONB travel as text through COPY
+STR = pl.String
 TS = pl.Datetime("us", "UTC")
 
 SCHEMAS: dict[str, dict[str, pl.DataType]] = {
@@ -408,7 +408,6 @@ ID_COLUMNS: dict[str, str] = {
     "wishlist_items": "wishlist_item_id",
 }
 
-# Parents before children, so every COPY satisfies its foreign keys.
 LOAD_ORDER: tuple[str, ...] = (
     "cities",
     "stores",

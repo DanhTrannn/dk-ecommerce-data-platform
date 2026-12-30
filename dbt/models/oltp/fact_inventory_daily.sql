@@ -4,12 +4,6 @@
     properties={"partitioning": "ARRAY['month(inventory_date)']"}
 ) }}
 -- depends_on: {{ ref('dim_variant') }}
--- One row per day for each stock position (central warehouse or store x variant), from its first movement up
--- to the last built day. Built from the stock ledger only: a position's balance is the running sum of its
--- movements. An incremental run extends every position to the new last day and rebuilds a position from its
--- earliest new movement, or from its first day when its variant's cost changed (stock is valued at current cost).
--- A movement deleted at the source moves nothing. The days before a position's first remaining movement, or all
--- of them when none remains, are flagged as deleted, so a purge leaves what a rebuild without them would build.
 WITH
 {% if is_incremental() %}
 built AS (
@@ -39,7 +33,6 @@ starts AS (
   WHERE start_day <= (SELECT last_day FROM bounds)
   GROUP BY 1, 2, 3
 ),
--- Trino inlines CTEs. Keep the reused restart keys separate from the self-join for opening balances.
 opening_balances AS (
   SELECT location_type, store_key, variant_key, inventory_date, closing_qty
   FROM {{ this }}
@@ -88,7 +81,6 @@ movements AS (
   FROM ledger
   GROUP BY 1, 2, 3, 4
   {% if is_incremental() %}
-  -- A restarted position needs a row on its start day even without a movement that day.
   UNION ALL
   SELECT start_day, location_type, store_key, variant_key, 0, 0, 0, 0, 0, 0, 0, 0, 0, CAST(NULL AS timestamp(6) with time zone)
   FROM starts

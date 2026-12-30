@@ -4,7 +4,6 @@ import trino
 
 CATALOG = "lakehouse_etl"
 MAINTAINER = "lakehouse_maintainer"
-# Trino's default minimum retention; younger snapshots and files stay, since a reader or a write may still use them.
 RETENTION = "7d"
 STATEMENTS = {
     "optimize": "ALTER TABLE {table} EXECUTE optimize",

@@ -11,7 +11,6 @@ TABLES = {
     "sales": "lakehouse.gold.bi_mart_sales_daily",
     "products": "lakehouse.gold.bi_mart_product_sales_daily",
 }
-# Orders count on the day they were placed; revenue on the day it was recognized (completed and paid).
 DATE_COLUMNS = {"orders": "order_date", "sales": "revenue_date", "products": "revenue_date"}
 METRICS = {
     "orders": ("Số đơn đặt", "SUM(orders)", ",.0f"),
@@ -47,7 +46,6 @@ COLUMNS = {
         "gross_profit_vnd": "BIGINT",
     },
 }
-# Online orders belong to no store; label them instead of showing an empty group.
 ONLINE_STORE = "Online"
 POS_CHANNEL = "Tại cửa hàng"
 
