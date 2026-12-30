@@ -108,5 +108,8 @@ def mutate_resource(backend, change, actor, audit, *, preflight=None):
         if preflight is not None:
             preflight()
         backend.mutate(change, payload)
+        if change.kind == "principal" and change.operation == "delete":
+            if not backend.finalize_mutation(change, backend.snapshot()):
+                raise RuntimeError("Polaris principal deletion could not be verified")
 
     return audited(change, change.operation, actor, audit, write)
