@@ -89,9 +89,9 @@ def store_stock(ctx: Attempt, stores, sku, quantity):
     for store in stores:
         query = urlencode({"store_id": store["store_id"], "search": sku})
         items = ctx.admin_call("GET", "/pos/products?" + query)
-        item = next((row for row in items if row["sku"] == sku and row["store_stock"] >= quantity), None)
-        if item:
-            return store, item
+        for item in items:
+            if item["sku"] == sku and item["store_stock"] >= quantity:
+                return store, item
     return None
 
 

@@ -32,21 +32,10 @@ def _login():
         st.session_state["access_password"] = ""
 
 
-def _apply(kind, subject, target, granted, *, scope="catalog", namespace=None, table=None):
+def _apply(payload):
+    """Submit the binding from the form and refresh the Polaris snapshot."""
     try:
-        result = st.session_state[SESSION].request(
-            "POST",
-            "polaris/bindings",
-            {
-                "kind": kind,
-                "subject": subject,
-                "target": target,
-                "granted": granted,
-                "scope": scope,
-                "namespace": namespace or [],
-                "table": table,
-            },
-        )
+        result = st.session_state[SESSION].request("POST", "polaris/bindings", payload)
         st.session_state["access_flash"] = f"Đã áp dụng: {result['status']} · {result['operation_id']}"
     except AccessUIError as error:
         st.session_state["access_error"] = str(error)
@@ -57,6 +46,7 @@ def _apply(kind, subject, target, granted, *, scope="catalog", namespace=None, t
 
 
 def _polaris(state):
+    """Display direct bindings and offer valid targets for the selected scope."""
     st.caption(
         "Liên kết trực tiếp: principal → principal role → catalog role → quyền. Không tự tính toàn bộ quyền kế thừa."
     )
@@ -71,7 +61,10 @@ def _polaris(state):
         ],
         hide_index=True,
     )
-    grants = [{"Catalog role": row["name"], **grant} for row in state["catalog_roles"] for grant in row["grants"]]
+    grants = []
+    for role in state["catalog_roles"]:
+        for grant in role["grants"]:
+            grants.append({"Catalog role": role["name"], **grant})
     st.dataframe(grants, hide_index=True)
     if not state["principals"] or not state["principal_roles"] or not state["catalog_roles"]:
         st.info("Tạo principal, principal role và catalog role ở phần Tạo mới trước khi gán quyền.")
@@ -91,32 +84,35 @@ def _polaris(state):
         "catalog_role": ("principal_roles", "catalog_roles"),
         "catalog_privilege": ("catalog_roles", "privileges"),
     }[selected]
-    scope = (
-        st.selectbox("Phạm vi quyền", ("catalog", "namespace", "table"))
-        if selected == "catalog_privilege"
-        else "catalog"
-    )
+    scope = "catalog"
+    if selected == "catalog_privilege":
+        scope = st.selectbox("Phạm vi quyền", ("catalog", "namespace", "table"))
+        privileges_by_scope = {
+            "catalog": "privileges",
+            "namespace": "namespace_privileges",
+            "table": "table_privileges",
+        }
+        options = state[privileges_by_scope[scope]]
+    else:
+        options = [row["name"] for row in state[target]]
+
     with st.form("polaris-apply"):
         subject = st.selectbox("Đối tượng", [row["name"] for row in state[source]])
-        value = st.selectbox(
-            "Role / quyền",
-            state[{"catalog": "privileges", "namespace": "namespace_privileges", "table": "table_privileges"}[scope]]
-            if target == "privileges"
-            else [row["name"] for row in state[target]],
-        )
+        value = st.selectbox("Role / quyền", options)
         namespace = st.text_input("Namespace (các cấp phân cách bằng dấu chấm)") if scope != "catalog" else ""
         table = st.text_input("Tên bảng") if scope == "table" else None
         action = st.radio("Thao tác Polaris", ("Gán", "Gỡ"), horizontal=True)
         if st.form_submit_button("Áp dụng Polaris"):
-            _apply(
-                selected,
-                subject,
-                value,
-                action == "Gán",
-                scope=scope,
-                namespace=namespace.split(".") if namespace else [],
-                table=table,
-            )
+            payload = {
+                "kind": selected,
+                "subject": subject,
+                "target": value,
+                "granted": action == "Gán",
+                "scope": scope,
+                "namespace": namespace.split(".") if namespace else [],
+                "table": table,
+            }
+            _apply(payload)
 
 
 def render():

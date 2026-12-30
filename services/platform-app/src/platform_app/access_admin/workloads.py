@@ -124,9 +124,18 @@ def assign_workload(change, actor, audit, exporter=None):
 
 
 def guard_principal_delete(name, actor, exporter=None, *, backend=None):
+    """Block deletion if a credential is still used or its owner cannot be verified."""
     state = (exporter or ExporterClient()).snapshot(actor)
-    present = [row for row in state["workloads"] if row.get("file_present", row.get("configured", False))]
-    bound = [row["id"] for row in present if row.get("principal") == name]
+    present = []
+    bound = []
+    for workload in state["workloads"]:
+        file_present = workload.get("file_present", workload.get("configured", False))
+        if not file_present:
+            continue
+        present.append(workload)
+        if workload.get("principal") == name:
+            bound.append(workload["id"])
+
     if bound:
         raise AppError(
             "ACCESS_DEPENDENCIES",

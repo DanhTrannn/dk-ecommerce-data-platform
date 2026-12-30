@@ -11,6 +11,7 @@ from platform_app.ui.scenarios.store import ACTIVE, ScenarioStore, ScenarioStore
 
 @st.fragment(run_every=2)
 def render():
+    """Show scenario controls and the selected run from the persisted history."""
     store = ScenarioStore(scenarios_root())
     st.subheader("Mô phỏng nghiệp vụ qua API")
     st.caption("Mỗi lượt chạy kịch bản đã chọn qua API thật và xác minh kết quả từng bước.")
@@ -27,7 +28,12 @@ def render():
         st.error("Không đọc được cấu hình hoặc lịch sử kịch bản; kiểm tra SCENARIO_API_BASE_URL và thư mục dữ liệu.")
         return
     st.text(f"API đích: {settings.api_base_url}")
-    active = next((row for row in history if row["status"] in ACTIVE), None)
+    active = None
+    for run in history:
+        if run["status"] in ACTIVE:
+            active = run
+            break
+
     # Outside the form so that the fields below follow the chosen scenario.
     scenario = st.selectbox("Kịch bản", list(SCENARIOS), format_func=lambda code: SCENARIOS[code].label)
     st.caption("Các bước: " + SCENARIOS[scenario].steps + ".")
@@ -78,12 +84,15 @@ def render():
         st.info("Chưa có kịch bản. Khởi tạo schema và nạp catalog/tồn kho trước khi chạy.")
         return
     # Runs saved before scenarios existed were purchases.
-    runs = [row for row in history if row["config"].get("scenario", "purchase") == scenario]
+    runs = {}
+    for run in history:
+        if run["config"].get("scenario", "purchase") == scenario:
+            runs.setdefault(run["run_id"], run)
     if not runs:
         st.info(f"Chưa có run cho kịch bản {SCENARIOS[scenario].label}.")
         return
-    selected = st.selectbox("Lịch sử mô phỏng", [row["run_id"] for row in runs])
-    record = next(row for row in runs if row["run_id"] == selected)
+    selected = st.selectbox("Lịch sử mô phỏng", list(runs))
+    record = runs[selected]
     st.text(f"Kịch bản: {SCENARIOS[scenario].label} · Trạng thái: {record['status']} · API: {record['target']}")
     if record.get("message"):
         st.warning(record["message"])

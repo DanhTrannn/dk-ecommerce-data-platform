@@ -5,6 +5,7 @@ from platform_app.ui.access_client import SESSION, AccessUIError, clear_session
 
 
 def submit(payload, state):
+    """Send a credential change with the revision displayed in the console."""
     try:
         change = WorkloadAssignment(**payload, revision=state["revision"])
         result = st.session_state[SESSION].request(
@@ -26,6 +27,7 @@ def submit(payload, state):
 
 
 def render(polaris_state):
+    """Display the current credential bindings and forms for a selected workload."""
     st.write("**Cấp credential Polaris cho workload**")
     st.caption("Chọn principal đã tạo, cấp file vào volume consumer. Không cần sao chép secret hoặc sửa file bằng tay.")
     try:
@@ -40,28 +42,33 @@ def render(polaris_state):
         st.error(str(error))
         return
     workloads = state["workloads"]
-    st.dataframe(
-        [
-            {
-                "Workload": row["label"],
-                "Volume": row["volume"],
-                "Credential": "Đã có" if row["configured"] else "Chưa có hoặc chưa hợp lệ",
-                "Principal": row.get("principal")
-                or ("Ngoài Console / chưa xác định" if row.get("file_present") else "—"),
-                "Quyền file": "Đúng" if row["permission_ok"] else "Chưa được xác minh",
-            }
-            for row in workloads
-        ],
-        hide_index=True,
-        width="stretch",
-    )
+    workload_rows = []
+    workloads_by_id = {}
+    for workload in workloads:
+        workloads_by_id.setdefault(workload["id"], workload)
+        principal = workload.get("principal")
+        if not principal:
+            principal = "Ngoài Console / chưa xác định" if workload.get("file_present") else "—"
+        workload_rows.append({
+            "Workload": workload["label"],
+            "Volume": workload["volume"],
+            "Credential": "Đã có" if workload["configured"] else "Chưa có hoặc chưa hợp lệ",
+            "Principal": principal,
+            "Quyền file": "Đúng" if workload["permission_ok"] else "Chưa được xác minh",
+        })
+    st.dataframe(workload_rows, hide_index=True, width="stretch")
+
+    def workload_label(workload_id):
+        """Show a readable label while keeping the workload ID as the form value."""
+        return workloads_by_id[workload_id]["label"]
+
     selected = st.selectbox(
         "Workload nhận credential",
         [row["id"] for row in workloads],
-        format_func=lambda value: next(row["label"] for row in workloads if row["id"] == value),
+        format_func=workload_label,
         key="export_workload",
     )
-    row = next(row for row in workloads if row["id"] == selected)
+    row = workloads_by_id[selected]
     st.info(row["reload_hint"] + ". Thao tác này cập nhật file; không tự restart dịch vụ hoặc submit lại job.")
     st.caption(
         "Workload không giữ key MinIO: Polaris cấp credential tạm, giới hạn theo từng bảng và theo quyền của principal."

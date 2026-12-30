@@ -13,13 +13,16 @@ LABELS = {
 
 
 def resources(state):
+    """Group resources by type, including the catalog only when it exists."""
+    catalogs = []
+    if state["catalog_exists"]:
+        details = state.get("catalog_details") or {}
+        catalogs.append({"name": state["catalog"], **details})
     return {
         "principal": state["principals"],
         "principal_role": state["principal_roles"],
         "catalog_role": state["catalog_roles"],
-        "catalog": [{"name": state["catalog"], **(state.get("catalog_details") or {})}]
-        if state["catalog_exists"]
-        else [],
+        "catalog": catalogs,
     }
 
 
@@ -27,11 +30,14 @@ def grant_label(grant):
     """Return a grant as text, e.g. ``TABLE_READ_DATA`` or ``TABLE_READ_DATA @ gold.dim_date``."""
     if grant.get("type", "catalog") == "catalog":
         return grant["privilege"]
-    path = [*grant.get("namespace", []), *([grant["tableName"]] if grant.get("tableName") else [])]
+    path = list(grant.get("namespace", []))
+    if grant.get("tableName"):
+        path.append(grant["tableName"])
     return f"{grant['privilege']} @ {'.'.join(path)}"
 
 
 def overview(state):
+    """Display role grants as readable text without modifying the snapshot."""
     groups = resources(state)
     columns = st.columns(len(groups))
     for column, (kind, rows) in zip(columns, groups.items()):
@@ -40,7 +46,11 @@ def overview(state):
         st.write(f"**{LABELS[kind]}**")
         if kind == "catalog_role":
             # Dataframe list cells render dicts as [object Object].
-            rows = [{**row, "grants": [grant_label(grant) for grant in row["grants"]]} for row in rows]
+            display_rows = []
+            for role in rows:
+                labels = [grant_label(grant) for grant in role["grants"]]
+                display_rows.append({**role, "grants": labels})
+            rows = display_rows
         if rows:
             st.dataframe(rows, hide_index=True, width="stretch")
         else:
@@ -49,6 +59,7 @@ def overview(state):
 
 
 def _send(payload):
+    """Submit one resource change and invalidate the cached snapshot."""
     try:
         result = st.session_state[SESSION].request("PATCH", "polaris/resources", payload)
         st.session_state["access_flash"] = (
@@ -66,6 +77,7 @@ def _send(payload):
 
 
 def editor(state, operation):
+    """Collect a confirmed deletion or a set of editable resource properties."""
     st.write("**Sửa đối tượng**" if operation == "update" else "**Xóa đối tượng**")
     groups = resources(state)
     prefix = f"crud_polaris_{operation}"
@@ -94,18 +106,20 @@ def editor(state, operation):
             payload["confirm_name"] = st.text_input(f"Nhập chính xác {name} để xác nhận", key=key + "_confirm")
         else:
             st.caption("Sửa properties mô tả; tên định danh không đổi. Không nhập secret tại đây.")
+            editable_properties = []
+            for property_name, value in row.get("properties", {}).items():
+                if not PolarisAccess._reserved_property(property_name):
+                    editable_properties.append({"Khóa": property_name, "Giá trị": value})
             pairs = st.data_editor(
-                [
-                    {"Khóa": k, "Giá trị": v}
-                    for k, v in row.get("properties", {}).items()
-                    if not PolarisAccess._reserved_property(k)
-                ]
-                or [{"Khóa": "description", "Giá trị": ""}],
+                editable_properties or [{"Khóa": "description", "Giá trị": ""}],
                 num_rows="dynamic",
                 hide_index=True,
                 key=key + "_props",
             )
-            payload["properties"] = {entry["Khóa"]: entry["Giá trị"] for entry in pairs if entry.get("Khóa")}
+            payload["properties"] = {}
+            for entry in pairs:
+                if entry.get("Khóa"):
+                    payload["properties"][entry["Khóa"]] = entry["Giá trị"]
         if st.form_submit_button("Xác nhận xóa" if operation == "delete" else "Lưu thay đổi", type="primary"):
             try:
                 ResourceMutation(**payload)

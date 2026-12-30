@@ -100,7 +100,10 @@ def pick_variant(ctx: Attempt):
     quantity = ctx.config.quantity
     for slug in slugs:
         detail = ctx.call("GET", "/products/" + quote(slug, safe=""))
-        variants = [item for item in detail["variants"] if item["in_stock"] and item["stock_quantity"] >= quantity]
+        variants = []
+        for variant in detail["variants"]:
+            if variant["in_stock"] and variant["stock_quantity"] >= quantity:
+                variants.append(variant)
         if variants:
             return ctx.rng.choice(variants)
     raise ScenarioFailure("Không tìm thấy variant đủ tồn trong tối đa 20 trang catalog.")
@@ -158,7 +161,11 @@ def buy(ctx: Attempt, payment_method, coupon_code=None):
 
 
 def dispatch(ctx: Attempt, order_number):
-    staff = [row for row in ctx.admin_call("GET", "/admin/delivery-staff") if row["is_active"]]
+    """Dispatch the order to a randomly chosen active driver."""
+    staff = []
+    for member in ctx.admin_call("GET", "/admin/delivery-staff"):
+        if member["is_active"]:
+            staff.append(member)
     if not staff:
         raise ScenarioFailure("Không có nhân viên giao đang hoạt động; dừng trước khi giao.")
     path = f"/admin/orders/{quote(order_number, safe='')}"
