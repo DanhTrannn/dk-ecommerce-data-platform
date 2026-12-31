@@ -9,10 +9,9 @@ Cấu trúc dữ liệu và KPI ở [DATA.md](DATA.md), cài đặt ở [SETUP.m
 | Phần | Hiện trạng |
 |---|---|
 | Nguồn nghiệp vụ | FastAPI + PostgreSQL 28 bảng |
-| Generator | `datagen generate/verify/logs/reset`; preset OLTP `100k`/`1m`/`10m`/`50m` |
+| Generator | `datagen generate/verify/reset`; preset OLTP `100k`/`1m`/`10m`/`50m` |
 | Console | Streamlit: 8 kịch bản qua API (mua, giao, giao thất bại, huỷ, đánh giá, đổi trả, coupon, POS), quản trị quyền Polaris |
 | Pipeline OLTP | Airflow: staging → Bronze → Silver → Gold, 19 bảng nguồn, 27 model Gold; đồng bộ dòng bị xoá bằng xoá mềm và thay đổi cột đã duyệt |
-| Access log | API ghi JSON ra stdout. Generator sinh log lịch sử dạng Parquet. Nạp vào lakehouse là hướng phát triển |
 | BI | 8 dashboard Superset (67 biểu đồ, 24 dataset), giao diện D&K Preset Teal, bố cục theo tab và bộ lọc tích hợp, phân quyền theo vai trò và RLS theo cửa hàng, đọc 14 mart OLTP Gold và lớp Lakehouse/Bronze qua Trino |
 
 Không dùng Spark, Debezium hay CDC.
@@ -56,10 +55,6 @@ Dashboard nghiệp vụ đọc 14 mart OLTP Gold qua catalog `lakehouse` bằng 
 
 SQL Lab là đường truy vấn tùy chọn, tách khỏi kết nối dashboard. Superset chỉ cấp trình soạn và kết nối riêng cho tài khoản toàn chuỗi được duyệt. Trino xác thực `sql_lab_reader` riêng qua HTTPS và chỉ cho đọc hai mart tổng hợp đơn hàng, doanh thu. RLS theo chi nhánh chỉ áp dụng cho dataset dashboard, không phải hàng rào của SQL Lab. [Thiết lập SQL Lab](SETUP.md#sql-lab-superset)
 
-### Access log
-
-FastAPI ghi sự kiện `ecommerce.access` 1.0.0 ra stdout. `datagen logs` viết dữ liệu lịch sử theo hợp đồng 1.1.0 ra Parquet. Compose hiện chỉ triển khai đường nạp OLTP. [Hợp đồng dữ liệu log hiện tại](DATA.md#access-log-contract)
-
 ## 4. Định danh và quyền
 
 - Airflow (`batch-airflow`), Trino reader và Trino writer nhận credential principal riêng qua `credential-exporter`. Polaris cấp credential MinIO tạm thời theo phạm vi bảng mỗi workload được đọc hoặc ghi.
@@ -74,5 +69,4 @@ Thiết lập lần đầu dùng `make up SERVICES=platform-app` để bật Con
 
 ## 6. Hướng phát triển
 
-- Luồng access log: nạp streaming và nạp file vào lakehouse, mart phễu theo phiên.
 - Kịch bản nhập kho trên Console; HA, backup/restore và hardening khi triển khai public.

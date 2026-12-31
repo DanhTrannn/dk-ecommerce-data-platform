@@ -6,12 +6,11 @@ Nguồn định nghĩa: [schema PostgreSQL](../database/schema.sql), [danh sách
 
 | Nguồn | Đầu vào | Định danh và giới hạn |
 |---|---|---|
-| Generator OLTP (`datagen`) | Preset `generator/oltp/configs/*.yml` | Nạp một lần 12 tháng lịch sử; mọi dòng khách/đơn mang `data_origin=synthetic`, `generation_run_id=<scenario_id>:<seed>`. `datagen logs` đọc preset log `generator/logs/configs/*.yml` và ghi log truy cập mùa sale ra Parquet (`data_origin="synthetic"`) |
+| Generator OLTP (`datagen`) | Preset `generator/oltp/configs/*.yml` | Nạp một lần 12 tháng lịch sử; mọi dòng khách/đơn mang `data_origin=synthetic`, `generation_run_id=<scenario_id>:<seed>` |
 | API nghiệp vụ | Cart/checkout/POS, kho, giao vận, review, hoàn tiền… | Giữ lineage API hiện có `manual`/`generation_run_id=NULL`; journal scenario không tự biến thành lineage nguồn |
-| HTTP log | Request thực nhận bởi middleware | ID server 32 ký tự hex, `data_origin=observed`; không đồng nhất với khách thật/session |
-| Public dataset nghiên cứu | Notebook EDA (H&M, Olist, eCommerce Behavior) → preset YAML | Runtime `datagen` đọc/validate YAML OLTP và log; khảo sát Việt Nam chỉ để đối chiếu |
+| Public dataset nghiên cứu | Notebook EDA (H&M, Olist) → preset YAML | Runtime `datagen` đọc/validate YAML OLTP; khảo sát Việt Nam chỉ để đối chiếu |
 
-Không dùng chung `generation_run_id` và HTTP `request.id` như cùng một khóa. Chúng mô tả các vòng đời khác nhau. Source/processing/publication time cũng không thay thế nhau.
+Không dùng chung `generation_run_id` và `X-Request-ID` như cùng một khóa. Chúng mô tả các vòng đời khác nhau. Source/processing/publication time không thay thế nhau.
 
 ## 2. Schema OLTP
 
@@ -80,28 +79,7 @@ Catalog Polaris `lakehouse`, bucket `MINIO_LAKEHOUSE_BUCKET`, namespace `staging
 - **Xoá ở nguồn** của bảng danh mục biến mất ở lần ghi đè kế tiếp. Với bảng giao dịch, `lakehouse_oltp_sync` phát hiện bằng cách so khoá, rồi giữ làm lịch sử (xoá mềm) ở Bronze, Silver và dimension, fact của Gold; mart chỉ tính dòng còn sống. Cách hoạt động ở [airflow/README.md](../airflow/README.md#deleted-rows).
 - Khoá chính, trường bắt buộc, khoá ngoại và CHECK đã được PostgreSQL bảo đảm nên không kiểm tra lại. Dữ liệu cá nhân không bị băm; chỉ các cột khai báo trong `sources.py` được nạp.
 
-<a id="access-log-contract"></a>
-
-## 4. Access-log contract và xử lý
-
-FastAPI ghi access log ra stdout và bộ sinh log ghi file Parquet. Nạp hai nguồn này vào lakehouse và dựng phễu theo phiên là hướng phát triển của khóa luận, chưa có trong luồng triển khai hiện tại.
-
-Middleware API phát `schema.name=ecommerce.access` phiên bản `1.0.0`. Generator phát `1.1.0` với `session.id` và `ecommerce.order_number`. [Mã ghi access log của API](../services/platform-app/src/platform_app/api/core/access_logging.py)
-
-| Trường | Ý nghĩa |
-|---|---|
-| `timestamp`, `observed_timestamp` | ISO timestamp có timezone; chuẩn hóa UTC |
-| `request.id` | 32 hex do server tạo; không tin ID caller để dedup |
-| `service.*`, `event.*` | Service context, action HTTP và duration monotonic ns |
-| `http.request_method/route/status_code` | Method, route template hoặc `__unmatched__`, mã 100–599 |
-| `actor.*`, `ecommerce.*` | Actor/action, product slug/public UUID hoặc variant UUID nếu route cung cấp |
-| `severity_*`, `error.*`, `trace_id/span_id` | Mức lỗi và trace fields; không đồng nghĩa đã triển khai distributed tracing |
-| `data_origin` | `observed` cho request thực nhận, kể cả request mô phỏng; `synthetic` cho Parquet do generator tạo |
-| `session.id`, `ecommerce.order_number` | Mã phiên và số đơn trong raw payload của generator 1.1.0 |
-
-Không ghi request body, password, Authorization/cookie hoặc thanh toán nhạy cảm. Search có PII được redaction; route chuẩn giúp tránh dùng raw path làm dimension vô hạn. GET `/health/live` và `/health/ready` không phát event.
-
-## 5. Dimension, fact và 14 mart OLTP
+## 4. Dimension, fact và 14 mart OLTP
 
 Dimension gồm `dim_date` (lịch, ngày lễ và ngày sale từ seed `calendar_events`), `dim_city` (vùng giao và SLA từ seed `delivery_sla`), `dim_store`, `dim_product`, `dim_variant`, `dim_customer` và `dim_staff`. Fact gồm `fact_order` (một dòng mỗi đơn), `fact_order_item` (mỗi dòng đơn), `fact_shipment` (mỗi vận đơn), `fact_return` (mỗi dòng trả hàng), `fact_inventory_daily` (ngày × vị trí × biến thể) và `fact_review` (mỗi đánh giá).
 
@@ -124,7 +102,7 @@ Dimension gồm `dim_date` (lịch, ngày lễ và ngày sale từ seed `calenda
 
 Không cộng nhiều ngày tồn thành tồn hiện tại. Model và data test nằm trong [dbt/models/oltp](../dbt/models/oltp/).
 
-## 6. Định nghĩa KPI và chất lượng
+## 5. Định nghĩa KPI và chất lượng
 
 | Chỉ số | Công thức/diễn giải |
 |---|---|
@@ -147,9 +125,9 @@ KPI nhận giá trị NULL khi thiếu quan sát hoặc mẫu số. Số 0 biể
 
 Kiểm tra chặn gồm đối soát với nguồn và `matches_bronze` (mục 3). Sau Gold, data test dbt (khóa, phân bổ giảm giá bảo toàn, đơn khớp Silver, các mart doanh thu khớp nhau, tồn khớp sổ kho) chỉ ghi cảnh báo vào log, không chặn.
 
-## 7. Dữ liệu sinh và căn cứ
+## 6. Dữ liệu sinh và căn cứ
 
-Lệnh `datagen` nạp 12 tháng lịch sử OLTP tổng hợp vào PostgreSQL. Dùng `make generate PRESET=100k` và `make generate-verify PRESET=100k` để nạp rồi kiểm tra sổ kho, R01–R06 và các tỷ lệ kịch bản. R07 định nghĩa cách sinh thời gian giao theo vùng. Preset `1m` đã nạp có thể dùng với `datagen logs --preset 1m --out <thư mục>` để sinh log mùa sale từ 01/11 đến 15/12/2025. Mỗi đơn online trong cửa sổ có một phiên kết thúc bằng `checkout_submit` mang `order_number`. Mỗi ngày phiên có một file Parquet (`raw_payload`, `event_at`) theo hợp đồng `ecommerce.access` 1.1.0. YAML là nguồn tham số runtime. Nhãn `measured` là số đo từ notebook, `transfer` là giả định khi áp số đo nước ngoài cho cửa hàng Việt Nam, `assumption` là tham số kịch bản. [Hướng dẫn và kết quả kiểm tra generator](../generator/README.md)
+Lệnh `datagen` nạp 12 tháng lịch sử OLTP tổng hợp vào PostgreSQL. Dùng `make generate PRESET=100k` và `make generate-verify PRESET=100k` để nạp rồi kiểm tra sổ kho, R01–R06 và các tỷ lệ kịch bản. R07 định nghĩa cách sinh thời gian giao theo vùng. YAML là nguồn tham số runtime. Nhãn `measured` là số đo từ notebook, `transfer` là giả định khi áp số đo nước ngoài cho cửa hàng Việt Nam, `assumption` là tham số kịch bản. [Hướng dẫn và kết quả kiểm tra generator](../generator/README.md)
 
 ### Preset OLTP
 
@@ -169,22 +147,9 @@ Quy luật đo trong [purchase_behavior_eda.ipynb](../generator/oltp/notebooks/p
 
 Khoảng giá, tỷ lệ hủy/COD/trả hàng, coupon, Tết, wishlist và giỏ bỏ dở là `assumption`. Notebook mục 7.1 đối chiếu một số giá trị với số liệu Việt Nam công khai; các số đó không dùng để hiệu chỉnh. Mục 7.2 lấy thời gian giao theo vùng (R07) từ bảng công bố của GHTK, đối chiếu GHN.
 
-### Quy luật access log
-
-[`generator/logs/configs/`](../generator/logs/configs/) có `1m.yml`, `10m.yml`, `50m.yml` (cùng quy luật, mỗi file đi kèm preset OLTP cùng tên), đo trong [browsing_behavior_eda.ipynb](../generator/logs/notebooks/browsing_behavior_eda.ipynb) trên eCommerce Behavior (phiên `apparel`; L1–L3 tháng 10/2019, L4 tháng 11/2019):
-
-| Mã | Hành vi | Quy luật | Nhãn |
-|---|---|---|---|
-| L1 | Lưu lượng | Phiên không mua = 41,39 × phiên có mua (khoảng hợp lý 31–52) | transfer |
-| L2 | Lượt xem mỗi phiên | Có mua: hình học p = 0,1044; không mua: log-series θ = 0,9239 | transfer |
-| L3 | Nhịp request | Log-normal, trung vị 36,2 giây, σ = 0,938 | transfer |
-| L4 | Chuyển đổi ngày sale | Ngày sự kiện sale, r × 0,35 (ngày đông nhất 17/11/2019: r = 16,2 so với trung vị 45,9; một đợt sale duy nhất) | transfer |
-
-Tỷ lệ phiên không mua thêm giỏ, trọng số lượt xem sản phẩm, các bước request phụ và việc lưu lượng ngày sale bám theo đơn là `assumption`. Hành trình nhiều phiên (xem hôm nay, mua vài ngày sau) không được mô hình hóa.
-
 Các con số trên mô tả dữ liệu nguồn công khai và giả định, **không** chứng nhận tính đại diện cho shop Việt Nam.
 
-## 8. Hồ sơ nguồn nghiên cứu generator
+## 7. Hồ sơ nguồn nghiên cứu generator
 
 Phần này giữ hồ sơ nguồn S01–S11 của nghiên cứu ngày **08/11/2026**, để tra cứu cùng [notebook EDA OLTP](../generator/oltp/notebooks/purchase_behavior_eda.ipynb). Đây là bối cảnh và giới hạn của nghiên cứu đã có, không phải kết quả kiểm định mới trong lần gom tài liệu. Các tỷ lệ khảo sát Việt Nam dưới đây không được dùng để hiệu chỉnh preset generator. S09–S11 là hướng tham khảo, chưa có EDA dữ liệu gốc.
 
@@ -283,7 +248,7 @@ Phần này giữ hồ sơ nguồn S01–S11 của nghiên cứu ngày **08/11/2
 - **Giới hạn:** chưa xác minh quyền truy cập/giấy phép dữ liệu gốc. Tập gán nhãn không mặc nhiên đại diện tỷ lệ phàn nàn, phân phối sao hoặc tỷ lệ hoàn hàng ngoài thị trường. Không cần thêm mô hình NLP vào repo chỉ để sử dụng ý tưởng này.
 
 
-## 9. Hợp đồng Gold dbt/Trino
+## 8. Hợp đồng Gold dbt/Trino
 
 Gold OLTP có 27 model (7 dimension, 6 fact, 14 mart) và hai seed (`delivery_sla`, `calendar_events`). Airflow tạo một task cho mỗi model hoặc seed theo đồ thị `ref()` và `live()`: hai seed cùng `dim_city`, `dim_product`, `dim_store`, `dim_variant` thuộc `lakehouse_oltp_full_daily`, phần còn lại thuộc incremental. Fact merge các khóa có đầu vào đổi; `fact_order`, `fact_order_item`, `fact_inventory_daily` và `fact_shipment` phân vùng theo tháng. Dimension và mart dựng lại toàn bộ mỗi lần chạy. Dimension/fact có `_is_deleted`, còn mart tính các dòng hiệu lực. Giảm giá được phân bổ theo tỷ lệ tiền dòng, làm tròn xuống tích lũy để tổng phân bổ bằng tiền giảm của đơn. Giá vốn lấy snapshot dòng đơn.
 

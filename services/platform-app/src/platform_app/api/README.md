@@ -10,7 +10,7 @@ Paths below are relative to this directory, `services/platform-app/src/platform_
 
 | Directory | Responsibility |
 |---|---|
-| `core/` | Settings, JWT/Argon2, errors, middleware and structured access logs |
+| `core/` | Settings, JWT/Argon2, errors, middleware and structured error logs |
 | `db/` | SQLAlchemy sessions, role/CSRF dependencies and transactional Unit of Work |
 | `models/` | Source model mappings |
 | `modules/` | Domain routers, request/response schemas and services |
@@ -39,14 +39,16 @@ Use Python 3.11 and the repository uv workspace (`uv sync --locked`). Start Post
 ```bash
 # After configuring the required environment variables:
 uv run --locked --env-file .env --package platform-app -- \
-  uvicorn platform_app.api.main:app --host 127.0.0.1 --port 8000 --reload
+  uvicorn platform_app.api.main:app --host 127.0.0.1 --port 8000 --reload --no-access-log
 ```
 
-API settings load the root `.env` through Pydantic when launched there. Infrastructure administration needs provider credentials, private credential and audit paths, and exporter configuration. Compose supplies these mounts and settings. FastAPI writes structured access logs to stdout.
+API settings load the root `.env` through Pydantic when launched there. Infrastructure administration needs provider credentials, private credential and audit paths, and exporter configuration. Compose supplies these mounts and settings.
 
 ## Settings and request conventions
 
 API settings use `API_*`. Compose injects the variables listed in the service environment. [API settings](core/config.py)
+
+The middleware assigns a request ID and returns it in `X-Request-ID`. Unexpected exceptions are logged with `request_id` and `error_code`.
 
 JWT defaults to the HttpOnly `web_access` cookie; login/register also set readable `web_csrf`. Routes marked Yes below require the cookie value in `X-CSRF-Token`. Cookies are not Secure by default in local configuration. Logout requires CSRF but does not require a valid authenticated customer. Internal order confirmation uses `X-Internal-Secret` instead of a customer cookie.
 
@@ -153,4 +155,4 @@ In addition to the six retired BI routes above, these ten former administrative 
 
 ## References
 
-[Setup](../../../../../docs/SETUP.md) · [Architecture and serving](../../../../../docs/ARCHITECTURE.md) · [Schema, access logs and marts](../../../../../docs/DATA.md) · [Operations and recovery](../../../../../docs/OPERATIONS.md)
+[Setup](../../../../../docs/SETUP.md) · [Architecture and serving](../../../../../docs/ARCHITECTURE.md) · [Schema and marts](../../../../../docs/DATA.md) · [Operations and recovery](../../../../../docs/OPERATIONS.md)

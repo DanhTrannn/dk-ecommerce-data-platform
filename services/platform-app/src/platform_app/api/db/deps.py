@@ -36,8 +36,6 @@ def _resolve_customer_from_cookie(
     ).scalar_one_or_none()
     if customer is None or customer.status != "active":
         return None
-    request.state.actor_type = customer.role
-    request.state.actor_key = str(customer.public_id)
     return customer
 
 
@@ -119,5 +117,3 @@ def require_internal_secret(request: Request) -> None:
     provided = request.headers.get("X-Internal-Secret")
     if not provided or not secrets.compare_digest(provided, settings.internal_secret):
         raise AppError(FORBIDDEN, "Yêu cầu nội bộ không hợp lệ.", status_code=403)
-    request.state.actor_type = "system"
-    request.state.actor_key = "internal-api"

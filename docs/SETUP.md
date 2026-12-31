@@ -95,15 +95,6 @@ make generate-verify PRESET=100k
 
 Với database demo mới, `100k` là preset nhỏ nhất. Generator từ chối nạp khi nguồn đã có dữ liệu sinh hoặc đơn từ API. `verify` chỉ đọc và trả mã lỗi khi một phép kiểm vượt ngưỡng. Nếu `.env` cũ thiếu `GENERATOR_DATABASE_URL`, lấy dòng cùng tên trong mẫu và dùng cấu hình PostgreSQL hiện có. [Mẫu `.env`](../.env.example)
 
-Preset log có các mức `1m`, `10m`, `50m`. Ví dụ dưới đây cần dữ liệu OLTP của preset `1m`:
-
-```bash
-uv run --locked --env-file .env --package data-generator -- \
-  datagen logs --preset 1m --out data/generator/logs/1m
-```
-
-Chọn thư mục đích mới hoặc rỗng. Lệnh ghi Parquet theo ngày vào thư mục đích. Chi tiết dữ liệu và số đo lịch sử ở [generator](../generator/README.md).
-
 Muốn nạp lại: `uv run --locked --env-file .env --package data-generator -- datagen reset --yes` (xóa trắng 28 bảng nguồn, từ chối nếu có đơn do API tạo), rồi `make seed` và `make generate`. Preset, kiểm tra và số đo: [generator](../generator/README.md).
 
 ### API và Streamlit
@@ -148,16 +139,9 @@ docker compose exec -T airflow-scheduler airflow dags unpause lakehouse_oltp_syn
 
 `airflow-init` tạo connection `oltp_postgres` từ `POSTGRES_ECOMMERCE_DB` và `POSTGRES_ECOMMERCE_READER_*` ở lần khởi động đầu; sau đó sửa trong Airflow UI (**Admin → Connections**). DAG, tầng dữ liệu và cách chạy lại: [airflow/README.md](../airflow/README.md).
 
-## 5. Access log
+## 5. Chẩn đoán lỗi API
 
-FastAPI ghi access log `ecommerce.access` phiên bản 1.0.0 dạng JSON ra stdout. Xem log bằng `docker compose logs platform-app`. [Hợp đồng log và phạm vi hiện tại](DATA.md#access-log-contract)
-
-`datagen logs` xuất log tổng hợp ra Parquet theo ngày và không nạp vào lakehouse:
-
-```bash
-uv run --locked --env-file .env --package data-generator -- \
-  datagen logs --preset 1m --out data/generator/logs/1m
-```
+Khi API gặp lỗi ngoài dự kiến, dùng `docker compose logs platform-app` để tra `request_id` và `error_code`. Mã `request_id` trong phản hồi lỗi giúp tìm đúng bản ghi.
 
 ## 6. Dashboard Superset
 

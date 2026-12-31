@@ -6,13 +6,13 @@ Container Python slim chạy chung FastAPI (`API_PORT`, mặc định 8000) và 
 
 `API_DATABASE_URL` bắt buộc khi chạy API, dùng `postgresql+psycopg2`. Session dùng UTC và schema public; `/health/ready` hiện chỉ kiểm tra kết nối, chưa kiểm tra schema nghiệp vụ.
 
-Streamlit **Platform Console** có hai màn hình: **Mô phỏng API** (mua online qua API thật) và **Quản trị quyền** (CRUD, binding Polaris và cấp credential workload). Console không còn chức năng sinh/nạp SQL của giao diện cũ. Package workspace `data-generator` hiện cung cấp CLI OLTP/log riêng, không chạy qua Streamlit.
+Streamlit **Platform Console** có hai màn hình: **Mô phỏng API** (mua online qua API thật) và **Quản trị quyền** (CRUD, binding Polaris và cấp credential workload). Console không còn chức năng sinh/nạp SQL của giao diện cũ. Package workspace `data-generator` hiện cung cấp CLI OLTP riêng, không chạy qua Streamlit.
 
 Thiết kế và quyết định kỹ thuật: [docs/SETUP.md](../../docs/SETUP.md).
 
 ## API nguồn
 
-FastAPI cung cấp nghiệp vụ như giỏ hàng, checkout, POS, kho, giao vận và đổi trả cùng các lookup phục vụ mô phỏng. Superset đọc 14 mart OLTP Gold và các view vận hành qua Trino. Vận hành mặc định ghi access log ra stdout. [Hợp đồng API](src/platform_app/api/README.md) · [Danh sách dashboard](../../docs/SETUP.md#6-dashboard-superset)
+FastAPI cung cấp nghiệp vụ như giỏ hàng, checkout, POS, kho, giao vận và đổi trả cùng các lookup phục vụ mô phỏng. Superset đọc 14 mart OLTP Gold và các view vận hành qua Trino. [Hợp đồng API](src/platform_app/api/README.md) · [Danh sách dashboard](../../docs/SETUP.md#6-dashboard-superset)
 
 ## Chạy cục bộ
 
@@ -61,9 +61,9 @@ uvx ruff check .
 
 ## Giới hạn
 
-- Mô phỏng API chỉ ghi vào nguồn qua API; không upload log hoặc trigger Airflow/Superset.
+- Mô phỏng API chỉ ghi vào nguồn qua API và không kích hoạt Airflow/Superset.
 - Mỗi thư mục dữ liệu có tối đa một run API đồng thời; không có queue phân tán (không Celery/Redis).
-- Không sinh/nạp dataset từ giao diện. Generator CLI đã có `generate/verify/logs/reset`, xem [generator](../../generator/README.md).
+- Không sinh/nạp dataset từ giao diện. Generator CLI đã có `generate/verify/reset`, xem [generator](../../generator/README.md).
 
 ## Kịch bản mô phỏng qua API
 
@@ -98,9 +98,9 @@ Mỗi thư mục chỉ một run API active. Nút **Yêu cầu dừng** chờ l�
 
 HTTP 4xx là lượt thất bại (408 được coi chưa xác định); runner có thể chuyển sang lượt mới nhưng không retry lượt lỗi. Lỗi kết nối hoặc HTTP 5xx khi ghi, trạng thái sai sau một lệnh ghi hay worker mất đều có thể để lại thay đổi: đánh dấu `unknown`, dừng các lượt tiếp theo và giữ email/mã đơn/mã return/idempotency key để tra cứu. Không có chức năng resume hoặc tự gửi lại; bắt đầu lần nữa tạo run mới, không giải quyết kết quả cũ. Lỗi chỉ lưu endpoint/mã HTTP, không lưu response body hay credential.
 
-Runner là kịch bản kiểm chứng nghiệp vụ, không phải sampler đã hiệu chỉnh: mỗi lượt là khách mới và một SKU. API vẫn ghi `data_origin=manual`/`generation_run_id=NULL`; HTTP middleware ghi `observed` cho request thực sự nhận, không chứng minh hành vi người dùng thật. Run journal liên kết các giao dịch mô phỏng bằng email và idempotency key; chưa bổ sung lineage mô phỏng vào schema/API. Không suy tỷ lệ mua lại, độ phổ biến sản phẩm hay conversion tự nhiên từ kịch bản này.
+Runner là kịch bản kiểm chứng nghiệp vụ, không phải sampler đã hiệu chỉnh: mỗi lượt là khách mới và một SKU. API vẫn ghi `data_origin=manual`/`generation_run_id=NULL`. Run journal liên kết các giao dịch mô phỏng bằng email và idempotency key; chưa bổ sung lineage mô phỏng vào schema/API. Không suy tỷ lệ mua lại, độ phổ biến sản phẩm hay conversion tự nhiên từ kịch bản này.
 
-FastAPI ghi access log ra stdout. Chưa có nhập kho hoặc tự khôi phục mật khẩu tài khoản mô phỏng. [Access log](../../docs/SETUP.md#5-access-log)
+Chưa có nhập kho hoặc tự khôi phục mật khẩu tài khoản mô phỏng.
 
 ## Bootstrap ứng dụng
 

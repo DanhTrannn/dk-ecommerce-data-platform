@@ -1,25 +1,21 @@
 # Synthetic Data Generator
 
-This directory holds the research, the presets and the generator for synthetic data. The `datagen` command loads 12 months of synthetic OLTP history (customers, orders, payments, shipments, returns, reviews, carts, wishlists, POS sales and the inventory ledger) into the D&K PostgreSQL database. `datagen logs` then writes the matching access-log history (sale season 1 November – 15 December 2025) as daily Parquet files. A loader from these synthetic files into the lakehouse is not implemented.
+This directory holds the research, the presets and the generator for synthetic data. The `datagen` command loads 12 months of synthetic OLTP history (customers, orders, payments, shipments, returns, reviews, carts, wishlists, POS sales and the inventory ledger) into the D&K PostgreSQL database.
 
 ```text
 generator/
 ├── pyproject.toml         workspace package `data-generator`, command `datagen`
 ├── src/datagen/
-│   ├── cli.py             generate, verify, logs, reset
+│   ├── cli.py             generate, verify, reset
 │   ├── presets.py         typed, validated preset YAML
 │   ├── randomness.py      one random stream per batch, derived from the seed
 │   ├── distributions.py   closed-form expectations shared by generate and verify
 │   ├── postgres.py        OLTP database I/O (schema check, COPY, constraints, sequences)
 │   ├── oltp/              one module per group of tables; run.py orchestrates a run
-│   ├── logs/              access-log history: inputs.py (PostgreSQL), sessions.py, events.py, run.py
 │   └── verify/            ledger.py, rules.py, report.py
-├── oltp/
-│   ├── configs/     100k.yml, 1m.yml, 10m.yml, 50m.yml   purchase-behavior presets
-│   └── notebooks/   purchase_behavior_eda.ipynb
-└── logs/
-    ├── configs/     1m.yml, 10m.yml, 50m.yml   browsing-behavior presets
-    └── notebooks/   browsing_behavior_eda.ipynb
+└── oltp/
+    ├── configs/     100k.yml, 1m.yml, 10m.yml, 50m.yml   purchase-behavior presets
+    └── notebooks/   purchase_behavior_eda.ipynb
 ```
 
 Behavior blocks carry `source` provenance labels: `measured` (measured in the notebook), `transfer` (measured on a foreign source and applied to a Vietnamese fashion shop as an assumption) or `assumption` (scenario parameter without data).
@@ -99,48 +95,17 @@ The historical benchmarks below used a local PostgreSQL 16.8 with the Compose de
 
 Without indexes during the load, equal-sized online batches (≈ 3.9 million rows) load in 10–20 s each and no longer slow down as the tables grow. With every index in place, the same batches took 77 s at first and 184 s by the sixth, the whole `1m` run took 1,126 s, and `10m` was stopped after 10 of 58 online batches because its projection passed 11 hours.
 
-## Access-log rules
-
-[browsing_behavior_eda.ipynb](logs/notebooks/browsing_behavior_eda.ipynb) measures four rules on eCommerce Behavior (`apparel` sessions; L1–L3 on 2–31 October 2019, L4 on November 2019) and writes them to `logs/configs/1m.yml`, `10m.yml` and `50m.yml` (same rules; only `scenario_id` and `oltp_scenario_id` differ). Volume follows the window’s OLTP orders and session rules, rather than a fixed volume input:
-
-| Rule | Behavior | Parameter |
-|---|---|---|
-| L1 | Non-buying sessions = r × buying sessions | r = 41.39 (plausible 31–52 by session definition) |
-| L2 | Product views per session: geometric (buying), log-series (non-buying) | p = 0.1044; θ = 0.9239 |
-| L3 | Seconds between requests: log-normal | median 36.2 s, σ = 0.938 |
-| L4 | On a sale-event day r is multiplied: the data's busiest day (17 November 2019) had r = 16.2 against a median of 45.9, so a sale-day visit converts about 2.8 times as often | × 0.35 (one sale event) |
-
-The cart rate of browsing sessions, product-view weights, request steps and sale-day traffic following orders are assumptions (section 5). The last notebook cell asserts that all three YAML files match the notebook values. Multi-session journeys (browse today, buy days later) are not modeled.
-
-## Running the access-log generator
-
-```bash
-uv run --locked --env-file .env --package data-generator -- datagen logs --preset 1m --out data/generator/logs/1m
-```
-
-- It requires at least one synthetic order with the selected OLTP run ID, a window inside that preset’s history and online orders in that window; `--out` must be new or empty. Subsequent queries read all online orders in the window plus current catalog/customer inputs, without filtering every row by run ID. Use the intended preset database for a matching backfill.
-- Every online order of the window gets one logged-in session that ends with `checkout_submit` at the order's `created_at`, carrying its `order_number`. Browsing sessions per day = r × buying sessions (× L4 on 11-11, Black Friday and 12-12); each has a 7.5% cart/login probability when active customers are available; the rest stay anonymous. Buying sessions include views of purchased products and cart actions; view weights come from units sold across the available order history.
-- Each request is one JSON event of contract `ecommerce.access` 1.1.0 (adds `session.id` and `ecommerce.order_number` to 1.0.0) with `data_origin = "synthetic"`, `status_code = 200` and `duration_ns = 0` (latency is not simulated).
-- Output is `session_date=YYYY-MM-DD.parquet` per day with `raw_payload` (JSON text) and `event_at` (UTC). A session that crosses midnight stays in its starting day's file. The window is `[2025-11-01, 2025-12-16)` in `Asia/Ho_Chi_Minh`. Days without orders produce no file. Requests can cross day and window boundaries. Each day has its own random stream, so the same preset, seed and database inputs give the same events.
-- Inspect these files directly as Parquet. A loader and a funnel that joins sessions to orders are future work. FastAPI writes observed version 1.0.0 events to stdout, including scenario requests. [Current access-log contract](../docs/DATA.md#access-log-contract)
-- Synthetic `timestamp` and `observed_timestamp` both equal generated event time; ingestion supplies its own processing time. Preset `schema_version: 3`, event version `1.1.0` and log publication version 1 are separate contracts.
-
-Previously recorded `1m` log run on the same machine (not rerun in this audit): 45 files, 206,632 buying and 7,147,494 browsing sessions, 45,083,918 requests, 2.4 GB of Parquet, 86 s, 2.9 GB peak memory. Every online order of the window appears once as a `checkout_submit`; the sale-event days carry 6.4 times the buying sessions of an ordinary day with r = 14.44 (41.39 × 0.35).
-
-## Running the notebooks
+## Running the notebook
 
 ```bash
 uv sync --locked --group eda
 uv run --locked --group eda jupyter nbconvert --to notebook --execute --inplace \
   generator/oltp/notebooks/purchase_behavior_eda.ipynb
-uv run --locked --group eda jupyter nbconvert --to notebook --execute --inplace \
-  generator/logs/notebooks/browsing_behavior_eda.ipynb
 ```
 
-Or open them in VS Code with the repository `.venv/bin/python` kernel. No services are required for the notebooks. Notebooks locate the repository root through `.git` and read CSVs from `data/generator/eda/raw/`.
+Or open the notebook in VS Code with the repository `.venv/bin/python` kernel. It requires no services, locates the repository root through `.git` and reads CSVs from `data/generator/eda/raw/`.
 
 ## Sources
 
 - [H&M](https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/data): `data/generator/eda/raw/hm/transactions_train.csv` and `articles.csv`. The original download requires Kaggle authentication and the competition terms. The local copy comes from the mirror [einrafh/hnm-fashion-recommendations-data](https://huggingface.co/datasets/einrafh/hnm-fashion-recommendations-data/tree/acde210b0090be673abdba5f989c48925c856f78) pinned at commit `acde210b`; sizes and SHA-256 were checked against its Git LFS pointers.
 - [Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce), CC BY-NC-SA 4.0: CSV files under `data/generator/eda/raw/olist/`.
-- [eCommerce Behavior](https://www.kaggle.com/datasets/mkechinov/ecommerce-behavior-data-from-multi-category-store): `2019-Oct.csv` and `2019-Nov.csv` under `data/generator/eda/raw/ecommerce_behavior/` (browsing notebook only; November detects sessions crossing midnight on 31 October and measures L4). Follow the author's attribution requirements.

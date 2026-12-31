@@ -165,7 +165,6 @@ Khi review một hàm, đọc cả nơi gọi. Nếu người đọc phải mở
 | Ví dụ trong repo | Cách triển khai | Lý do |
 |---|---|---|
 | [Sinh đơn POS](../generator/src/datagen/oltp/run.py) | Gom cửa hàng, tháng, số đơn và chỉ số lô thành `PosBatch`, tương tự `CustomerBatch`. | Bốn số nguyên liên tiếp dễ truyền nhầm. Giữ nguyên chỉ số lô vì nó quyết định chuỗi số ngẫu nhiên. |
-| [Sinh log duyệt hàng](../generator/src/datagen/logs/run.py) | Dùng lại `LogInputs` cho sản phẩm, biến thể và khách hàng. Vẫn truyền riêng đơn đã lọc theo ngày. | `inputs.orders` chứa đơn của cả kỳ, khác với các đơn trong ngày đang xử lý. |
 | [Kiểm tra tệp Bronze](../airflow/lakehouse/oltp/schema.py) | Kiểm tra snapshot và danh mục tệp ngay đầu `rewrite_files_lacking_columns()`. | Hàm kiểm tra chỉ có một nơi gọi và hai dòng xử lý. |
 | [Nạp Bronze](../airflow/lakehouse/oltp/bronze.py) | Giữ riêng thao tác thay toàn bảng và cập nhật theo khóa. Cả hai gọi trực tiếp `prepare_active_rows()` để chuẩn hóa cột và bỏ cờ xóa khi khóa xuất hiện lại. | Hai cách ghi có phạm vi và thời điểm xác nhận khác nhau. |
 | [Giỏ hàng và danh sách yêu thích](../generator/src/datagen/oltp/engagement.py) | Hai hàm dùng chung `ShoppingActivity` gồm khách hàng, vòng đời đơn và dòng hàng. | Cùng một lô dữ liệu phục vụ hai nghiệp vụ riêng. |

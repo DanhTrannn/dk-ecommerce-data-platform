@@ -62,8 +62,6 @@
 | Access governance | Polaris principals and roles per workload, per-table storage credentials vended by Polaris (one MinIO account, Polaris's), Trino SQL access rules |
 | BI | Eight Superset dashboards (67 charts, 24 datasets, D&K Preset Teal, tab layout, native filters, role-based access and store-level RLS) reading all 14 OLTP Gold marts and Lakehouse/Bronze ops views. |
 
-FastAPI writes structured access logs to stdout, and the generator can write synthetic access logs to Parquet. Streaming and file ingestion of these logs into the lakehouse is future work. See the [current log contract](docs/DATA.md#access-log-contract).
-
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ### Built With
@@ -204,7 +202,7 @@ CI validates the Compose configuration, compiles the DAGs and runs Ruff. `make t
 ├── airflow/                # OLTP pipeline: DAGs, tasks, lakehouse library, tests
 ├── dbt/                    # dbt project: Silver, Gold, seeds, data tests
 ├── services/platform-app/  # FastAPI, Streamlit, access administration, credential exporter
-├── generator/              # datagen CLI, EDA notebooks, YAML presets
+├── generator/              # datagen CLI, EDA notebook, YAML presets
 ├── database/               # PostgreSQL schema and seeds
 ├── infrastructure/         # Airflow, Trino, MinIO, PostgreSQL, Superset configuration
 ├── assets/                # report diagrams, README animation
