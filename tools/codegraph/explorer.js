@@ -134,44 +134,589 @@ function family(key){
   if(n.path.startsWith('services/'))return 'Ứng dụng';
   return 'Mã nguồn khác';
 }
-function pathsPanel(start,results,impact){
-  const buckets={};
-  for(const [key,path] of results){
-    const group=family(key);
-    (buckets[group]??=[]).push([key,path]);
-  }
-  return Object.entries(buckets).map(([label,items])=>fold(label+' · '+items.length,items.map(([key,path])=>{
-    const trail=[esc(names[start]),...path.map(([id,reason])=>'<small> → '+esc(reason)+' → </small>'+esc(names[id]))];
-    const target=nodes[key]?source(key,'Mở mã'):key.startsWith('test:')?nav('quality','','Xem kiểm tra'):source(key.startsWith('view:')?publish:'retail','Cấu hình');
-    return card('<h3>'+esc(names[key])+'</h3>'+paragraph(path.length===1?'Trực tiếp':'Gián tiếp · '+path.length+' liên kết')+
-      trail.join('')+'<p>'+target+(catalog[key]?' · '+nav('impact',key,'Chọn làm điểm đầu'):'')+'</p>');
-  }).join(''))).join('')||paragraph('Chưa tìm thấy đường phụ thuộc trong phạm vi đã quét.');
+const impGroups=[
+  {id:'data',label:'Bảng & Model',color:'#0d9488'},
+  {id:'test',label:'Kiểm tra chất lượng',color:'#d97706'},
+  {id:'board',label:'Dashboard BI',color:'#7c3aed'},
+  {id:'bi_detail',label:'Lớp BI chi tiết',color:'#9333ea'},
+  {id:'ops',label:'Điều phối & Nạp',color:'#2563eb'},
+  {id:'code',label:'Ứng dụng & Mã nguồn',color:'#4f46e5'}
+];
+const impGroupMap=Object.fromEntries(impGroups.map(g=>[g.id,g]));
+const impState={
+  root:null,
+  kind:'all',
+  maxDepth:0,
+  groups:new Set(['data','test','board','ops','code']),
+  selected:null,
+  wide:false,
+  panelWidth:null,
+  positions:{},
+  tx:40,ty:68,scale:0.85,
+  cleanup:null
+};
+function impKindGroup(n){
+  if(!n)return 'ops';
+  if(['PostgreSQL','Staging','Bronze','Silver','Gold'].includes(n.kind))return 'data';
+  if(['Hàm','API','Lớp'].includes(n.kind))return 'code';
+  return 'ops';
 }
-function linksFor(key){
-  return '<div class="row">'+source(key,'Mở mã nguồn')+['catalog','impact','quality'].map(page=>
-    nav(page,key,pages[page],'btn')).join('')+'</div>';
+function impGroupOf(k){
+  if(k.startsWith('board:'))return 'board';
+  if(k.startsWith('view:')||k.startsWith('ds:')||k.startsWith('chart:'))return 'bi_detail';
+  if(k.startsWith('test:')||nodes[k]?.path.startsWith('dbt/tests/'))return 'test';
+  if(catalog[k])return 'data';
+  if(nodes[k]?.path.startsWith('airflow/'))return 'ops';
+  return 'code';
+}
+function impLabelOf(k){
+  if(k.startsWith('board:'))return bi.dashboards[k.slice(6)][0];
+  if(k.startsWith('ds:'))return k.slice(3);
+  if(k.startsWith('view:'))return 'bi_'+k.slice(5);
+  if(k.startsWith('chart:')){
+    const [,bKey,idx]=k.split(':');
+    return bi.dashboards[bKey]?.[1]?.[+idx]?.[0]||k;
+  }
+  if(k.startsWith('test:'))return k.split(':')[2]+' · '+k.split(':')[1];
+  return nodes[k]?title(k):(names[k]||k);
+}
+function impMetaOf(k,boardChartMap){
+  if(k.startsWith('board:')){
+    const bKey=k.slice(6),cnt=boardChartMap.get(bKey)?.length||0;
+    return {badge:'BI',sub:cnt?cnt+' biểu đồ bị ảnh hưởng':bi.dashboards[bKey][1].length+' biểu đồ'};
+  }
+  if(k.startsWith('ds:'))return {badge:'DS',sub:'Dataset Superset'};
+  if(k.startsWith('view:'))return {badge:'VIEW',sub:'View theo snapshot'};
+  if(k.startsWith('chart:'))return {badge:'CHART',sub:'Biểu đồ Superset'};
+  if(k.startsWith('test:')){
+    const [,model,col,rule]=k.split(':');
+    return {badge:'TEST',sub:(nodes[model]?title(model):model)+' · '+col};
+  }
+  const n=nodes[k];
+  if(!n)return {badge:'NODE',sub:''};
+  const badge=n.kind==='Gold'?(n.path.endsWith('.csv')?'SEED':n.name.split('_')[0].toUpperCase()):n.kind;
+  return {badge,sub:n.route||n.path.split('/').slice(-2).join('/')};
+}
+function buildImpactGraph(rootKey){
+  const map=dependencyMap(true,true);
+  const downstream=walk(rootKey,map);
+  const boardChartMap=new Map();
+  for(const [k] of downstream){
+    if(k.startsWith('chart:')){
+      const [,bKey,idx]=k.split(':');
+      const label=bi.dashboards[bKey]?.[1]?.[+idx]?.[0];
+      if(label)(boardChartMap.get(bKey)??boardChartMap.set(bKey,[]).get(bKey)).push(label);
+    }
+  }
+  const visible=new Set([rootKey]);
+  for(const [k,path] of downstream){
+    const g=impGroupOf(k);
+    if(!impState.groups.has(g))continue;
+    if(impState.maxDepth>0&&path.length>impState.maxDepth)continue;
+    visible.add(k);
+  }
+  const activeEdges=[];
+  const edgeSeen=new Set();
+  const pushEdge=(from,to,reason)=>{
+    if(from===to||!visible.has(from)||!visible.has(to))return;
+    const sig=from+'->'+to;
+    if(edgeSeen.has(sig))return;
+    edgeSeen.add(sig);
+    activeEdges.push({from,to,reason});
+  };
+  for(const start of visible){
+    const visited=new Set([start]);
+    const queue=(map.get(start)||[]).map(([next,reason])=>[next,reason]);
+    while(queue.length){
+      const [next,reason]=queue.shift();
+      if(visible.has(next)){
+        pushEdge(start,next,reason);
+      }else if(!visited.has(next)){
+        visited.add(next);
+        for(const [nxt,rsn] of map.get(next)||[])queue.push([nxt,rsn]);
+      }
+    }
+  }
+  // Compute display column (hop) on the visible bridged graph so dashboards sit right after Gold when bi_detail is hidden.
+  const outVis=new Map();
+  for(const e of activeEdges)(outVis.get(e.from)??outVis.set(e.from,[]).get(e.from)).push(e.to);
+  const hop=new Map([[rootKey,0]]);
+  const q=[rootKey];
+  for(const cur of q){
+    for(const nxt of outVis.get(cur)||[]){
+      if(!hop.has(nxt)){hop.set(nxt,hop.get(cur)+1);q.push(nxt)}
+    }
+  }
+  let maxH=0;
+  for(const h of hop.values())if(h>maxH)maxH=h;
+  const nodesList=[...visible].map(id=>{
+    const col=hop.get(id)??Math.min(downstream.get(id)?.length||1,maxH+1);
+    const group=impGroupOf(id);
+    const rawHop=id===rootKey?0:(downstream.get(id)?.length||col);
+    return {id,group,col,rawHop,label:impLabelOf(id),...impMetaOf(id,boardChartMap)};
+  });
+  // Keep forward/lateral edges so the tree reads cleanly left-to-right.
+  const nodeMap=Object.fromEntries(nodesList.map(n=>[n.id,n]));
+  const edgesList=activeEdges.filter(e=>nodeMap[e.from].col<=nodeMap[e.to].col);
+  return {nodesList,edgesList,nodeMap,downstream,boardChartMap};
+}
+function computeImpactLayout(rootKey,nodesList,edgesList,reset){
+  const W=214,H=66,COL_GAP=115,ROW_GAP=16;
+  const byCol=new Map();
+  for(const n of nodesList)(byCol.get(n.col)??byCol.set(n.col,[]).get(n.col)).push(n);
+  const inc=new Map();
+  for(const e of edgesList)(inc.get(e.to)??inc.set(e.to,[]).get(e.to)).push(e.from);
+  const cols=[...byCol.keys()].sort((a,b)=>a-b);
+  const placed=new Map();
+  const lanes=[];
+  const groupRank=Object.fromEntries(impGroups.map((g,i)=>[g.id,i]));
+  for(const c of cols){
+    const items=byCol.get(c);
+    const x=c*(W+COL_GAP);
+    if(c>0){
+      items.sort((a,b)=>{
+        const avg=id=>{
+          const ps=(inc.get(id)||[]).filter(p=>placed.has(p));
+          return ps.length?ps.reduce((s,p)=>s+placed.get(p),0)/ps.length:1e9;
+        };
+        return avg(a.id)-avg(b.id)||(groupRank[a.group]-groupRank[b.group])||a.label.localeCompare(b.label);
+      });
+    }
+    const label=c===0?'Điểm bắt đầu':c===1?'Bước 1 · Trực tiếp · '+items.length:'Bước '+c+' · '+items.length;
+    lanes.push({x,label,color:c===0?'#0f3a47':c===1?'#0d9488':'#475f77'});
+    items.forEach((n,i)=>{
+      const y=i*(H+ROW_GAP);
+      placed.set(n.id,y);
+      if(reset||!impState.positions[n.id])impState.positions[n.id]={x,y};
+    });
+  }
+  return {lanes,W,H};
+}
+function impactInspectorHtml(id,rootKey,g){
+  const item=g.nodeMap[id];
+  if(!item)return '';
+  const grp=impGroupMap[item.group];
+  const isRoot=id===rootKey;
+  const hopLabel=isRoot?'Điểm bắt đầu':item.rawHop===1?'Trực tiếp · 1 bước':item.rawHop+' bước';
+  const headBtns='<div class="cv-panel-head-btns">'+
+    '<button class="cv-panel-close" data-imp-action="wide" title="Mở rộng / Thu gọn bảng chi tiết">'+(impState.wide?'⤡':'⤢')+'</button>'+
+    '<button class="cv-panel-close" data-imp-action="close" title="Đóng">✕</button></div>';
+  const headMeta='<span class="cv-tag" style="color:'+grp.color+'">'+esc(grp.label)+'</span> <span class="'+(isRoot||item.rawHop===1?'imp-hop-direct':'imp-hop')+'">'+esc(hopLabel)+'</span>';
+
+  let body='<div class="cv-panel-actions">';
+  if(!isRoot&&nodes[id])body+=nav('impact',id,'Đặt làm điểm bắt đầu','btn on');
+  if(nodes[id])body+=source(id,'Mở mã nguồn')+' ';
+  if(catalog[id])body+=nav('catalog',id,'Danh mục bảng','btn')+nav('quality',id,'Chất lượng','btn');
+  else if(id.startsWith('board:')||id.startsWith('ds:'))body+=nav('catalog',id,'Xem trên sơ đồ','btn');
+  else if(id.startsWith('test:'))body+=nav('quality','','Xem kiểm tra','btn');
+  body+='</div>';
+
+  if(id.startsWith('board:')){
+    const bKey=id.slice(6);
+    const affectedCharts=g.boardChartMap.get(bKey)||[];
+    body+='<p><strong>Dashboard Superset:</strong> '+esc(bi.dashboards[bKey][0])+'</p>';
+    if(affectedCharts.length){
+      body+='<h3>Biểu đồ bị ảnh hưởng ('+affectedCharts.length+')</h3>'+affectedCharts.map(c=>'<p>• '+esc(c)+'</p>').join('');
+    }
+  }else if(id.startsWith('test:')){
+    const [,model,col,rule]=id.split(':');
+    const [dim,cond]=ruleText[rule]||['Chưa phân loại','Đọc điều kiện vi phạm trong mã kiểm tra.'];
+    body+='<p><strong>Kiểm tra '+esc(rule)+'</strong> ('+esc(dim)+') trên cột <code>'+esc(col)+'</code> của '+esc(names[model]||model)+'.</p><p>'+esc(cond)+'</p>';
+  }else if(nodes[id]){
+    const n=nodes[id];
+    if(n.route)body+='<p><code>'+esc(n.route)+'</code></p>';
+    if(n.purpose){
+      body+='<p>'+esc(n.purpose)+'</p>';
+      if(n.output)body+='<p><small><strong>Đầu ra:</strong> '+esc(n.output)+'</small></p>';
+    }else if(catalog[id]){
+      const info=catalog[id],spec=nodes['bronze.'+n.name]?.spec;
+      if(info.pk||spec?.pk)body+='<p><strong>Khóa / Grain:</strong> <code>'+esc(info.pk||spec.pk)+'</code></p>';
+      body+='<p><small>'+Object.keys(info.columns).length+' cột · '+esc(n.path)+'</small></p>';
+    }else if(n.path.startsWith('dbt/tests/')){
+      const [,cond]=ruleText[n.name]||['','Kiểm tra SQL liên bảng chặn công bố Gold.'];
+      body+='<p>'+esc(cond)+'</p>';
+    }else{
+      body+='<p><small>'+esc(n.path)+'</small></p>';
+    }
+  }
+
+  if(!isRoot){
+    const chain=g.downstream.get(id)||[];
+    if(chain.length){
+      body+='<h3>Đường ảnh hưởng từ điểm bắt đầu ('+chain.length+' bước)</h3><div class="imp-chain">';
+      body+=chain.map(([next,reason],i)=>{
+        const stepBtn=g.nodeMap[next]?'<button class="cv-rel" data-imp-jump="'+esc(next)+'">'+esc(impLabelOf(next))+'</button>':'<strong>'+esc(impLabelOf(next))+'</strong>';
+        return '<div class="imp-chain-step"><span>'+(i+1)+'.</span><small>'+esc(reason)+'</small><span>→</span>'+stepBtn+'</div>';
+      }).join('')+'</div>';
+    }
+  }
+
+  const uniq=arr=>[...new Set(arr)];
+  const relChips=arr=>uniq(arr).map(k=>'<button class="cv-rel" data-imp-jump="'+esc(k)+'"><span class="dot" style="background:'+(impGroupMap[g.nodeMap[k]?.group]?.color||'#64748b')+';width:7px;height:7px;border-radius:50%"></span>'+esc(impLabelOf(k))+'</button>').join('')||'<small>Không có trong chế độ lọc hiện tại</small>';
+  const upDirect=g.edgesList.filter(e=>e.to===id).map(e=>e.from);
+  const downDirect=g.edgesList.filter(e=>e.from===id).map(e=>e.to);
+  if(!isRoot)body+='<h3>Nhận ảnh hưởng từ ('+uniq(upDirect).length+')</h3><div class="cv-rel-list">'+relChips(upDirect)+'</div>';
+  body+='<h3>Ảnh hưởng tiếp theo ('+uniq(downDirect).length+')</h3><div class="cv-rel-list">'+relChips(downDirect)+'</div>';
+
+  return '<div class="cv-panel-head"><div>'+headMeta+'<h2>'+esc(item.label)+'</h2></div>'+headBtns+'</div><div class="cv-panel-body">'+body+'</div>';
+}
+function impSelectOptionsHtml(rootKey){
+  const kindOrder=['DAG','PostgreSQL','Staging','Bronze','Silver','Gold','API','Hàm','Macro','Lớp','dbt','Module','SQL','Tệp','Notebook'];
+  const groups={};
+  for(const k of ids){
+    const n=nodes[k];
+    if(k!==rootKey&&impState.kind!=='all'&&impKindGroup(n)!==impState.kind)continue;
+    (groups[n.kind]??=[]).push(k);
+  }
+  const ordered=Object.keys(groups).sort((a,b)=>(kindOrder.indexOf(a)===-1?99:kindOrder.indexOf(a))-(kindOrder.indexOf(b)===-1?99:kindOrder.indexOf(b)));
+  return ordered.map(kind=>{
+    const items=groups[kind].sort((a,b)=>(names[a]||a).localeCompare(names[b]||b));
+    return '<optgroup label="'+esc(kind)+' ('+items.length+')">'+
+      items.map(k=>'<option value="'+esc(k)+'"'+(k===rootKey?' selected':'')+'>'+esc(names[k]||k)+'</option>').join('')+
+    '</optgroup>';
+  }).join('');
 }
 function inspect(page,key){
-  const impact=page==='impact';
-  const map=dependencyMap(impact,true);
-  const choices=impact?ids:[...keys,...Object.keys(names).filter(id=>!nodes[id]&&['chart:','board:','ds:','view:'].some(prefix=>id.startsWith(prefix)))];
-  if(!choices.includes(key))key='postgres.orders';
-  const downstream=walk(key,map);
-  const upstream=impact?null:walk(key,dependencyMap(false,false));
-  const tasks=(incoming[key]||[]).filter(e=>e[2]==='Chọn').map(e=>source(e[0],e[0])).join(' · ');
-  const spec=catalog[key]&&nodes['bronze.'+title(key)]?.spec;
-  const load=spec?source(dag('init'))+' · '+source(dag(spec.full?'full_daily':'incremental_daily'))+' · '+
-    source('tasks.oltp.staging_'+(spec.full?'full':'incremental'))+' · '+source(extract):'';
-  const runs=[tasks,load].filter(Boolean).join(' · ');
-  const connected=impact?[]:edges.filter(([a,b,kind])=>dataKinds.has(kind)&&(a===key||b===key)).map(([a,b,kind,line])=>
-    '<p>'+source(a,names[a]+' · L'+line,line)+' ← '+esc(names[b])+' <small>'+esc(kind)+' · '+originOf(kind)+'</small></p>');
-  return pick(page,choices,key)+card('<h2>'+esc(names[key])+'</h2>'+(catalog[key]?linksFor(key):nodes[key]?source(key):source(key.startsWith('view:')?publish:'retail','Mã cấu hình'))+
-    (runs?'<p>Điều phối · '+runs+'</p>':'')+
-    (connected.length?fold('Xem dòng tham chiếu trực tiếp',connected.join('')):'')+
-    '<label><input style="width:auto" type="checkbox" id="historyMode" '+(historical?'checked':'')+'> Superset chốt lịch sử tồn kho</label>')+
-    (impact?paragraph('Phụ thuộc tĩnh chỉ gợi ý nơi cần kiểm tra. Bỏ qua import đơn thuần. Đường ngắn nhất đến từng đích không chứng minh dữ liệu sai hay cần chạy lại.'):
-      '<h2>Truy ngược · '+upstream.size+'</h2>'+pathsPanel(key,upstream,false))+
-    '<h2>'+(impact?'Có thể bị ảnh hưởng':'Truy xuôi')+' · '+downstream.size+'</h2>'+pathsPanel(key,downstream,impact);
+  if(!Object.hasOwn(nodes,key))key='postgres.orders';
+  const kinds=[['all','Tất cả'],['data','Bảng'],['code','Hàm'],['ops','DAG']];
+  const depths=[[0,'Tất cả bước'],[1,'Chỉ trực tiếp (1 bước)'],[2,'Tối đa 2 bước'],[3,'Tối đa 3 bước']];
+  return '<div class="cv-head"><div class="cv-head-left"><span class="label">Kiểm tra và vận hành</span><h1>Phạm vi ảnh hưởng</h1><small class="mute" id="impStats"></small></div></div>'+
+    '<div class="cv-bar">'+
+      '<div class="dq-pills" id="impKindPills">'+kinds.map(([id,lbl])=>
+        '<button class="dq-pill'+(impState.kind===id?' on':'')+'" data-imp-kind="'+id+'">'+lbl+'</button>'
+      ).join('')+'</div>'+
+      '<select id="impPick" aria-label="Chọn điểm bắt đầu">'+impSelectOptionsHtml(key)+'</select>'+
+      '<div class="imp-search-wrap"><input id="impSearch" type="search" placeholder="Lọc nhanh tên…" autocomplete="off"><div class="imp-menu" id="impMenu" hidden></div></div>'+
+      '<select id="impDepth" aria-label="Độ sâu">'+depths.map(([v,lbl])=>'<option value="'+v+'" '+(impState.maxDepth===v?'selected':'')+'>'+lbl+'</option>').join('')+'</select>'+
+      '<div class="cv-chips" id="impGroupChips"></div>'+
+    '</div>'+
+    '<div class="cv-workspace">'+
+      '<div class="cv-stage" id="impStage">'+
+        '<div class="cv-world" id="impWorld"><svg class="cv-svg" id="impSvg"></svg><div id="impLanes"></div><div id="impNodes"></div></div>'+
+        '<div class="cv-controls">'+
+          '<button id="impZoomOut" title="Thu nhỏ (-)">−</button>'+
+          '<span class="cv-zoom-val" id="impZoomVal">100%</span>'+
+          '<button id="impZoomIn" title="Phóng to (+)">+</button>'+
+          '<button id="impFit" title="Vừa màn hình (0)">Vừa khung</button>'+
+          '<button id="impReset" title="Sắp xếp lại vị trí">Sắp xếp lại</button>'+
+        '</div>'+
+        '<div class="cv-hint">Kéo nền để di chuyển · Lăn chuột để thu phóng · Kéo thẻ để sắp xếp · Bấm thẻ xem đường ảnh hưởng</div>'+
+      '</div>'+
+      '<div class="cv-resize" id="impResize" hidden title="Kéo để chỉnh độ rộng bảng chi tiết"></div>'+
+      '<div class="cv-panel" id="impPanel" hidden></div>'+
+    '</div>';
+}
+function mountImpact(rootKey){
+  if(impState.cleanup){impState.cleanup();impState.cleanup=null}
+  if(!Object.hasOwn(nodes,rootKey))rootKey='postgres.orders';
+  if(impState.root!==rootKey){
+    impState.root=rootKey;
+    impState.positions={};
+    impState.selected=rootKey;
+  }
+  const stage=$('impStage'),world=$('impWorld'),svgEl=$('impSvg'),lanesEl=$('impLanes'),nodesEl=$('impNodes');
+  const panel=$('impPanel'),resizeEl=$('impResize'),zoomVal=$('impZoomVal'),statsEl=$('impStats');
+  const chipsEl=$('impGroupChips'),kindPills=$('impKindPills'),searchEl=$('impSearch'),menuEl=$('impMenu');
+  if(!stage||!world||!panel)return;
+  let curGraph={nodesList:[],edgesList:[],nodeMap:{},downstream:new Map(),boardChartMap:new Map()};
+  let layoutInfo={lanes:[],W:214,H:66};
+  let edgePaths=[];
+  let spaceDown=false;
+
+  const syncPanelWidth=()=>{
+    panel.classList.toggle('wide',impState.wide);
+    panel.style.width=!impState.wide&&impState.panelWidth?impState.panelWidth+'px':'';
+  };
+  const applyTransform=()=>{
+    world.style.transform='translate('+impState.tx+'px,'+impState.ty+'px) scale('+impState.scale+')';
+    const gap=Math.max(10,22*impState.scale);
+    stage.style.backgroundSize=gap+'px '+gap+'px';
+    stage.style.backgroundPosition=(impState.tx%gap)+'px '+(impState.ty%gap)+'px';
+    zoomVal.textContent=Math.round(impState.scale*100)+'%';
+  };
+  const fitView=()=>{
+    const list=curGraph.nodesList.map(n=>n.id).filter(id=>impState.positions[id]);
+    if(!list.length)return;
+    let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+    for(const id of list){
+      const p=impState.positions[id];
+      minX=Math.min(minX,p.x);minY=Math.min(minY,p.y-46);
+      maxX=Math.max(maxX,p.x+layoutInfo.W);maxY=Math.max(maxY,p.y+layoutInfo.H);
+    }
+    const r=stage.getBoundingClientRect();
+    const pad=48,bw=Math.max(1,maxX-minX),bh=Math.max(1,maxY-minY);
+    impState.scale=Math.max(0.18,Math.min(1.05,Math.min((r.width-pad*2)/bw,(r.height-pad*2)/bh)));
+    impState.tx=(r.width-bw*impState.scale)/2-minX*impState.scale;
+    impState.ty=(r.height-bh*impState.scale)/2-minY*impState.scale;
+    applyTransform();
+  };
+  const centerOn=(id,minScale=0.85)=>{
+    const p=impState.positions[id];
+    if(!p)return;
+    const r=stage.getBoundingClientRect();
+    impState.scale=Math.max(impState.scale,minScale);
+    impState.tx=r.width/2-(p.x+layoutInfo.W/2)*impState.scale;
+    impState.ty=r.height/2-(p.y+layoutInfo.H/2)*impState.scale;
+    applyTransform();
+  };
+  const zoomAt=(factor,cx,cy)=>{
+    const next=Math.max(0.15,Math.min(2.5,impState.scale*factor));
+    const ratio=next/impState.scale;
+    impState.tx=cx-(cx-impState.tx)*ratio;
+    impState.ty=cy-(cy-impState.ty)*ratio;
+    impState.scale=next;
+    applyTransform();
+  };
+  const updateSelectionStyles=()=>{
+    const sel=impState.selected;
+    const lin=sel?canvasLineage(sel,curGraph.edgesList):{up:new Set(),down:new Set()};
+    for(const el of nodesEl.children){
+      const id=el.dataset.id;
+      el.classList.toggle('root',id===rootKey);
+      el.classList.toggle('sel',id===sel);
+      el.classList.toggle('up',Boolean(sel&&id!==rootKey&&lin.up.has(id)));
+      el.classList.toggle('down',Boolean(sel&&id!==rootKey&&lin.down.has(id)));
+      el.classList.toggle('dim',Boolean(sel&&id!==sel&&!lin.up.has(id)&&!lin.down.has(id)));
+    }
+    for(const item of edgePaths){
+      const e=item.edge;
+      const isUp=Boolean(sel&&(e.to===sel||lin.up.has(e.to))&&lin.up.has(e.from));
+      const isDown=Boolean(sel&&(e.from===sel||lin.down.has(e.from))&&lin.down.has(e.to));
+      item.el.classList.toggle('up',isUp);
+      item.el.classList.toggle('down',isDown);
+      item.el.classList.toggle('dim',Boolean(sel&&!isUp&&!isDown));
+      item.el.setAttribute('marker-end',isUp?'url(#impArrUp)':isDown?'url(#impArrDown)':'url(#impArr)');
+    }
+    if(sel&&curGraph.nodeMap[sel]){
+      panel.hidden=false;
+      resizeEl.hidden=false;
+      syncPanelWidth();
+      panel.innerHTML=impactInspectorHtml(sel,rootKey,curGraph);
+    }else{
+      panel.hidden=true;
+      resizeEl.hidden=true;
+      panel.innerHTML='';
+    }
+  };
+  const updateEdgesFor=movedId=>{
+    for(const item of edgePaths){
+      if(!movedId||item.edge.from===movedId||item.edge.to===movedId){
+        const a=impState.positions[item.edge.from],b=impState.positions[item.edge.to];
+        if(a&&b)item.el.setAttribute('d',canvasEdgePath(a,b,layoutInfo.W,layoutInfo.H));
+      }
+    }
+  };
+  const renderChips=()=>{
+    chipsEl.innerHTML=impGroups.map(g=>
+      '<button class="cv-chip '+(impState.groups.has(g.id)?'on':'')+'" data-imp-group="'+g.id+'"><span class="dot" style="background:'+g.color+'"></span>'+esc(g.label)+'</button>'
+    ).join('');
+  };
+  const rebuild=(resetLayout=false,shouldFit=false)=>{
+    curGraph=buildImpactGraph(rootKey);
+    if(impState.selected&&!curGraph.nodeMap[impState.selected])impState.selected=rootKey;
+    layoutInfo=computeImpactLayout(rootKey,curGraph.nodesList,curGraph.edgesList,resetLayout);
+    const affected=curGraph.nodesList.length-1;
+    statsEl.textContent=affected+' nút bị ảnh hưởng (trên tổng '+curGraph.downstream.size+') · '+curGraph.edgesList.length+' liên kết';
+    lanesEl.innerHTML=layoutInfo.lanes.map(l=>
+      '<div class="cv-lane" style="left:'+l.x+'px;border-color:'+l.color+'55;color:'+l.color+'">'+esc(l.label)+'</div>'
+    ).join('');
+    svgEl.innerHTML='<defs>'+
+      '<marker id="impArr" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 z" fill="#94a3b8"/></marker>'+
+      '<marker id="impArrUp" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 z" fill="#2563eb"/></marker>'+
+      '<marker id="impArrDown" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 z" fill="#0d9488"/></marker>'+
+      '</defs>';
+    edgePaths=[];
+    const frag=document.createDocumentFragment();
+    for(const e of curGraph.edgesList){
+      const a=impState.positions[e.from],b=impState.positions[e.to];
+      if(!a||!b)continue;
+      const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+      p.setAttribute('class','cv-edge');
+      p.setAttribute('d',canvasEdgePath(a,b,layoutInfo.W,layoutInfo.H));
+      p.setAttribute('marker-end','url(#impArr)');
+      frag.appendChild(p);
+      edgePaths.push({edge:e,el:p});
+    }
+    svgEl.appendChild(frag);
+    nodesEl.innerHTML=curGraph.nodesList.map(n=>{
+      const p=impState.positions[n.id],grp=impGroupMap[n.group];
+      return '<div class="cv-node" data-id="'+esc(n.id)+'" style="left:'+p.x+'px;top:'+p.y+'px;--c:'+grp.color+'">'+
+        '<div class="cv-node-top"><span class="cv-tag">'+esc(n.id===rootKey?'Điểm bắt đầu':grp.label)+'</span><span class="cv-badge">'+esc(n.badge)+'</span></div>'+
+        '<div class="cv-name" title="'+esc(n.label)+'">'+esc(n.label)+'</div>'+
+        '<div class="cv-sub">'+esc(n.sub)+'</div></div>';
+    }).join('');
+    renderChips();
+    updateSelectionStyles();
+    if(shouldFit)fitView();
+    else applyTransform();
+  };
+
+  let resizing=null;
+  resizeEl.onpointerdown=e=>{
+    e.stopPropagation();e.preventDefault();
+    resizing={sx:e.clientX,sw:panel.getBoundingClientRect().width};
+    resizeEl.classList.add('active');
+    resizeEl.setPointerCapture(e.pointerId);
+  };
+  resizeEl.onpointermove=e=>{
+    if(!resizing)return;
+    const maxW=Math.round(stage.parentElement.getBoundingClientRect().width*0.82);
+    impState.wide=false;
+    impState.panelWidth=Math.max(300,Math.min(maxW,Math.round(resizing.sw+(resizing.sx-e.clientX))));
+    syncPanelWidth();
+    const wideBtn=panel.querySelector('[data-imp-action="wide"]');
+    if(wideBtn)wideBtn.textContent='⤢';
+  };
+  const endResize=()=>{if(!resizing)return;resizing=null;resizeEl.classList.remove('active')};
+  resizeEl.onpointerup=endResize;
+  resizeEl.onpointercancel=endResize;
+
+  let interaction=null;
+  stage.onpointerdown=e=>{
+    if(e.target.closest('.cv-controls'))return;
+    const cardEl=e.target.closest('.cv-node');
+    if(cardEl&&!spaceDown&&e.button===0){
+      const id=cardEl.dataset.id,p=impState.positions[id];
+      interaction={type:'drag',id,el:cardEl,sx:e.clientX,sy:e.clientY,ox:p.x,oy:p.y,moved:false};
+      cardEl.setPointerCapture(e.pointerId);
+    }else if(e.button===0||e.button===1){
+      interaction={type:'pan',sx:e.clientX,sy:e.clientY,otx:impState.tx,oty:impState.ty,moved:false};
+      stage.classList.add('panning');
+      stage.setPointerCapture(e.pointerId);
+    }
+  };
+  stage.onpointermove=e=>{
+    if(!interaction)return;
+    const dx=e.clientX-interaction.sx,dy=e.clientY-interaction.sy;
+    if(Math.hypot(dx,dy)>4)interaction.moved=true;
+    if(interaction.type==='pan'){
+      impState.tx=interaction.otx+dx;
+      impState.ty=interaction.oty+dy;
+      applyTransform();
+    }else if(interaction.type==='drag'&&interaction.moved){
+      interaction.el.classList.add('dragging');
+      const nx=Math.round(interaction.ox+dx/impState.scale);
+      const ny=Math.round(interaction.oy+dy/impState.scale);
+      impState.positions[interaction.id]={x:nx,y:ny};
+      interaction.el.style.left=nx+'px';
+      interaction.el.style.top=ny+'px';
+      updateEdgesFor(interaction.id);
+    }
+  };
+  const endPointer=()=>{
+    if(!interaction)return;
+    const act=interaction;
+    interaction=null;
+    stage.classList.remove('panning');
+    if(act.type==='drag'){
+      act.el.classList.remove('dragging');
+      if(!act.moved){impState.selected=act.id;updateSelectionStyles()}
+    }else if(act.type==='pan'&&!act.moved){
+      if(impState.selected){impState.selected=null;updateSelectionStyles()}
+    }
+  };
+  stage.onpointerup=endPointer;
+  stage.onpointercancel=endPointer;
+  stage.ondblclick=e=>{
+    const cardEl=e.target.closest('.cv-node');
+    if(cardEl)centerOn(cardEl.dataset.id,1.0);
+  };
+  stage.addEventListener('wheel',e=>{
+    e.preventDefault();
+    const r=stage.getBoundingClientRect();
+    zoomAt(e.deltaY<0?1.12:1/1.12,e.clientX-r.left,e.clientY-r.top);
+  },{passive:false});
+
+  $('impDepth').onchange=e=>{impState.maxDepth=+e.target.value;impState.positions={};rebuild(true,true)};
+  chipsEl.onclick=e=>{
+    const btnEl=e.target.closest('[data-imp-group]');
+    if(!btnEl)return;
+    const gid=btnEl.dataset.impGroup;
+    if(impState.groups.has(gid)){if(impState.groups.size>1)impState.groups.delete(gid)}
+    else impState.groups.add(gid);
+    impState.positions={};
+    rebuild(true,true);
+  };
+  $('impZoomIn').onclick=()=>{const r=stage.getBoundingClientRect();zoomAt(1.22,r.width/2,r.height/2)};
+  $('impZoomOut').onclick=()=>{const r=stage.getBoundingClientRect();zoomAt(1/1.22,r.width/2,r.height/2)};
+  $('impFit').onclick=()=>fitView();
+  $('impReset').onclick=()=>{impState.positions={};rebuild(true,true)};
+
+  panel.onclick=e=>{
+    const act=e.target.closest('[data-imp-action]')?.dataset.impAction;
+    if(act==='wide'){
+      impState.wide=!impState.wide;
+      syncPanelWidth();
+      const wideBtn=panel.querySelector('[data-imp-action="wide"]');
+      if(wideBtn)wideBtn.textContent=impState.wide?'⤡':'⤢';
+      return;
+    }
+    if(act==='close'){impState.selected=null;updateSelectionStyles();return}
+    const target=e.target.closest('[data-imp-jump]')?.dataset.impJump;
+    if(target&&curGraph.nodeMap[target]){
+      impState.selected=target;
+      updateSelectionStyles();
+      centerOn(target,0.92);
+    }
+  };
+
+  const renderSearch=()=>{
+    const q=searchEl.value.trim().toLowerCase();
+    if(!q){menuEl.hidden=true;return}
+    const hits=[];
+    for(const k of ids){
+      const n=nodes[k];
+      if(impState.kind!=='all'&&impKindGroup(n)!==impState.kind)continue;
+      const t=(title(k)||'').toLowerCase();
+      const hay=((names[k]||'')+' '+k+' '+n.path+' '+(n.route||'')).toLowerCase();
+      const rank=t===q?0:t.startsWith(q)?1:t.includes(q)?2:hay.includes(q)?3:4;
+      if(rank<4)hits.push({k,rank});
+    }
+    hits.sort((a,b)=>a.rank-b.rank||(names[a.k]||a.k).localeCompare(names[b.k]||b.k));
+    menuEl.innerHTML=hits.slice(0,24).map(({k})=>
+      '<button data-imp-pick="'+esc(k)+'"><strong>'+esc(names[k]||k)+'</strong><small>'+esc(nodes[k].kind)+' · '+esc(nodes[k].path.split('/').pop())+'</small></button>'
+    ).join('')||'<small style="padding:6px 8px;display:block">Không tìm thấy đối tượng phù hợp.</small>';
+    menuEl.hidden=false;
+  };
+  $('impPick').onchange=e=>{if(e.target.value)location.hash='impact/'+encodeURIComponent(e.target.value)};
+  kindPills.onclick=e=>{
+    const b=e.target.closest('[data-imp-kind]');
+    if(!b)return;
+    impState.kind=b.dataset.impKind;
+    for(const p of kindPills.querySelectorAll('.dq-pill'))p.classList.toggle('on',p===b);
+    $('impPick').innerHTML=impSelectOptionsHtml(rootKey);
+    if(searchEl.value.trim())renderSearch();
+  };
+  searchEl.oninput=renderSearch;
+  searchEl.onkeydown=e=>{
+    if(e.key==='Enter')menuEl.querySelector('[data-imp-pick]')?.click();
+    if(e.key==='Escape'){menuEl.hidden=true;searchEl.blur()}
+  };
+  menuEl.onclick=e=>{
+    const b=e.target.closest('[data-imp-pick]');
+    if(b){menuEl.hidden=true;location.hash='impact/'+encodeURIComponent(b.dataset.impPick)}
+  };
+
+  const onKeyDown=e=>{
+    if($('study').hidden||e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+    if(e.code==='Space'){spaceDown=true;stage.style.cursor='grab'}
+    else if(e.key==='='||e.key==='+'){const r=stage.getBoundingClientRect();zoomAt(1.2,r.width/2,r.height/2)}
+    else if(e.key==='-'){const r=stage.getBoundingClientRect();zoomAt(1/1.2,r.width/2,r.height/2)}
+    else if(e.key==='0'){fitView()}
+    else if(e.key==='Escape'&&impState.selected){impState.selected=null;updateSelectionStyles()}
+  };
+  const onKeyUp=e=>{if(e.code==='Space'){spaceDown=false;stage.style.cursor=''}};
+  const onDocClick=e=>{if(!e.target.closest('.imp-search-wrap'))menuEl.hidden=true};
+  window.addEventListener('keydown',onKeyDown);
+  window.addEventListener('keyup',onKeyUp);
+  document.addEventListener('click',onDocClick);
+  impState.cleanup=()=>{
+    window.removeEventListener('keydown',onKeyDown);
+    window.removeEventListener('keyup',onKeyUp);
+    document.removeEventListener('click',onDocClick);
+  };
+
+  rebuild(Object.keys(impState.positions).length===0,true);
 }
 const columnNotes={
   order_id:'Khóa đơn hàng',order_number:'Mã đơn hiển thị',customer_id:'Khách hàng',created_at:'Thời điểm tạo',
@@ -189,32 +734,128 @@ function columnNote(c){
   const prefix={id:'Mã',key:'Khóa',at:'Thời điểm',vnd:'Giá trị VND',snapshot:'Giá trị lưu tại giao dịch',date:'Ngày'};
   return prefix[suffix]?prefix[suffix]+' · '+base:'Chưa có chú giải riêng';
 }
-function ruleCard(r){
-  const [dimension,condition]=ruleText[r.rule]||['Chưa phân loại','Đọc điều kiện vi phạm trong mã kiểm tra.'];
-  return card('<small>'+dimension+'</small><h3>'+esc(r.rule+' · '+r.column)+'</h3>'+paragraph(condition)+
-    r.models.map(m=>nav('catalog',m,title(m),'btn')).join('')+' '+source(r.path,'Khai báo L'+r.line,r.line)+
-    metrics.filter(m=>viewInputs(m.split('.')[0]).some(v=>r.models.includes(gold(v)))).map(m=>nav('kpi',m,m,'btn')).join('')+
-    (r.rule==='matches_bronze'?' · '+source('dbt/tests/generic/matches_bronze.sql','SQL'):''));
-}
+const dqBizGuide={
+  sales_marts_agree:{
+    title:'Khớp doanh thu & hoàn tiền giữa các mart',
+    desc:'Đối chiếu doanh thu, tiền hoàn và giá vốn hàng trả về kho giữa fact_order_item, fact_order, mart_sales_daily, mart_product_sales_daily và refunds (cả tổng toàn chuỗi lẫn từng nhóm ngày hoàn × kênh × cửa hàng).'
+  },
+  orders_match_silver:{
+    title:'Khớp số đơn & giá trị đặt hàng từ Silver lên Gold',
+    desc:'Đảm bảo tổng số đơn và tổng total_vnd của silver.orders, fact_order và mart_orders_daily khớp nhau tuyệt đối.'
+  },
+  discount_allocation_conserves:{
+    title:'Bảo toàn tiền giảm giá khi chia xuống từng dòng hàng',
+    desc:'Tổng allocated_discount_vnd của các dòng trong fact_order_item phải bằng đúng tiền giảm giá của đơn trong fact_order, không thất thoát do làm tròn VND.'
+  },
+  inventory_matches_ledger:{
+    title:'Khớp tồn kho cuối ngày với sổ biến động kho',
+    desc:'Số dư closing_qty tại ngày hiện hành trong fact_inventory_daily phải bằng đúng tổng biến động quantity_delta cộng dồn từ silver.inventory_transactions theo từng vị trí × biến thể.'
+  },
+  inventory_daily_grain:{
+    title:'Không trùng dòng tồn kho theo ngày & vị trí',
+    desc:'Mỗi tổ hợp (inventory_date, location_type, store_key, variant_key) trong fact_inventory_daily chỉ xuất hiện duy nhất 1 dòng.'
+  }
+};
+const dqState={rule:'all',q:''};
 function quality(key){
-  if(!keys.includes(key))key='';
-  const list=rules.filter(r=>!key||r.models.includes(key));
-  const dimensions=['Đầy đủ','Duy nhất','Hợp lệ','Nhất quán','Chính xác','Kịp thời'];
-  const coverage=keys.filter(k=>['Gold','Silver'].includes(nodes[k].kind)).map(k=>{
+  const sgKeys=keys.filter(k=>['Silver','Gold'].includes(nodes[k].kind));
+  if(!sgKeys.includes(key))key='';
+  const allBiz=rules.filter(r=>r.column==='Liên bảng');
+  const allYaml=rules.filter(r=>r.column!=='Liên bảng');
+  const silverCount=allYaml.filter(r=>r.rule==='matches_bronze').length;
+  const goldYamlCount=allYaml.filter(r=>r.rule!=='matches_bronze').length;
+  const bizRules=allBiz.filter(r=>!key||r.models.includes(key));
+  const yamlRules=allYaml.filter(r=>!key||r.models.includes(key));
+
+  const gates='<div class="dq-gates">'+
+    card('<small>Chốt 1 · Khởi tạo</small><strong>reconcile</strong><p>Đối soát số dòng, tổng tiền và sổ kho giữa nguồn với Staging trước khi ghi Bronze.</p>'+source('lakehouse.oltp.reconcile.reconcile_table','Xem mã đối soát')).replace('class="box"','class="box dq-gate"')+
+    card('<small>Chốt 2 · Tầng Silver</small><strong>'+silverCount+' bảng</strong><p>Kiểm tra matches_bronze để đảm bảo tập khóa Silver khớp 100% với Bronze.</p>'+source('dbt/tests/generic/matches_bronze.sql','Xem SQL kiểm tra')).replace('class="box"','class="box dq-gate"')+
+    card('<small>Chốt 3 · Khóa &amp; giá trị Gold</small><strong>'+goldYamlCount+' phép kiểm</strong><p>Kiểm tra unique, not_null và accepted_values trên khóa chính và nhóm trạng thái.</p>'+source('dbt/models/oltp/gold.yml','Mở gold.yml')).replace('class="box"','class="box dq-gate"')+
+    card('<small>Chốt 4 · Nghiệp vụ Gold</small><strong>'+allBiz.length+' test liên bảng</strong><p>Chạy mức error sau khi dựng Gold; sai lệch sẽ chặn công bố publish_gold.</p>'+source('tasks.dbt.gold_task_group','Xem gate công bố')).replace('class="box"','class="box dq-gate"')+
+  '</div>';
+
+  const filterBar='<div class="dq-bar">'+
+    pick('quality',['',...sgKeys],key,k=>k?names[k]:'Tất cả model Silver & Gold')+
+    (key?nav('quality','','Xem tất cả','btn')+nav('catalog',key,'Xem trên sơ đồ','btn'):'')+
+  '</div>';
+
+  const bizSection=bizRules.length?'<h2>Kiểm tra nghiệp vụ liên bảng ('+bizRules.length+')</h2><div class="dq-biz-grid">'+
+    bizRules.map(r=>{
+      const [dimension,fallback]=ruleText[r.rule]||['Chưa phân loại','Đọc điều kiện vi phạm trong mã kiểm tra.'];
+      const guide=dqBizGuide[r.rule]||{title:r.rule,desc:fallback};
+      return '<div class="box dq-biz-card">'+
+        '<div class="dq-biz-head"><span class="pill">'+esc(dimension)+'</span><span class="dq-badge-err">chặn publish_gold</span></div>'+
+        '<h3>'+esc(guide.title)+'</h3>'+
+        '<div><code>'+esc(r.rule)+'</code></div>'+
+        '<p>'+esc(guide.desc)+'</p>'+
+        '<div class="dq-biz-foot">'+r.models.map(m=>nav('catalog',m,title(m),'btn')).join('')+source(r.path,'Mở SQL',1)+'</div>'+
+      '</div>';
+    }).join('')+'</div>':'';
+
+  const ruleTypes=['all',...new Set(yamlRules.map(r=>r.rule))];
+  const activeRule=ruleTypes.includes(dqState.rule)?dqState.rule:'all';
+  const pills='<div class="dq-pills" id="dqPills">'+ruleTypes.map(rt=>{
+    const count=rt==='all'?yamlRules.length:yamlRules.filter(r=>r.rule===rt).length;
+    return '<button class="dq-pill'+(activeRule===rt?' on':'')+'" data-dq-rule="'+esc(rt)+'">'+(rt==='all'?'Tất cả':esc(rt))+' ('+count+')</button>';
+  }).join('')+'</div>';
+
+  const rowsHtml=yamlRules.map(r=>{
+    const [,meaning]=ruleText[r.rule]||['','Đọc điều kiện vi phạm trong mã kiểm tra.'];
+    const model=r.models[0];
+    const shortFile=r.path.split('/').pop();
+    const searchStr=(title(model)+' '+r.column+' '+r.rule+' '+meaning).toLowerCase();
+    return '<tr data-rule="'+esc(r.rule)+'" data-search="'+esc(searchStr)+'">'+
+      '<td>'+nav('catalog',model,title(model))+'</td>'+
+      '<td><code>'+esc(r.column)+'</code></td>'+
+      '<td><span class="pill">'+esc(r.rule)+'</span> <small class="mute">'+esc(meaning)+'</small></td>'+
+      '<td>'+source(r.path,shortFile+' L'+r.line,r.line)+(r.rule==='matches_bronze'?' · '+source('dbt/tests/generic/matches_bronze.sql','SQL'):'')+'</td>'+
+    '</tr>';
+  }).join('');
+
+  const yamlSection='<h2>Kiểm tra theo model &amp; cột (<span id="dqCount">'+yamlRules.length+'</span>/'+yamlRules.length+')</h2>'+
+    '<div class="dq-bar">'+pills+'<input id="dqSearch" type="search" value="'+esc(dqState.q)+'" placeholder="Lọc theo model hoặc cột…"></div>'+
+    (yamlRules.length?'<table class="dq-table" id="dqTable"><thead><tr><th>Model</th><th>Cột</th><th>Quy tắc</th><th>Khai báo</th></tr></thead><tbody>'+rowsHtml+'</tbody></table>':paragraph('Không có kiểm tra YAML trực tiếp cho model này.'));
+
+  const dimensions=['Đầy đủ','Duy nhất','Hợp lệ','Nhất quán'];
+  const coverage=sgKeys.map(k=>{
     const matches=rules.filter(r=>r.models.includes(k));
     return [nav('quality',k,title(k)),...dimensions.map(d=>{
       const count=matches.filter(r=>ruleText[r.rule]?.[0]===d).length;
       return count||'—';
     })];
   });
-  const gaps=keys.filter(k=>['Gold','Silver'].includes(nodes[k].kind)&&!rules.some(r=>r.models.includes(k)));
-  return pick('quality',['',...keys],key,k=>k?names[k]:'Tất cả bảng')+
-    paragraph('Phạm vi gồm YAML Silver, Gold và SQL kiểm tra liên bảng. Vi phạm mức error làm task dbt tương ứng thất bại và chặn publish phụ thuộc. Đây là khai báo tĩnh. Chưa đo độ đúng thực tế hay độ trễ.')+
-    source('tasks.dbt.gold_task_group','Xem gate công bố')+' · '+source('lakehouse.oltp.reconcile.reconcile_table','Đối soát nguồn lúc init')+
-    fold('Ma trận kiểm tra theo model',paragraph('Số phép kiểm trực tiếp được phát hiện theo từng chiều. Dấu — nghĩa là chưa xác minh được quy tắc trong phạm vi quét.')+
+  const gaps=sgKeys.filter(k=>!rules.some(r=>r.models.includes(k)));
+  return paragraph('Phạm vi quét gồm đối soát lúc Init, kiểm tra YAML Silver/Gold và 5 phép kiểm SQL liên bảng. Đây là khai báo tĩnh; dữ liệu thực tế chỉ được xác nhận khi Airflow chạy thành công.')+
+    gates+filterBar+bizSection+yamlSection+
+    fold('Ma trận phủ theo 4 chiều kiểm tra',paragraph('Hai chiều Chính xác thực tế và Kịp thời phụ thuộc dữ liệu lúc chạy nên không nằm trong phạm vi khai báo dbt tĩnh. Dấu — nghĩa là chưa có quy tắc trực tiếp.')+
       table(['Model',...dimensions],coverage))+
-    fold('Model chưa thấy test trực tiếp · '+gaps.length,gaps.map(k=>nav('catalog',k,title(k),'btn')).join(''))+
-    '<h2>'+list.length+' phép kiểm liên quan</h2>'+list.map(ruleCard).join('');
+    fold('Model chưa thấy test trực tiếp · '+gaps.length,gaps.map(k=>nav('catalog',k,title(k),'btn')).join(''));
+}
+function mountQuality(){
+  const tableEl=$('dqTable'),pillsEl=$('dqPills'),searchEl=$('dqSearch'),countEl=$('dqCount');
+  if(!tableEl||!pillsEl||!searchEl)return;
+  const apply=()=>{
+    const q=dqState.q.trim().toLowerCase();
+    const rule=pillsEl.querySelector('.dq-pill.on')?.dataset.dqRule||'all';
+    let shown=0;
+    for(const tr of tableEl.querySelectorAll('tbody tr')){
+      const matchRule=rule==='all'||tr.dataset.rule===rule;
+      const matchQ=!q||tr.dataset.search.includes(q);
+      const visible=matchRule&&matchQ;
+      tr.hidden=!visible;
+      if(visible)shown++;
+    }
+    if(countEl)countEl.textContent=shown;
+  };
+  pillsEl.onclick=e=>{
+    const b=e.target.closest('[data-dq-rule]');
+    if(!b)return;
+    dqState.rule=b.dataset.dqRule;
+    for(const p of pillsEl.querySelectorAll('.dq-pill'))p.classList.toggle('on',p===b);
+    apply();
+  };
+  searchEl.oninput=()=>{dqState.q=searchEl.value;apply()};
+  apply();
 }
 const kpiCategories=[
   {id:'revenue',label:'Doanh thu & Lợi nhuận',datasets:['sales','products','product_analysis','profit_bridge','refunds']},
@@ -1456,6 +2097,7 @@ function mountCanvas(focusKey){
 }
 function showPage(){
   if(canvasState.cleanup){canvasState.cleanup();canvasState.cleanup=null}
+  if(impState.cleanup){impState.cleanup();impState.cleanup=null}
   let [page,value='']=location.hash.slice(1).split('/');
   let key='';
   try{key=decodeURIComponent(value)}catch{key=''}
@@ -1469,16 +2111,17 @@ function showPage(){
     (groups[id]?'<small>'+groups[id]+'</small>':'')+nav(id,'',label,id===page?'active':'')).join('');
   const views={architecture:studyPage,business:studyPage,recovery:drill,impact:inspect,
     catalog:canvasPage,quality:()=>quality(key),kpi,health};
-  $('study').classList.toggle('canvas-mode',page==='catalog');
-  $('study').innerHTML=(page==='catalog'?'':'<span class="label">'+esc(groups[page]||'D&K · Code Atlas')+'</span><h1>'+pages[page]+'</h1>')+
+  $('study').classList.toggle('canvas-mode',page==='catalog'||page==='impact');
+  $('study').innerHTML=(page==='catalog'||page==='impact'?'':'<span class="label">'+esc(groups[page]||'D&K · Code Atlas')+'</span><h1>'+pages[page]+'</h1>')+
     (outdated.length?paragraph('Cấu hình BI đã thay đổi. Chạy export_bi.py rồi dựng lại Atlas trước khi dùng quan hệ Superset.'):'')+views[page](page,key);
   if(page==='catalog')mountCanvas(key);
   if(page==='kpi')mountKpi();
+  if(page==='quality')mountQuality();
+  if(page==='impact')mountImpact(key);
   window.scrollTo(0,0);
 }
 $('study').onchange=e=>{
   const input=e.target;
   if(input.dataset.page)location.hash=input.dataset.page+'/'+encodeURIComponent(input.value);
-  if(input.id==='historyMode'){historical=input.checked;showPage()}
 };
 $('home').onclick=()=>{location.hash='architecture'};
