@@ -1,11 +1,11 @@
 const {catalog,bi,tests,terms,stale,outdated}=graph.atlas;
 const pages={
   architecture:'Kiến trúc hệ thống',business:'Luồng nghiệp vụ',
-  lineage:'Truy vết dữ liệu',catalog:'Danh mục bảng',kpi:'Từ điển KPI',
+  catalog:'Danh mục bảng',kpi:'Từ điển KPI',
   quality:'Chất lượng dữ liệu',impact:'Phạm vi ảnh hưởng',recovery:'Sự cố và phục hồi',
   health:'Sức khỏe Atlas',code:'Bản đồ mã nguồn'
 };
-const groups={architecture:'Học hệ thống',lineage:'Dữ liệu',quality:'Kiểm tra và vận hành',health:'Công cụ'};
+const groups={architecture:'Học hệ thống',catalog:'Dữ liệu',quality:'Kiểm tra và vận hành',health:'Công cụ'};
 const nav=(page,key,text,style='')=>'<a class="'+style+'" href="#'+page+'/'+encodeURIComponent(key)+'">'+esc(text)+'</a>';
 const source=(key,text,line=0)=>btn(key,esc(text||title(key)),'atlasLink',line);
 const card=html=>'<div class="box">'+html+'</div>';
@@ -54,7 +54,7 @@ function studyPage(page,key){
   const introduction=page==='architecture'?'Bắt đầu với một đơn hàng. Chọn từng tệp để xem mã, rồi dùng nút quay lại của trình duyệt để tiếp tục.':'Chọn một kịch bản để theo dấu điều kiện, thay đổi dữ liệu và điểm cần đối chiếu.';
   return paragraph(introduction)+tabs(page,Object.keys(group),key)+numbered(group[key].map(([name,text,id])=>
     '<h3>'+esc(name)+'</h3>'+paragraph(text)+source(id,nodes[id].route||nodes[id].path+' · '+title(id))+
-    ' · '+nav('impact',id,'Ảnh hưởng')+(catalog[id]?' · '+nav('lineage',id,'Truy vết'):'')));
+    ' · '+nav('impact',id,'Ảnh hưởng')+(catalog[id]?' · '+nav('catalog',id,'Danh mục bảng'):'')));
 }
 function drill(page,key){
   const list=failures;
@@ -144,11 +144,11 @@ function pathsPanel(start,results,impact){
     const trail=[esc(names[start]),...path.map(([id,reason])=>'<small> → '+esc(reason)+' → </small>'+esc(names[id]))];
     const target=nodes[key]?source(key,'Mở mã'):key.startsWith('test:')?nav('quality','','Xem kiểm tra'):source(key.startsWith('view:')?publish:'retail','Cấu hình');
     return card('<h3>'+esc(names[key])+'</h3>'+paragraph(path.length===1?'Trực tiếp':'Gián tiếp · '+path.length+' liên kết')+
-      trail.join('')+'<p>'+target+(catalog[key]?' · '+nav(impact?'impact':'lineage',key,'Chọn làm điểm đầu'):'')+'</p>');
+      trail.join('')+'<p>'+target+(catalog[key]?' · '+nav('impact',key,'Chọn làm điểm đầu'):'')+'</p>');
   }).join(''))).join('')||paragraph('Chưa tìm thấy đường phụ thuộc trong phạm vi đã quét.');
 }
 function linksFor(key){
-  return '<div class="row">'+source(key,'Mở mã nguồn')+['catalog','lineage','impact','quality'].map(page=>
+  return '<div class="row">'+source(key,'Mở mã nguồn')+['catalog','impact','quality'].map(page=>
     nav(page,key,pages[page],'btn')).join('')+'</div>';
 }
 function inspect(page,key){
@@ -538,7 +538,7 @@ function canvasInspectorHtml(id,model,edgesList){
   body+='<button class="btn '+(canvasState.isolate?'on':'')+'" data-cv-action="isolate">'+(canvasState.isolate?'Hiện toàn bộ':'Chỉ hiện nhánh này')+'</button>';
   if(nodes[id])body+=source(id,'Mở mã nguồn')+' ';
   if(catalog[id]){
-    body+=nav('lineage',id,'Truy vết','btn')+nav('impact',id,'Ảnh hưởng','btn')+nav('quality',id,'Chất lượng','btn');
+    body+=nav('impact',id,'Ảnh hưởng','btn')+nav('quality',id,'Chất lượng','btn');
   }else if(id.startsWith('board:')||id.startsWith('ds:')){
     body+=source('retail','Mã Superset');
   }
@@ -553,8 +553,11 @@ function canvasInspectorHtml(id,model,edgesList){
     body+='<h3>Biểu đồ ('+charts.length+')</h3><table class="cv-cols"><thead><tr><th>Biểu đồ</th><th>Dataset</th></tr></thead><tbody>'+
       charts.map(([t,d])=>'<tr><td>'+esc(t)+'</td><td><button class="cv-rel" data-cv-jump="ds:'+esc(d)+'">'+esc(d)+'</button></td></tr>').join('')+'</tbody></table>';
   }else if(id.startsWith('ds:')){
-    const d=bi.datasets[id.slice(3)];
+    const dsName=id.slice(3),d=bi.datasets[dsName];
     body+='<p><strong>Superset Dataset</strong> · Cột ngày: <code>'+esc(d.date)+'</code></p>';
+    if(['inventory','store_inventory'].includes(dsName)){
+      body+='<p><small>Khi đặt <code>SUPERSET_HISTORY_END</code>, Superset tính lại tồn kho tại ngày chốt từ <code>fact_inventory_daily</code> (+ <code>dim_store</code>, <code>dim_variant</code>, <code>dim_product</code>) thay vì đọc <code>mart_inventory_current</code>.</small></p>';
+    }
     body+='<h3>Nguồn Gold ('+uniq(upDirect).length+')</h3><div class="cv-rel-list">'+relChips(upDirect)+'</div>';
     body+='<h3>Dashboard dùng ('+uniq(downDirect).length+')</h3><div class="cv-rel-list">'+relChips(downDirect)+'</div>';
     const ms=Object.entries(d.metrics);
@@ -582,6 +585,11 @@ function canvasInspectorHtml(id,model,edgesList){
     body+='<p><strong>'+(root?'Một dòng theo khóa nguồn ':'Một dòng theo khóa hoặc nhóm ')+'</strong><code>'+esc(grain||'chưa xác định')+'</code></p>';
     body+='<p>'+esc(mode)+'</p>';
     if(spec)body+='<p>'+source('bronze.'+n.name,'TableSpec')+' · '+source('postgres.'+n.name,'DDL gốc')+'</p>';
+    const tasks=(incoming[id]||[]).filter(e=>e[2]==='Chọn').map(e=>source(e[0],e[0])).join(' · ');
+    const load=spec?source(dag('init'))+' · '+source(dag(spec.full?'full_daily':'incremental_daily'))+' · '+
+      source('tasks.oltp.staging_'+(spec.full?'full':'incremental'))+' · '+source(extract):'';
+    const runs=[tasks,load].filter(Boolean).join(' · ');
+    if(runs)body+='<p><strong>Điều phối:</strong> '+runs+'</p>';
     body+='<h3>Đầu vào trực tiếp ('+uniq(upDirect).length+')</h3><div class="cv-rel-list">'+relChips(upDirect)+'</div>';
     body+='<h3>Đầu ra trực tiếp ('+uniq(downDirect).length+')</h3><div class="cv-rel-list">'+relChips(downDirect)+'</div>';
     const mRules=rules.filter(r=>r.models.includes(id));
@@ -981,7 +989,7 @@ function showPage(){
   let [page,value='']=location.hash.slice(1).split('/');
   let key='';
   try{key=decodeURIComponent(value)}catch{key=''}
-  if(page==='canvas')page='catalog';
+  if(page==='canvas'||page==='lineage')page='catalog';
   if(!Object.hasOwn(pages,page))page='architecture';
   if(page==='code'){
     location.replace('#'+encodeURIComponent(JSON.stringify([flow,current||'tasks.oltp.staging_full',0])));
@@ -989,7 +997,7 @@ function showPage(){
   }
   $('menu').innerHTML=Object.entries(pages).map(([id,label])=>
     (groups[id]?'<small>'+groups[id]+'</small>':'')+nav(id,'',label,id===page?'active':'')).join('');
-  const views={architecture:studyPage,business:studyPage,recovery:drill,lineage:inspect,impact:inspect,
+  const views={architecture:studyPage,business:studyPage,recovery:drill,impact:inspect,
     catalog:canvasPage,quality:()=>quality(key),kpi:()=>kpi(key),health};
   $('study').classList.toggle('canvas-mode',page==='catalog');
   $('study').innerHTML=(page==='catalog'?'':'<span class="label">'+esc(groups[page]||'D&K · Code Atlas')+'</span><h1>'+pages[page]+'</h1>')+

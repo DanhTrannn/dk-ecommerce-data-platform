@@ -350,7 +350,7 @@ function render(){
   $('where').textContent=n.path+'  ·  L'+n.start+'–'+n.end;
   $('file').onclick=()=>go(fileKeys[0],n.start);
   $('focus').innerHTML='<div class="label">Đang xem · '+esc(n.kind)+'</div><b>'+esc(n.name)+'</b><small>'+esc(n.path.split('/').pop())+' · L'+n.start+'</small><p>'+esc(n.purpose||n.doc.split('\n')[0]||n.route||'')+'</p>';
-  $('where').insertAdjacentHTML('beforeend',' · '+nav('impact',current,'Xem ảnh hưởng')+(catalog[current]?' · '+nav('lineage',current,'Truy vết dữ liệu'):''));
+  $('where').insertAdjacentHTML('beforeend',' · '+nav('impact',current,'Xem ảnh hưởng')+(catalog[current]?' · '+nav('catalog',current,'Danh mục bảng'):''));
   diagram();trace();
   const other=n.other||[],links=outgoing[current];
   let detail=n.purpose?functionGuide(n):'<h2>Chi tiết '+esc(n.name)+'</h2><p>'+esc(n.doc)+'</p>';
