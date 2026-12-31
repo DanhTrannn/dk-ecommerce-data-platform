@@ -17,7 +17,7 @@
     <br />
     <a href="#getting-started">Getting Started</a>
     &middot;
-    <a href="docs/FINAL_REPORT_V2.md">Final Report</a>
+    <a href="docs/FINAL_REPORT.md">Final Report</a>
   </p>
 </div>
 
@@ -41,7 +41,6 @@
     <li><a href="#usage">Usage</a></li>
     <li><a href="#project-structure">Project Structure</a></li>
     <li><a href="#documentation">Documentation</a></li>
-    <li><a href="#roadmap">Roadmap</a></li>
     <li><a href="#license">License</a></li>
     <li><a href="#authors">Authors</a></li>
   </ol>
@@ -121,7 +120,7 @@ The first start provisions access in Streamlit, then the full stack runs with `m
    make up SERVICES=platform-app
    ```
 
-3. Open Streamlit at <http://127.0.0.1:8501> → **Quản trị quyền** and sign in as the bootstrap admin (`API_BOOTSTRAP_ADMIN_*`). `minio-init` already created the bucket and the storage account Polaris uses. Create the Polaris catalog, principals and roles, then assign principal credentials to workloads in **Cấp cho workload**. [Step-by-step guide](docs/LAKEHOUSE_ACCESS_SETUP.md)
+3. Open Streamlit at <http://127.0.0.1:8501> → **Quản trị quyền** and sign in as the bootstrap admin (`API_BOOTSTRAP_ADMIN_*`). `minio-init` already created the bucket and the storage account Polaris uses. Create the Polaris catalog, principals and roles, then assign principal credentials to workloads in **Cấp cho workload**. [Set up access and credentials in Streamlit](docs/SETUP.md#tạo-quyền-và-credential-trên-streamlit)
 
 4. Configure the PostgreSQL batch reader. For a fresh demo database, seed it and generate the `100k` history.
 
@@ -178,9 +177,9 @@ Console scenarios drive the source through the public API; each one feeds a Gold
 
 Dashboards read the current Gold tables through Trino. Business dashboards stop at `SUPERSET_HISTORY_END`, the last day of the generated history, so scenario runs after it show in Gold but not on them. [History cut-off](docs/SETUP.md#mốc-lịch-sử)
 
-[![Lakehouse access admin][access-gif]](docs/LAKEHOUSE_ACCESS_SETUP.md)
+[![Manage access in Streamlit][access-gif]](services/platform-app/README.md#quản-trị-quyền-trên-streamlit)
 
-The Console manages Polaris principals, roles and grants, issues credentials to each workload and records every change in an audit log. [Access setup](docs/LAKEHOUSE_ACCESS_SETUP.md)
+The Console manages Polaris principals, roles and grants, issues credentials to each workload and records every change in an audit log. [Streamlit access guide](services/platform-app/README.md#quản-trị-quyền-trên-streamlit)
 
 Development commands:
 
@@ -225,29 +224,14 @@ CI validates the Compose configuration, compiles the DAGs and runs Ruff. `make t
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data flow, access control, deployment |
 | [docs/DATA.md](docs/DATA.md) | Source, lakehouse layers, Gold models and KPIs, generator assumptions |
 | [docs/SETUP.md](docs/SETUP.md) | Environment, bootstrap, startup |
+| [docs/DEMO.md](docs/DEMO.md) | Demo guide |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Monitoring, troubleshooting, recovery, backups |
-| [docs/LAKEHOUSE_ACCESS_SETUP.md](docs/LAKEHOUSE_ACCESS_SETUP.md) | Step-by-step access setup in Streamlit |
+| [Streamlit access guide](services/platform-app/README.md#quản-trị-quyền-trên-streamlit) | Polaris principals, roles, grants and workload credentials |
 | [Superset access](docs/SETUP.md#superset-access-policy) | Account mapping, dashboard permissions, store-level RLS, and read-only SQL Lab |
-| [docs/FINAL_REPORT_V2.md](docs/FINAL_REPORT_V2.md) | Current thesis report, dashboard screenshots, and experimental evidence |
-| [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md) | Archived first edition of the report |
+| [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md) | Retail lakehouse design, implementation and `1m` results |
+| [docs/knowledge.md](docs/knowledge.md) | Study notes |
 
 Components: [platform-app](services/platform-app/README.md), [API](services/platform-app/src/platform_app/api/README.md), [generator](generator/README.md), [database](database/README.md).
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-<!-- ROADMAP -->
-## Roadmap
-
-- [x] Transactional source: FastAPI + PostgreSQL, 28 tables
-- [x] Synthetic history generator with research-backed presets
-- [x] OLTP pipeline: staging → Bronze → Silver → Gold, idempotent at every layer
-- [x] Soft-delete sync and approved source column changes
-- [x] Polaris access administration and per-workload credential vending
-- [x] Eight Superset dashboards (67 charts, 24 datasets) over the 14 OLTP Gold marts and Lakehouse/Bronze ops views, with role-based access and store-level RLS
-- [x] Eight console scenarios through the public API (delivery, cancellation, review, return, coupon, POS)
-- [x] Platform Ops dashboard (`bi_admin`, `bi_system_admin`) and one-screen Executive with month-over-month KPI cards and trend lines
-- [ ] Future work: streaming access-log ingestion and session funnel
-- [ ] HA, backup/restore and hardening for public deployment
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
