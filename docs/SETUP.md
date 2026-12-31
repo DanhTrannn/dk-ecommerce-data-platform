@@ -34,7 +34,7 @@ Compose dùng hostname nội bộ `postgres` và `trino`. API và Streamlit ch�
 
 ## 2. Khởi động
 
-Với môi trường mới, mở Console để cấp quyền, tạo tài khoản đọc nguồn bằng `make source-reader`, rồi dùng `make up` để mở toàn bộ stack. [Các bước cấp quyền](LAKEHOUSE_ACCESS_SETUP.md)
+Với môi trường mới, mở Console để cấp quyền, tạo tài khoản đọc nguồn bằng `make source-reader`, rồi dùng `make up` để mở toàn bộ stack. [Các bước cấp quyền](#tạo-quyền-và-credential-trên-streamlit)
 
 ```bash
 make up SERVICES=platform-app

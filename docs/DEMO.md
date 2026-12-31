@@ -78,7 +78,7 @@ SELECT count(*) AS orders, count(DISTINCT order_id) AS distinct_orders,
 FROM public.orders WHERE data_origin = 'synthetic';
 ```
 
-**Đối chiếu:** bản lịch sử trong [phụ lục báo cáo](FINAL_REPORT_V2.md) có 1.147.317 đơn và 4.218.889 dòng chi tiết. `1m` là quy mô đơn online kỳ vọng, còn có POS. Nếu khác, kiểm tra preset, kỳ và nguồn phát sinh trước khi so; không lấy kết quả kiểm bộ sinh thay cho kiểm tra pipeline.
+**Đối chiếu:** bản lịch sử trong [phụ lục báo cáo](FINAL_REPORT.md#phu-luc) có 1.147.317 đơn và 4.218.889 dòng chi tiết. `1m` là quy mô đơn online kỳ vọng, còn có POS. Nếu khác, kiểm tra preset, kỳ và nguồn phát sinh trước khi so; không lấy kết quả kiểm bộ sinh thay cho kiểm tra pipeline.
 
 **Nói:** “Bộ sinh ghi lịch sử vào nguồn. Phần tiếp theo tạo giao dịch qua API để kiểm tra đường ghi nghiệp vụ.”
 
@@ -260,7 +260,7 @@ SELECT order_id, _is_deleted, _deleted_at FROM lakehouse.silver.orders WHERE ord
 | Khắc phục | Trên bản sao, sau khi sửa nguyên nhân và không còn lượt ghi cạnh tranh | Chọn task lỗi → **Clear** → **Downstream**, xem trước danh sách tác vụ đúng kỳ, gồm kiểm tra và công bố; không chạy riêng bước publish |
 | Sau phục hồi | `gold.tests`, `gold.publish`, Trino và Superset | Mã mới, đơn đúng một lần, doanh thu đúng nhóm. Chạy lại cùng kỳ theo 07 không tăng KPI |
 
-**Số liệu dự phòng của ca nạp bù đã ghi nhận trên bản sao 1m:** đơn đến muộn 158.000 VND, trong đó 30.000 VND phí giao; doanh thu thuần tăng 128.000 VND đúng một lần. Không gán số này cho đơn mới tạo trên Console. [Lượt lỗi và chạy lại](../assets/report/verification-gold-recovery-airflow.png) · [nạp bù](../assets/report/verification-late-data-rebuild-airflow.png) · [đối soát trong phụ lục](FINAL_REPORT_V2.md).
+**Số liệu dự phòng của ca nạp bù đã ghi nhận trên bản sao 1m:** đơn đến muộn 158.000 VND, trong đó 30.000 VND phí giao; doanh thu thuần tăng 128.000 VND đúng một lần. Không gán số này cho đơn mới tạo trên Console. [Lượt lỗi và chạy lại](../assets/report/verification-gold-recovery-airflow.png) · [nạp bù](../assets/report/verification-late-data-rebuild-airflow.png) · [đối soát trong phụ lục](FINAL_REPORT.md#phu-luc).
 
 **Nếu lỗi giữa lúc thay view:** không cam kết toàn bộ BI vẫn đọc kỳ cũ. Kiểm tra riêng từng view bằng nhóm có dữ liệu đã biết; dừng nếu trả rỗng bất thường. Giữ snapshot và log để điều tra.
 
@@ -340,7 +340,7 @@ Bằng chứng trên **bản sao 1m ngày 04/12/2026**, kỳ dữ liệu tới 3
 
 ### Khi được hỏi về điều chuyển và thu hồi
 
-Chỉ thực hiện trên bản sao có tài khoản thử và ánh xạ đầy đủ đã duyệt. Nếu thiếu bất kỳ điều kiện nào, dùng kết quả đã ghi trong [báo cáo](FINAL_REPORT_V2.md#hinh-4-9) và không thực hiện thay đổi. **Ánh xạ rỗng có thể thu hồi toàn bộ quyền do quy trình quản lý.**
+Chỉ thực hiện trên bản sao có tài khoản thử và ánh xạ đầy đủ đã duyệt. Nếu thiếu bất kỳ điều kiện nào, dùng kết quả đã ghi trong [Hình 4.9 của báo cáo](FINAL_REPORT.md#hinh-4-9) và không thực hiện thay đổi. **Ánh xạ rỗng có thể thu hồi toàn bộ quyền do quy trình quản lý.**
 
 1. Ghi lại trạng thái nguồn và vai trò ban đầu của A. Người quản trị bản sao chuyển A từ cửa hàng 1 sang 2 ở nguồn. Chạy lệnh đồng bộ riêng quyền dưới đây **chỉ nếu** service đã nhận đúng ánh xạ đầy đủ qua cấu hình JSON. Nếu dùng tệp, áp dụng bind mount theo [hướng dẫn](OPERATIONS.md#dong-bo-quyen-superset), không chạy lệnh trần.
 
