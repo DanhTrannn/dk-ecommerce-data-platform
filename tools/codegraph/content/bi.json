@@ -1,0 +1,1060 @@
+{
+  "dashboards": {
+    "sales": [
+      "Doanh thu bán lẻ",
+      [
+        [
+          "Kỳ Gold đang phục vụ BI",
+          "gold_publication",
+          []
+        ],
+        [
+          "Số đơn đặt",
+          "orders",
+          [
+            "orders"
+          ]
+        ],
+        [
+          "Giá trị đặt hàng",
+          "orders",
+          [
+            "order_value_vnd"
+          ]
+        ],
+        [
+          "Doanh thu thuần",
+          "sales",
+          [
+            "net_revenue_vnd"
+          ]
+        ],
+        [
+          "Lợi nhuận gộp",
+          "sales",
+          [
+            "gross_profit_vnd"
+          ]
+        ],
+        [
+          "Doanh thu thuần và lợi nhuận gộp theo tuần ghi nhận (triệu VND)",
+          "sales",
+          [
+            "net_revenue_vnd",
+            "gross_profit_vnd"
+          ]
+        ],
+        [
+          "Từ doanh thu hàng hóa đến lợi nhuận gộp",
+          "profit_bridge",
+          [
+            "profit_delta"
+          ]
+        ],
+        [
+          "Số đơn theo tuần đặt và trạng thái",
+          "orders",
+          [
+            "completed_orders",
+            "cancelled_orders",
+            "failed_orders",
+            "processing_orders"
+          ]
+        ],
+        [
+          "Doanh thu thuần theo kênh (triệu VND)",
+          "sales",
+          [
+            "net_revenue_vnd"
+          ]
+        ],
+        [
+          "Doanh thu thuần theo điểm bán (triệu VND)",
+          "sales",
+          [
+            "net_revenue_vnd"
+          ]
+        ],
+        [
+          "Top 10 sản phẩm theo doanh thu sau giảm giá (triệu VND)",
+          "products",
+          [
+            "revenue_vnd"
+          ]
+        ],
+        [
+          "Doanh thu thuần theo danh mục (triệu VND)",
+          "products",
+          [
+            "product_net_revenue"
+          ]
+        ],
+        [
+          "Doanh thu, lãi gộp và biên lợi nhuận theo danh mục",
+          "products",
+          [
+            "product_net_revenue",
+            "gross_profit_vnd",
+            "gross_margin"
+          ]
+        ],
+        [
+          "Doanh thu thuần theo tháng và điểm bán (triệu VND)",
+          "product_analysis",
+          [
+            "product_net_revenue"
+          ]
+        ],
+        [
+          "Lãi gộp theo điểm bán và danh mục (triệu VND)",
+          "product_analysis",
+          [
+            "gross_profit_vnd"
+          ]
+        ],
+        [
+          "Top 15 sản phẩm: Doanh thu thuần và Lãi gộp (triệu VND)",
+          "product_analysis",
+          [
+            "product_net_revenue",
+            "gross_profit_vnd"
+          ]
+        ],
+        [
+          "Top 15 sản phẩm có tiền hoàn cao nhất (triệu VND)",
+          "product_analysis",
+          [
+            "refund_vnd"
+          ]
+        ],
+        [
+          "Bảng chi tiết sản phẩm (sắp xếp theo doanh thu thuần)",
+          "product_analysis",
+          [
+            "product_net_revenue",
+            "gross_profit_vnd",
+            "refund_vnd",
+            "gross_margin",
+            "quantity"
+          ]
+        ]
+      ]
+    ],
+    "executive": [
+      "Tổng quan điều hành",
+      [
+        [
+          "Kỳ Gold đang phục vụ BI",
+          "gold_publication",
+          []
+        ],
+        [
+          "Doanh thu thuần · triệu VND",
+          "sales",
+          [
+            "net_revenue_vnd"
+          ]
+        ],
+        [
+          "Lãi gộp · triệu VND",
+          "sales",
+          [
+            "gross_profit_vnd"
+          ]
+        ],
+        [
+          "Đơn đặt",
+          "orders",
+          [
+            "orders"
+          ]
+        ],
+        [
+          "Giao đúng hạn · toàn chuỗi",
+          "delivery",
+          [
+            "on_time_rate"
+          ]
+        ],
+        [
+          "Doanh thu thuần và lợi nhuận gộp theo tuần ghi nhận (triệu VND)",
+          "sales",
+          [
+            "net_revenue_vnd",
+            "gross_profit_vnd"
+          ]
+        ],
+        [
+          "Doanh thu thuần theo kênh (triệu VND)",
+          "sales",
+          [
+            "net_revenue_vnd"
+          ]
+        ],
+        [
+          "Doanh thu thuần theo tháng và điểm bán (triệu VND)",
+          "sales",
+          [
+            "net_revenue_vnd"
+          ]
+        ],
+        [
+          "Tồn tại cửa hàng, ngày snapshot (triệu VND)",
+          "inventory",
+          [
+            "stock_value_vnd"
+          ]
+        ]
+      ]
+    ],
+    "operations": [
+      "Vận hành đơn hàng",
+      [
+        [
+          "Kỳ Gold đang phục vụ BI",
+          "gold_publication",
+          []
+        ],
+        [
+          "Vận đơn giao đúng hạn, giao trễ và thất bại theo tuần kết thúc giao",
+          "delivery",
+          [
+            "on_time_shipments",
+            "late_shipments",
+            "failed_shipments"
+          ]
+        ],
+        [
+          "Tỷ lệ giao đúng hạn theo thành phố",
+          "delivery",
+          [
+            "on_time_rate"
+          ]
+        ],
+        [
+          "Đơn chờ xuất kho theo tuổi (bình quân mỗi ngày, theo tuần)",
+          "backlog",
+          [
+            "backlog_0_4",
+            "backlog_5_8",
+            "backlog_9_plus"
+          ]
+        ],
+        [
+          "Đơn đang giao theo tuổi (bình quân mỗi ngày, theo tuần)",
+          "backlog",
+          [
+            "backlog_0_4",
+            "backlog_5_8",
+            "backlog_9_plus"
+          ]
+        ],
+        [
+          "Top lý do hủy đơn",
+          "cancellations",
+          [
+            "cancelled_orders"
+          ]
+        ],
+        [
+          "Top sản phẩm theo số lượng yêu cầu đổi/trả",
+          "returns",
+          [
+            "quantity"
+          ]
+        ],
+        [
+          "Tiền hoàn theo tuần hoàn thành công (triệu VND)",
+          "refunds",
+          [
+            "refund_vnd"
+          ]
+        ]
+      ]
+    ],
+    "inventory": [
+      "Tồn kho và bổ sung hàng",
+      [
+        [
+          "Kỳ Gold đang phục vụ BI",
+          "gold_publication",
+          []
+        ],
+        [
+          "Tổng giá trị tồn",
+          "inventory",
+          [
+            "stock_value_vnd"
+          ]
+        ],
+        [
+          "Tồn tại cửa hàng",
+          "inventory",
+          [
+            "stock_value_vnd"
+          ]
+        ],
+        [
+          "SKU cần bổ sung",
+          "inventory",
+          [
+            "restock_skus"
+          ]
+        ],
+        [
+          "Tỷ lệ hết hàng",
+          "stock_health",
+          [
+            "out_of_stock_rate"
+          ]
+        ],
+        [
+          "Cơ cấu giá trị tồn theo vị trí và danh mục (triệu VND)",
+          "inventory",
+          [
+            "stock_value_vnd"
+          ]
+        ],
+        [
+          "Giá trị tồn tại cửa hàng (triệu VND)",
+          "inventory",
+          [
+            "stock_value_vnd"
+          ]
+        ],
+        [
+          "SKU cần bổ sung theo vị trí",
+          "inventory",
+          [
+            "restock_skus"
+          ]
+        ],
+        [
+          "Chi tiết SKU theo vị trí, lượng tồn và số ngày đủ bán",
+          "inventory",
+          []
+        ]
+      ]
+    ],
+    "my_store": [
+      "Cửa hàng của tôi",
+      [
+        [
+          "Kỳ Gold đang phục vụ BI",
+          "gold_publication",
+          []
+        ],
+        [
+          "Chi nhánh đang xem & ngày snapshot",
+          "store_inventory",
+          [
+            "stock_value_vnd"
+          ]
+        ],
+        [
+          "Doanh thu POS",
+          "store_pos",
+          [
+            "revenue_vnd"
+          ]
+        ],
+        [
+          "Đơn POS",
+          "store_pos",
+          [
+            "orders"
+          ]
+        ],
+        [
+          "Giá trị tồn kho",
+          "store_inventory",
+          [
+            "stock_value_vnd"
+          ]
+        ],
+        [
+          "Tỷ lệ hết hàng",
+          "store_stock_health",
+          [
+            "out_of_stock_rate"
+          ]
+        ],
+        [
+          "Số đơn POS theo giờ (giờ Việt Nam)",
+          "store_pos",
+          [
+            "orders"
+          ]
+        ],
+        [
+          "Doanh thu theo nhân viên (triệu VND)",
+          "store_pos",
+          [
+            "revenue_vnd"
+          ]
+        ],
+        [
+          "Số đơn POS theo giờ bán và nhân viên",
+          "store_pos",
+          [
+            "orders"
+          ]
+        ],
+        [
+          "Giá trị tồn theo danh mục và trạng thái (triệu VND)",
+          "store_inventory",
+          [
+            "stock_value_vnd"
+          ]
+        ],
+        [
+          "SKU cần bổ sung tại cửa hàng (hết hàng hoặc đủ bán ≤ 14 ngày)",
+          "store_inventory",
+          []
+        ]
+      ]
+    ],
+    "pos": [
+      "Bán hàng tại cửa hàng (POS)",
+      [
+        [
+          "Kỳ Gold đang phục vụ BI",
+          "gold_publication",
+          []
+        ],
+        [
+          "Xu hướng doanh thu POS theo cửa hàng và tháng (triệu VND)",
+          "pos",
+          [
+            "revenue_vnd"
+          ]
+        ],
+        [
+          "Số đơn theo giờ (giờ Việt Nam) và cửa hàng",
+          "pos",
+          [
+            "orders"
+          ]
+        ],
+        [
+          "Xếp hạng nhân viên theo doanh thu POS (triệu VND)",
+          "pos",
+          [
+            "revenue_vnd"
+          ]
+        ]
+      ]
+    ],
+    "customers": [
+      "Khách hàng và marketing",
+      [
+        [
+          "Kỳ Gold đang phục vụ BI",
+          "gold_publication",
+          []
+        ],
+        [
+          "Tỷ lệ khách mua lặp lại (>= 2 đơn)",
+          "customers",
+          [
+            "repeat_rate"
+          ]
+        ],
+        [
+          "Tỷ lệ quay lại theo tháng mua đầu tiên",
+          "cohort",
+          [
+            "retention_rate"
+          ]
+        ],
+        [
+          "Giảm giá coupon đơn ghi nhận theo đợt sale và tháng (triệu VND)",
+          "coupons",
+          [
+            "recognized_discount_vnd"
+          ]
+        ],
+        [
+          "Top coupon theo giảm giá đơn ghi nhận và đơn hủy (triệu VND)",
+          "coupons",
+          [
+            "recognized_discount_vnd",
+            "cancelled_discount_vnd"
+          ]
+        ],
+        [
+          "Số lượt đánh giá theo mức sao và tình trạng giao hàng",
+          "reviews",
+          [
+            "rating_1",
+            "rating_2",
+            "rating_3",
+            "rating_4",
+            "rating_5"
+          ]
+        ],
+        [
+          "Chi tiết đánh giá theo sản phẩm và tình trạng giao hàng",
+          "reviews",
+          [
+            "reviews",
+            "avg_rating",
+            "rating_5",
+            "rating_1"
+          ]
+        ]
+      ]
+    ],
+    "platform_ops": [
+      "Vận hành nền tảng dữ liệu",
+      [
+        [
+          "Dòng còn hiệu lực (8 bảng Bronze chính)",
+          "bronze_health",
+          [
+            "live_rows"
+          ]
+        ],
+        [
+          "Dòng đã xóa mềm (lakehouse_oltp_sync)",
+          "bronze_health",
+          [
+            "deleted_rows"
+          ]
+        ],
+        [
+          "Số mart Gold hiện có",
+          "gold_marts",
+          [
+            "mart_count"
+          ]
+        ],
+        [
+          "Số bảng theo tầng Lakehouse",
+          "lakehouse_layers",
+          [
+            "table_count"
+          ]
+        ],
+        [
+          "Số dòng còn hiệu lực theo bảng Bronze",
+          "bronze_health",
+          [
+            "live_rows"
+          ]
+        ],
+        [
+          "Danh sách mart Gold hiện có",
+          "gold_marts",
+          []
+        ],
+        [
+          "Kỳ Gold đang phục vụ BI",
+          "gold_publication",
+          []
+        ],
+        [
+          "Lần commit Iceberg gần nhất của từng Gold mart (giờ Việt Nam)",
+          "gold_snapshots",
+          []
+        ],
+        [
+          "Chi tiết độ mới và xóa mềm Bronze",
+          "bronze_health",
+          []
+        ]
+      ]
+    ]
+  },
+  "datasets": {
+    "orders": {
+      "views": [
+        "mart_orders_daily"
+      ],
+      "date": "order_date",
+      "metrics": {
+        "orders": [
+          "Số đơn đặt",
+          "SUM(orders)",
+          ",.0f"
+        ],
+        "order_value_vnd": [
+          "Giá trị đặt hàng (triệu VND)",
+          "CAST(SUM(order_value_vnd) AS double) / 1e6",
+          ",.0f"
+        ],
+        "completed_orders": [
+          "Hoàn tất",
+          "SUM(completed_orders)",
+          ",.0f"
+        ],
+        "cancelled_orders": [
+          "Đã hủy",
+          "SUM(cancelled_orders)",
+          ",.0f"
+        ],
+        "failed_orders": [
+          "Thất bại",
+          "SUM(failed_orders)",
+          ",.0f"
+        ],
+        "processing_orders": [
+          "Đang xử lý",
+          "SUM(processing_orders)",
+          ",.0f"
+        ]
+      }
+    },
+    "sales": {
+      "views": [
+        "mart_sales_daily"
+      ],
+      "date": "revenue_date",
+      "metrics": {
+        "net_revenue_vnd": [
+          "Doanh thu thuần (triệu VND)",
+          "CAST(SUM(net_revenue_vnd) AS double) / 1e6",
+          ",.0f"
+        ],
+        "gross_profit_vnd": [
+          "Lợi nhuận gộp (triệu VND)",
+          "CAST(SUM(gross_profit_vnd) AS double) / 1e6",
+          ",.0f"
+        ],
+        "recognized_orders": [
+          "Số đơn ghi nhận",
+          "SUM(recognized_orders)",
+          ",.0f"
+        ]
+      }
+    },
+    "products": {
+      "views": [
+        "mart_product_sales_daily"
+      ],
+      "date": "revenue_date",
+      "metrics": {
+        "gross_profit_vnd": [
+          "Lợi nhuận gộp (triệu VND)",
+          "CAST(SUM(gross_profit_vnd) AS double) / 1e6",
+          ",.0f"
+        ],
+        "revenue_vnd": [
+          "Doanh thu sau giảm giá (triệu VND)",
+          "CAST(SUM(revenue_vnd) AS double) / 1e6",
+          ",.0f"
+        ],
+        "product_net_revenue": [
+          "Doanh thu thuần (triệu VND)",
+          "CAST(SUM(revenue_vnd) - SUM(refund_vnd) AS double) / 1e6",
+          ",.0f"
+        ],
+        "gross_margin": [
+          "Biên lợi nhuận gộp",
+          "CAST(SUM(gross_profit_vnd) AS double) / NULLIF(SUM(revenue_vnd) - SUM(refund_vnd), 0)",
+          ".1%"
+        ]
+      }
+    },
+    "product_analysis": {
+      "views": [
+        "mart_product_sales_daily"
+      ],
+      "date": "revenue_date",
+      "metrics": {
+        "quantity": [
+          "Số lượng bán",
+          "SUM(quantity)",
+          ",.0f"
+        ],
+        "refund_vnd": [
+          "Tiền hoàn (triệu VND)",
+          "CAST(SUM(refund_vnd) AS double) / 1e6",
+          ",.0f"
+        ],
+        "product_net_revenue": [
+          "Doanh thu thuần (triệu VND)",
+          "CAST(SUM(revenue_vnd) - SUM(refund_vnd) AS double) / 1e6",
+          ",.0f"
+        ],
+        "gross_profit_vnd": [
+          "Lợi nhuận gộp (triệu VND)",
+          "CAST(SUM(gross_profit_vnd) AS double) / 1e6",
+          ",.0f"
+        ],
+        "gross_margin": [
+          "Biên lợi nhuận gộp",
+          "CAST(SUM(gross_profit_vnd) AS double) / NULLIF(SUM(revenue_vnd) - SUM(refund_vnd), 0)",
+          ".1%"
+        ]
+      }
+    },
+    "profit_bridge": {
+      "views": [
+        "mart_sales_daily"
+      ],
+      "date": "revenue_date",
+      "metrics": {
+        "profit_delta": [
+          "Biến động (triệu VND)",
+          "CAST(SUM(profit_delta) AS double) / 1e6",
+          ",.0f"
+        ]
+      }
+    },
+    "refunds": {
+      "views": [
+        "mart_sales_daily"
+      ],
+      "date": "revenue_date",
+      "metrics": {
+        "refund_vnd": [
+          "Hoàn tiền (triệu VND)",
+          "CAST(SUM(refund_vnd) AS double) / 1e6",
+          ",.0f"
+        ]
+      }
+    },
+    "cancellations": {
+      "views": [
+        "mart_cancellations_daily"
+      ],
+      "date": "order_date",
+      "metrics": {
+        "cancelled_orders": [
+          "Đơn hủy",
+          "SUM(cancelled_orders)",
+          ",.0f"
+        ]
+      }
+    },
+    "returns": {
+      "views": [
+        "mart_returns_daily"
+      ],
+      "date": "request_date",
+      "metrics": {
+        "quantity": [
+          "Số lượng yêu cầu đổi/trả",
+          "SUM(quantity)",
+          ",.0f"
+        ]
+      }
+    },
+    "delivery": {
+      "views": [
+        "mart_delivery_daily"
+      ],
+      "date": "end_date",
+      "metrics": {
+        "on_time_rate": [
+          "Tỷ lệ giao đúng hạn",
+          "CAST(SUM(on_time_shipments) AS double) / NULLIF(SUM(delivered_shipments), 0)",
+          ".1%"
+        ],
+        "on_time_shipments": [
+          "Giao đúng hạn",
+          "SUM(on_time_shipments)",
+          ",.0f"
+        ],
+        "delivered_shipments": [
+          "Vận đơn đã giao",
+          "SUM(delivered_shipments)",
+          ",.0f"
+        ],
+        "failed_shipments": [
+          "Thất bại",
+          "SUM(failed_shipments)",
+          ",.0f"
+        ],
+        "late_shipments": [
+          "Giao trễ",
+          "SUM(delivered_shipments) - SUM(on_time_shipments)",
+          ",.0f"
+        ]
+      }
+    },
+    "backlog": {
+      "views": [
+        "mart_fulfilment_backlog_daily"
+      ],
+      "date": "backlog_date",
+      "metrics": {
+        "backlog_0_4": [
+          "0–4 ngày",
+          "CAST(SUM(CASE WHEN age_bucket_days = '0-4' THEN orders ELSE 0 END) AS double) / NULLIF(COUNT(DISTINCT backlog_date), 0)",
+          ",.0f"
+        ],
+        "backlog_5_8": [
+          "5–8 ngày",
+          "CAST(SUM(CASE WHEN age_bucket_days = '5-8' THEN orders ELSE 0 END) AS double) / NULLIF(COUNT(DISTINCT backlog_date), 0)",
+          ",.0f"
+        ],
+        "backlog_9_plus": [
+          "Từ 9 ngày",
+          "CAST(SUM(CASE WHEN age_bucket_days = '9+' THEN orders ELSE 0 END) AS double) / NULLIF(COUNT(DISTINCT backlog_date), 0)",
+          ",.0f"
+        ]
+      }
+    },
+    "inventory": {
+      "views": [
+        "mart_inventory_current"
+      ],
+      "date": "inventory_date",
+      "metrics": {
+        "stock_value_vnd": [
+          "Giá trị tồn (triệu VND)",
+          "CAST(SUM(stock_value_vnd) AS double) / 1e6",
+          ",.0f"
+        ],
+        "out_of_stock_skus": [
+          "Số SKU hết hàng",
+          "COUNT_IF(on_hand_qty = 0)",
+          ",.0f"
+        ],
+        "restock_skus": [
+          "SKU cần bổ sung",
+          "COUNT_IF(stock_status IN ('Hết hàng', 'Đủ bán tối đa 14 ngày'))",
+          ",.0f"
+        ]
+      }
+    },
+    "stock_health": {
+      "views": [
+        "mart_inventory_health_daily"
+      ],
+      "date": "inventory_date",
+      "metrics": {
+        "out_of_stock_rate": [
+          "Tỷ lệ vị trí × SKU hết hàng",
+          "CAST(SUM(variants_out_of_stock) AS double) / NULLIF(SUM(variants_in_stock) + SUM(variants_out_of_stock), 0)",
+          ".1%"
+        ]
+      }
+    },
+    "pos": {
+      "views": [
+        "mart_pos_hourly"
+      ],
+      "date": "order_date",
+      "metrics": {
+        "orders": [
+          "Đơn POS",
+          "SUM(orders)",
+          ",.0f"
+        ],
+        "revenue_vnd": [
+          "Doanh thu sau giảm giá (triệu VND)",
+          "CAST(SUM(revenue_vnd) AS double) / 1e6",
+          ",.0f"
+        ]
+      }
+    },
+    "cohort": {
+      "views": [
+        "mart_customer_cohort_monthly"
+      ],
+      "date": "cohort_month",
+      "metrics": {
+        "retention_rate": [
+          "Tỷ lệ hoạt động",
+          "CAST(MAX(active_customers) AS double) / NULLIF(MAX(cohort_size), 0)",
+          ".1%"
+        ]
+      }
+    },
+    "customers": {
+      "views": [
+        "mart_customer_value"
+      ],
+      "date": "first_order_date",
+      "metrics": {
+        "repeat_rate": [
+          "Tỷ lệ khách mua lặp lại",
+          "CAST(COUNT_IF(is_repeat_customer) AS double) / NULLIF(COUNT(*), 0)",
+          ".1%"
+        ]
+      }
+    },
+    "coupons": {
+      "views": [
+        "mart_coupon_daily"
+      ],
+      "date": "order_date",
+      "metrics": {
+        "orders": [
+          "Số đơn đặt dùng coupon",
+          "SUM(orders)",
+          ",.0f"
+        ],
+        "recognized_orders": [
+          "Số đơn ghi nhận dùng coupon",
+          "SUM(recognized_orders)",
+          ",.0f"
+        ],
+        "discount_vnd": [
+          "Tổng giảm giá đơn đặt (triệu VND)",
+          "CAST(SUM(discount_vnd) AS double) / 1e6",
+          ",.0f"
+        ],
+        "recognized_discount_vnd": [
+          "Giảm giá đơn ghi nhận (triệu VND)",
+          "CAST(SUM(recognized_discount_vnd) AS double) / 1e6",
+          ",.0f"
+        ],
+        "cancelled_discount_vnd": [
+          "Giảm giá đơn hủy (triệu VND)",
+          "CAST(SUM(cancelled_discount_vnd) AS double) / 1e6",
+          ",.0f"
+        ]
+      }
+    },
+    "reviews": {
+      "views": [
+        "mart_reviews_daily"
+      ],
+      "date": "review_date",
+      "metrics": {
+        "reviews": [
+          "Số đánh giá",
+          "SUM(reviews)",
+          ",.0f"
+        ],
+        "rating_1": [
+          "1 sao",
+          "SUM(rating_1)",
+          ",.0f"
+        ],
+        "rating_2": [
+          "2 sao",
+          "SUM(rating_2)",
+          ",.0f"
+        ],
+        "rating_3": [
+          "3 sao",
+          "SUM(rating_3)",
+          ",.0f"
+        ],
+        "rating_4": [
+          "4 sao",
+          "SUM(rating_4)",
+          ",.0f"
+        ],
+        "rating_5": [
+          "5 sao",
+          "SUM(rating_5)",
+          ",.0f"
+        ],
+        "avg_rating": [
+          "Điểm trung bình (1–5)",
+          "CAST(SUM(rating_1 + rating_2 * 2 + rating_3 * 3 + rating_4 * 4 + rating_5 * 5) AS double) / NULLIF(SUM(reviews), 0)",
+          ".2f"
+        ]
+      }
+    },
+    "store_pos": {
+      "views": [
+        "mart_pos_hourly"
+      ],
+      "date": "order_date",
+      "metrics": {
+        "orders": [
+          "Số đơn POS",
+          "SUM(orders)",
+          ",.0f"
+        ],
+        "revenue_vnd": [
+          "Doanh thu POS (triệu VND)",
+          "CAST(SUM(revenue_vnd) AS double) / 1e6",
+          ",.0f"
+        ]
+      }
+    },
+    "store_inventory": {
+      "views": [
+        "mart_inventory_current"
+      ],
+      "date": "inventory_date",
+      "metrics": {
+        "stock_value_vnd": [
+          "Giá trị tồn (triệu VND)",
+          "CAST(SUM(stock_value_vnd) AS double) / 1e6",
+          ",.0f"
+        ]
+      }
+    },
+    "store_stock_health": {
+      "views": [
+        "mart_inventory_health_daily"
+      ],
+      "date": "inventory_date",
+      "metrics": {
+        "out_of_stock_rate": [
+          "Tỷ lệ hết hàng",
+          "CAST(SUM(variants_out_of_stock) AS double) / NULLIF(SUM(variants_in_stock) + SUM(variants_out_of_stock), 0)",
+          ".1%"
+        ]
+      }
+    },
+    "lakehouse_layers": {
+      "views": [],
+      "date": "snapshot_date",
+      "metrics": {
+        "table_count": [
+          "Số bảng",
+          "SUM(table_count)",
+          ",.0f"
+        ]
+      }
+    },
+    "gold_marts": {
+      "views": [],
+      "date": "snapshot_date",
+      "metrics": {
+        "mart_count": [
+          "Số mart",
+          "SUM(mart_count)",
+          ",.0f"
+        ]
+      }
+    },
+    "bronze_health": {
+      "views": [],
+      "date": "snapshot_date",
+      "metrics": {
+        "live_rows": [
+          "Dòng còn hiệu lực",
+          "SUM(live_rows)",
+          ",.0f"
+        ],
+        "deleted_rows": [
+          "Dòng xóa mềm",
+          "SUM(deleted_rows)",
+          ",.0f"
+        ]
+      }
+    },
+    "gold_snapshots": {
+      "views": [],
+      "date": "snapshot_date",
+      "metrics": {
+        "snapshot_count": [
+          "Số snapshot",
+          "SUM(snapshot_count)",
+          ",.0f"
+        ]
+      }
+    },
+    "gold_publication": {
+      "views": [],
+      "date": "business_date",
+      "metrics": {}
+    }
+  },
+  "hashes": {
+    "sales.py": "d199490456236bb40f3c1a12e2c63fa0b07b11f29824453a01b76d554d1bc05f",
+    "retail.py": "5e54b956cd28cd4cfa95444346c61059ca4d7b735af9333c3416e1703278ee02",
+    "dashboard.py": "d3af88a13411bb2c3915b2e2e89e9d8d05c3c1d0dba72d30e6c120534c06600e"
+  }
+}

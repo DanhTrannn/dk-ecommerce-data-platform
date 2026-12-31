@@ -1,0 +1,1941 @@
+{
+  "tools.codegraph.catalog.read_source": {
+    "summary": "Đọc UTF-8. Với notebook, chỉ lấy phần source của ô code để bỏ qua output thực nghiệm."
+  },
+  "tools.codegraph.catalog.projection": {
+    "summary": "Chọn SELECT ngoài cùng và theo dõi độ sâu dấu ngoặc để tách cột mà vẫn giữ các đối số hàm trong cùng biểu thức."
+  },
+  "tools.codegraph.export_bi.export": {
+    "summary": "Đọc cấu hình Superset ở chế độ hiện hành, ghi quan hệ dataset, metric và biểu đồ cùng dấu vết phiên bản vào bi.json."
+  },
+  "tasks.oltp.staging_full": {
+    "output": "None. Dữ liệu cũ của bảng Staging được thay trong một giao dịch.",
+    "steps": {
+      "with source_connection() as connection:": "Mở kết nối đến cơ sở dữ liệu bán hàng. Kết nối sẽ tự đóng sau khi đọc xong.",
+      "extract_table(": "Nạp các dòng được tạo trước mốc chốt của lượt chạy. Nếu chạy lại, mốc chốt vẫn giữ nguyên dù giờ ghi vào Staging đã thay đổi."
+    }
+  },
+  "tasks.oltp._replay_window": {
+    "output": "Hai mốc ISO 8601 của phần cần đọc bù hoặc None nếu không còn phần nào cần đọc.",
+    "steps": {
+      "if replay is None": "Bỏ qua nếu không yêu cầu chạy bù. Nếu có, yêu cầu danh sách gồm hai chuỗi.",
+      "replay_start =": "Đọc mốc đầu và cuối, kiểm tra múi giờ, thứ tự và giới hạn cuối kỳ.",
+      "if replay_start >=": "Bỏ khoảng đã nằm trong kỳ thường lệ. Cắt phần giao để tránh đọc hai lần."
+    }
+  },
+  "tasks.oltp.staging_incremental": {
+    "output": "None. Bảng Staging chứa dữ liệu của kỳ đọc và phần bù nếu có.",
+    "steps": {
+      "if data_interval_start is None or data_interval_end is None:": "Kiểm tra kỳ cần đọc có đủ thời điểm bắt đầu và kết thúc, theo đúng thứ tự.",
+      "start = data_interval_start - (data_interval_end - data_interval_start)": "Đọc lùi thêm một kỳ để lấy những giao dịch được ghi nhận muộn.",
+      "requested_replay = (dag_run.conf or {}).get(\"replay\") if dag_run else None": "Nếu người vận hành yêu cầu đọc bù, chỉ giữ phần chưa nằm trong khoảng đã chọn.",
+      "with source_connection() as connection:": "Đọc cả hai khoảng và ghi chung vào Staging để lần ghi sau không xóa mất phần đọc bù."
+    }
+  },
+  "lakehouse.oltp.staging.extract_table": {
+    "output": "Số dòng ghi vào Staging. Nếu cấu trúc thay đổi không tương thích, tác vụ báo lỗi.",
+    "steps": {
+      "with source_read_transaction(connection):": "Đọc các lô từ cùng một phiên bản dữ liệu để thay đổi phát sinh giữa chừng không làm lệch kết quả.",
+      "if window.start is not None:": "Khi nạp tăng dần, chỉ lấy cột đã có trong Bronze. Dừng trước khi ghi nếu nguồn mất cột cần dùng hoặc đổi sang kiểu không tương thích.",
+      "chunks = source_chunks(connection, table, window, columns=columns)": "Chuẩn bị đọc từng lô trong khoảng thời gian chính.",
+      "if replay is not None:": "Nếu cần đọc bù, lấy phần cũ trước rồi mới đọc kỳ chính. Ghép hai phần để chỉ thay dữ liệu Staging một lần.",
+      "try:": "Ghi các lô vào Staging. Nếu cột ở nguồn vừa được mở rộng và dữ liệu mới không vừa cột đích, báo cần đồng bộ cấu trúc trước khi thử lại.",
+      "print(f\"STAGING table={table.name} rows={written}\", flush=True)": "Ghi nhật ký và trả tổng số dòng đã nạp."
+    }
+  },
+  "lakehouse.oltp.staging.write_staging": {
+    "output": "Tổng số dòng ghi thành công vào bảng Staging, có thể bằng 0.",
+    "steps": {
+      "target = load_table(catalog, (\"staging\", table.name))": "Mở bảng đích, lấy danh sách cột và chuẩn bị nơi gom dữ liệu.",
+      "with target.transaction() as transaction:": "Xóa dữ liệu cũ và ghi dữ liệu mới trong cùng một giao dịch. Nếu ghi lỗi, người đọc vẫn thấy bản cũ.",
+      "for chunk in chunks:": "Gắn giờ nạp vào từng dòng. Dừng nếu có cột mà bảng đích chưa hỗ trợ.",
+      "buffer.append(chunk)": "Gom đủ ít nhất 200.000 dòng rồi sắp cột, chỉnh kiểu và ghi một lần để hạn chế tạo nhiều tệp nhỏ.",
+      "if buffered:": "Ghi cả phần còn lại dù chưa đủ một lô, rồi trả tổng số dòng đã ghi."
+    }
+  },
+  "lakehouse.oltp.source.source_chunks": {
+    "output": "Luồng bảng Arrow. Nếu truy vấn không có dòng, hàm vẫn phát một bảng rỗng.",
+    "steps": {
+      "with connection.cursor(name=f\"source_{table.name}\") as cursor:": "Để PostgreSQL giữ kết quả truy vấn trên máy chủ, tránh phải tải cả bảng vào bộ nhớ.",
+      "while True:": "Mỗi lần đọc tối đa 10.000 dòng rồi chuyển sang định dạng bảng Arrow.",
+      "if not {table.pk, table.cursor_field}.issubset(chunk.column_names):": "Kiểm tra mỗi lô có khóa chính và cột thời gian trước khi chuyển cho bước ghi.",
+      "if len(rows) < CHUNK_ROWS:": "Dừng khi nhận ít hơn 10.000 dòng. Nếu truy vấn không có dữ liệu, bên nhận vẫn nhận được một bảng rỗng."
+    }
+  },
+  "lakehouse.utils.postgres.source_query": {
+    "output": "Chuỗi SQL để bên gọi thực thi. Hàm chỉ dựng câu lệnh.",
+    "steps": {
+      "selected = \", \".join(identifier(column) for column in (columns or table.columns))": "Chọn các cột cần lấy và kiểm tra tên bảng, tên cột trước khi ghép truy vấn.",
+      "if keys:": "Nếu cần khôi phục một số bản ghi, chỉ tìm theo danh sách khóa. Không lọc thêm theo thời gian vì có thể bỏ sót dòng cần khôi phục.",
+      "if window is None:": "Nếu không có giới hạn thì lấy toàn bảng. Khi nạp theo mốc chốt, chỉ lấy dòng được tạo trước mốc đó.",
+      "lower = _utc(window.start, \"Batch interval\")": "Khi nạp tăng dần, đưa hai mốc về cùng múi giờ và kiểm tra thứ tự. Lấy cả đầu kỳ nhưng loại cuối kỳ để hai kỳ liền nhau không đếm trùng."
+    }
+  },
+  "lakehouse.oltp.schema.create_oltp_schema": {
+    "output": "None. Tạo hoặc cập nhật các bảng trong danh mục Iceberg.",
+    "steps": {
+      "for layer": "Tạo các vùng dữ liệu còn thiếu.",
+      "with source_read_transaction": "Đọc cấu trúc của toàn bộ bảng nguồn trong cùng giao dịch.",
+      "if catalog.table_exists": "Nếu bảng Bronze đã tồn tại thì cập nhật cấu trúc tương thích.",
+      "refuse(": "Với bảng mới, kiểm tra cột bắt buộc, thêm giờ nạp và tạo cặp Staging, Bronze."
+    }
+  },
+  "tasks.oltp.reconcile": {
+    "output": "None nếu đối soát thành công. Chênh lệch sẽ làm tác vụ thất bại.",
+    "steps": {
+      "table = TABLES_BY_NAME": "Tra khóa chính và cấu hình bảng theo tên.",
+      "with source_connection": "Đọc số liệu nguồn trên một giao dịch nhất quán, dùng lại mốc chốt của lần nạp.",
+      "reconcile_table(": "So sánh với dữ liệu trong Staging để chặn bản nạp sai trước bước Bronze."
+    }
+  },
+  "lakehouse.oltp.bronze.merge_bronze": {
+    "output": "Số dòng được ghi theo chế độ nạp.",
+    "steps": {
+      "target =": "Lấy cấu trúc Bronze và mở luồng đọc Staging.",
+      "if full:": "Khi nạp toàn bộ, giữ dấu vết các khóa đã xóa rồi thay dữ liệu trong bảng.",
+      "if reload_pending": "Sau khi ghi thành công mới xóa cờ yêu cầu nạp lại.",
+      "written = upsert": "Khi nạp tăng dần, so sánh theo khóa và chỉ cập nhật các dòng phù hợp."
+    }
+  },
+  "lakehouse.oltp.bronze.filter_current": {
+    "output": "Bảng Arrow chứa các dòng đủ điều kiện cập nhật Bronze.",
+    "steps": {
+      "if not delta": "Nếu chưa có dòng để so sánh thì giữ nguyên dữ liệu đến.",
+      "for name": "Chọn cột nghiệp vụ và cờ xóa, loại khóa, cột thời gian và thông tin kỹ thuật khác.",
+      "for name in business": "So sánh từng cột với giá trị cũ, kể cả khi có giá trị thiếu.",
+      "keep_row =": "Giữ khóa mới, bản mới hơn hoặc bản cùng mốc có thay đổi. Loại bản cũ hơn.",
+      "frame = pl.from_arrow": "Ghép hai phía theo khóa chính, lọc rồi đưa về đúng kiểu cột ban đầu."
+    }
+  },
+  "lakehouse.oltp.sync.detect_deletes": {
+    "output": "Thống kê deleted, restored và reload. Khi nạp lại, restored đếm toàn bộ dòng đã ghi vào Staging.",
+    "steps": {
+      "pending_columns =": "Kiểm tra Bronze có cột đang chờ nạp lại.",
+      "source = pl": "Đọc khóa nguồn và khóa Bronze còn hiệu lực. So sánh hai chiều để tìm khóa mất hoặc cần khôi phục.",
+      "flagged =": "Gắn cờ xóa trong Bronze cho khóa không còn ở nguồn.",
+      "if pending_columns": "Nếu cần điền cột mới thì đọc toàn bảng. Nếu không, chỉ lấy khóa cần khôi phục.",
+      "staged =": "Ghi tập đã chọn vào Staging và tổng hợp số dòng."
+    }
+  },
+  "tasks.dbt.gold_task_group": {
+    "output": "Nhóm tác vụ Airflow cho Gold. Các lệnh dbt chạy khi Airflow thực thi từng task.",
+    "steps": {
+      "graph =": "Đọc phụ thuộc giữa các mô hình và xác định dữ liệu nền CSV.",
+      "for node in graph": "Lọc theo nhóm tham chiếu hoặc giao dịch. Tạo lệnh seed cho CSV, build cho mô hình.",
+      "for node, task": "Nối tác vụ con với các tác vụ cha có trong cùng nhóm.",
+      "if not reference": "Khi chạy nhóm giao dịch hoặc tất cả mô hình, kiểm thử xong mới công bố Gold."
+    }
+  },
+  "datagen.oltp.run.pos_batch": {
+    "output": "Các bảng giao dịch tại quầy và nhu cầu tồn kho của lô.",
+    "steps": {
+      "rng = stream": "Dùng luồng ngẫu nhiên riêng để có thể tái lập lô.",
+      "draw_pos_lifecycle": "Mô phỏng đơn tại quầy và từng dòng sản phẩm.",
+      "order_tables(": "Dựng các bảng giao dịch, sau đó tổng hợp biến động kho."
+    }
+  },
+  "datagen.oltp.run.generate": {
+    "output": "Từ điển số dòng theo bảng. Khi nạp lỗi, giao dịch nạp được hoàn tác.",
+    "steps": {
+      "counts =": "Sinh và nạp toàn bộ lịch sử trong một giao dịch.",
+      "connection.commit": "Xác nhận giao dịch khi nạp xong. Nếu lỗi và kết nối còn mở thì hoàn tác và báo lại lỗi.",
+      "analyze(": "Cập nhật thống kê truy vấn sau khi dữ liệu đã được xác nhận rồi lưu lần nữa."
+    }
+  },
+  "datagen.oltp.run._load_history": {
+    "output": "Số dòng đã nạp theo từng bảng. Hàm generate bên ngoài quyết định xác nhận giao dịch.",
+    "steps": {
+      "check_schema": "Kiểm tra cấu trúc và dừng nếu đã có dữ liệu sinh hoặc đơn thủ công.",
+      "rebuilds =": "Chuẩn bị nạp khối lượng lớn, bộ cấp khóa và lịch phân bố giao dịch.",
+      "tables, reference": "Tạo dữ liệu nền để các bảng giao dịch tham chiếu.",
+      "for batch in": "Sinh từng lô khách và đơn trực tuyến, cộng số đơn, nhu cầu kho và lượt dùng mã.",
+      "pos_counts =": "Dựa vào số đơn trực tuyến để phân bổ đơn tại quầy theo cửa hàng và tháng.",
+      "tables = inventory_tables": "Dựng sổ kho, cập nhật mã giảm giá, khôi phục ràng buộc và đồng bộ bộ đếm khóa."
+    }
+  },
+  "datagen.cli._verify": {
+    "output": "Mã thoát 0 nếu mọi phép kiểm đạt, 1 nếu có sai lệch vượt ngưỡng.",
+    "steps": {
+      "checks =": "Gộp kết quả kiểm tra tồn kho với các quy tắc thống kê của cấu hình.",
+      "print(render": "In báo cáo so sánh, sau đó xét tất cả kết quả để chọn mã thoát."
+    }
+  },
+  "platform_app.api.common.money.compute_amounts": {
+    "output": "AmountBreakdown gồm tiền hàng, số tiền giảm, phí giao và tổng phải trả tính bằng đồng.",
+    "steps": {
+      "subtotal =": "Cộng thành tiền các dòng hàng.",
+      "if discount": "Từ chối số tiền giảm âm hoặc lớn hơn tiền hàng.",
+      "shipping =": "Xác định phí giao theo tiền hàng trước giảm giá.",
+      "return AmountBreakdown": "Tổng phải trả bằng tiền hàng trừ giảm giá cộng phí giao."
+    }
+  },
+  "platform_app.api.db.uow.run_in_transaction": {
+    "output": "Kết quả do work trả về sau khi commit thành công. Hết lượt thử sẽ báo lỗi HTTP 409.",
+    "steps": {
+      "settings =": "Lấy số lượt thử tối đa từ cấu hình.",
+      "for attempt": "Mỗi lần thử đều mở phiên mới. Chỉ lưu thay đổi khi toàn bộ công việc đã thành công.",
+      "except OperationalError": "Hoàn tác. Chỉ thử lại lỗi tranh chấp đã nhận diện, có khoảng chờ tăng dần.",
+      "except Exception": "Với lỗi khác, hoàn tác rồi báo lại. Luôn đóng phiên ở cuối mỗi lượt."
+    }
+  },
+  "platform_app.api.modules.checkout.router.create_checkout": {
+    "output": "CheckoutResultResponse chứa thông tin đơn và thanh toán. Khóa không hợp lệ gây lỗi HTTP 400.",
+    "steps": {
+      "if not idempotency_key": "Kiểm tra khóa chống tạo đơn trùng trong header. Loại khoảng trắng, yêu cầu từ 1 đến 59 ký tự.",
+      "return checkout": "Chuyển mã khách đã xác thực và thông tin mua hàng cho bộ phận xử lý đơn, kèm khóa để tránh tạo đơn trùng."
+    }
+  },
+  "platform_app.api.modules.checkout.service.checkout": {
+    "output": "Thông tin đơn và thanh toán đã được xác nhận trong cơ sở dữ liệu.",
+    "steps": {
+      "def _work": "Kiểm tra khách và giỏ hàng trước khi tạo đơn. Nếu khách gửi lại cùng yêu cầu, lấy đơn đã tạo để tránh trừ kho lần thứ hai.",
+      "return run_in_transaction": "Lưu đơn, thanh toán và thay đổi tồn kho trong cùng một giao dịch. Nếu một phần thất bại thì hủy các thay đổi."
+    }
+  },
+  "platform_app.api.modules.checkout.service.checkout._work": {
+    "output": "CheckoutResultResponse của đơn đã tồn tại hoặc đơn vừa tạo. Hàm ngoài chịu trách nhiệm commit.",
+    "steps": {
+      "customer = db": "Khóa tài khoản, kiểm tra trạng thái hoạt động và quyền thanh toán khi nhận hàng.",
+      "existing =": "Tra khóa chống lặp. Trả đơn cũ nếu đúng chủ, báo xung đột nếu thuộc khách khác.",
+      "cart =": "Khóa giỏ và dòng đang chọn, từ chối giỏ rỗng hoặc sản phẩm không còn bán.",
+      "quantities =": "Chốt giá, số lượng và thông tin sản phẩm. Xét mã giảm giá rồi tính tổng tiền.",
+      "is_cod =": "Đơn COD được xác nhận và chờ thanh toán. Đơn trả trước được ghi nhận đã thanh toán. Kiểm tra thành phố giao hàng nếu có.",
+      "order = Order": "Ghi đơn, lấy khóa đơn, trừ tồn rồi lưu dòng hàng, thanh toán và lịch sử trạng thái.",
+      "if coupon is not None": "Ghi lượt dùng mã nếu có, đóng giỏ, đẩy thay đổi xuống cơ sở dữ liệu và trả thông tin đơn."
+    }
+  },
+  "platform_app.ui.scenarios.steps.buy": {
+    "output": "Chi tiết đơn sau khi mua và kiểm tra qua API.",
+    "steps": {
+      "register_and_login": "Tạo khách thử nghiệm, đăng nhập và chọn biến thể.",
+      "cart = ctx": "Đặt số lượng trong giỏ và kiểm tra giỏ đúng kịch bản.",
+      "quote_result =": "Xem báo giá, điền thông tin giao hàng và gửi yêu cầu đặt hàng kèm khóa chống lặp.",
+      "ctx.checkpoint(order_number": "Lưu mã đơn trước khi gọi lại API đọc. Kiểm tra trạng thái, thanh toán, tổng tiền và giỏ đã rỗng."
+    }
+  },
+  "lakehouse.oltp.bronze.upsert_table": {
+    "output": "Số dòng thực sự được thêm hoặc cập nhật trong Bronze.",
+    "steps": {
+      "business_columns =": "Chọn các cột nghiệp vụ và giữ cờ xóa để phát hiện bản ghi xuất hiện lại.",
+      "for lot": "Đọc từng lô, chuẩn hóa theo cấu trúc Bronze và lấy danh sách khóa của lô.",
+      "current =": "Chỉ tra các khóa đó trong Bronze, bỏ dòng cũ hơn hoặc không đổi.",
+      "target.upsert": "Ghi theo khóa chính và cộng số dòng đã cập nhật."
+    }
+  },
+  "lakehouse.oltp.reconcile.reconcile_table": {
+    "output": "None nếu khớp. Nếu sai, ReconciliationFailed liệt kê toàn bộ chênh lệch phát hiện được.",
+    "steps": {
+      "columns =": "Chỉ đọc khóa chính và cột tiền cần đối chiếu từ Staging.",
+      "if frame.height": "So số dòng với nguồn. Với đơn hàng, thanh toán và hoàn tiền, so thêm tổng tiền.",
+      "if source[\"ledger\"]": "Nếu có sổ kho, đối chiếu số dư theo từng cửa hàng và biến thể.",
+      "if failures": "Gộp sai lệch vào một ngoại lệ hoặc ghi log xác nhận đối soát thành công."
+    }
+  },
+  "lakehouse.utils.postgres.source_read_transaction": {
+    "output": "Một khối with giữ cùng ảnh dữ liệu giữa các lần đọc. Không lưu thay đổi.",
+    "steps": {
+      "connection.isolation_level": "Đặt mức cô lập REPEATABLE READ để các truy vấn cùng thấy một phiên bản dữ liệu.",
+      "yield": "Cho bên gọi thực hiện các truy vấn trong giao dịch.",
+      "connection.rollback": "Luôn kết thúc bằng hoàn tác, kể cả khi có lỗi."
+    }
+  },
+  "datagen.oltp.customers.generate_customers": {
+    "output": "Bảng khách hàng có cờ is_buyer và số đơn order_count. Các bộ đếm COD được điền ở bước sau.",
+    "steps": {
+      "count =": "Lấy quy mô lô và quy tắc sinh khách hàng.",
+      "is_buyer[rng.choice": "Chọn đủ người mua, không chọn trùng. Lấy mẫu số đơn cho người mua và gán 0 cho người còn lại.",
+      "city_id =": "Phân bổ thành phố theo tỷ trọng và tạo thời điểm đăng ký trước kỳ lịch sử.",
+      "inactive =": "Chọn tài khoản ngừng hoạt động và tính mốc thời gian tương ứng.",
+      "return pl.DataFrame": "Ghép khóa, họ tên, địa điểm và trạng thái thành một bảng."
+    }
+  },
+  "datagen.oltp.orders.draw_order_times": {
+    "output": "Bảng có một dòng cho mỗi đơn trực tuyến, kèm mã khách, thời điểm, sự kiện khuyến mãi và chỉ số đơn.",
+    "steps": {
+      "buyers =": "Bỏ khách không mua, sắp theo mã và xác định điểm đầu từng nhóm đơn.",
+      "mean_gap =": "Lấy mẫu khoảng cách giữa các lần đặt. Đơn đầu tiên có khoảng cách bằng 0.",
+      "span =": "Co khoảng cách nếu chuỗi mua vượt số ngày, rồi chọn vị trí bắt đầu.",
+      "day = np.searchsorted": "Ánh xạ vị trí vào ngày theo trọng số, sau đó chọn giờ trong ngày.",
+      ".sort(\"customer_id\"": "Sắp theo khách và thời điểm rồi đánh chỉ số cho mỗi đơn."
+    }
+  },
+  "datagen.oltp.plan.build_timeline": {
+    "output": "Timeline gồm ngày địa phương, đầu ngày theo UTC, trọng số, cờ khuyến mãi và tháng.",
+    "steps": {
+      "zone =": "Đổi sang múi giờ kinh doanh. Bỏ ngày đầu nếu cửa sổ bắt đầu giữa ngày.",
+      "while datetime": "Chỉ giữ ngày trọn vẹn trước mốc kết thúc.",
+      "sales =": "Kết hợp trọng số thứ trong tuần với ảnh hưởng của khuyến mãi và Tết.",
+      "starts =": "Đổi nửa đêm địa phương về UTC, chuẩn hóa trọng số để tổng bằng 1."
+    }
+  },
+  "datagen.presets.load_oltp_preset": {
+    "output": "Đối tượng OltpPreset đã kiểm tra. Cấu hình không hợp lệ sẽ gây lỗi khi đọc hoặc xác thực.",
+    "steps": {
+      "return OltpPreset": "Đọc tệp UTF-8, phân tích YAML rồi dùng mô hình OltpPreset kiểm tra cấu trúc và quy tắc nghiệp vụ."
+    }
+  },
+  "platform_app.api.modules.checkout.allocation.deduct_inventory": {
+    "output": "None. Số dư kho tổng và nhật ký xuất hàng thay đổi trong phiên giao dịch của bên gọi.",
+    "steps": {
+      "for item": "Xử lý từng biến thể, khóa dòng tồn kho trước khi kiểm tra.",
+      "if inv is": "Báo lỗi 409 khi thiếu dòng kho hoặc số lượng không đủ.",
+      "inv.on_hand -=": "Trừ hàng và tăng phiên bản tồn kho.",
+      "InventoryTransaction(": "Ghi biến động âm gắn với mã đơn và kho tổng để đối soát."
+    }
+  },
+  "tasks.oltp.create_schema": {
+    "output": "None. Các bảng Staging và Bronze được chuẩn bị trong Iceberg.",
+    "steps": {
+      "with source_connection": "Mở kết nối tới PostgreSQL để đọc cấu trúc nguồn.",
+      "create_oltp_schema(": "Mở danh mục Iceberg, tạo bảng còn thiếu và đối chiếu cấu trúc bảng hiện có."
+    }
+  },
+  "tasks.oltp.bronze_full": {
+    "output": "None. Bronze nhận bản nạp toàn bộ, gồm cả dấu vết khóa đã xóa.",
+    "steps": {
+      "table =": "Tra cấu hình bảng từ tên nhận được.",
+      "merge_bronze(": "Nạp toàn bộ để thay dữ liệu bằng bản Staging và giữ lại lịch sử xóa."
+    }
+  },
+  "tasks.oltp.bronze_incremental": {
+    "output": "None. Dữ liệu được cập nhật trong Bronze.",
+    "steps": {
+      "merge_bronze(": "Nạp tăng dần để chỉ thêm khóa mới và cập nhật dòng đủ điều kiện. Các khóa vắng trong lô được giữ nguyên."
+    }
+  },
+  "tasks.oltp.maintain": {
+    "output": "None. Trạng thái bảo trì từng bảng được ghi ra log dạng JSON.",
+    "steps": {
+      "for table in SOURCE_TABLES": "Chọn tất cả bảng hoặc lọc theo nhóm tham chiếu và giao dịch.",
+      "if action ==": "Khi dọn phiên bản cũ, chuyển ba bảng chiều sản phẩm, cửa hàng và biến thể sang nhóm giao dịch để tránh ảnh hưởng BI.",
+      "layers =": "Bỏ qua Staging nếu chỉ tối ưu tệp. Bổ sung các bảng Gold theo nhóm đã chọn.",
+      "result =": "Gửi lệnh bảo trì qua Trino, in kết quả theo tên bảng."
+    }
+  },
+  "tasks.oltp.bronze_overwrite": {
+    "output": "None. Bronze của bảng tham chiếu được thay bằng dữ liệu hiện có.",
+    "steps": {
+      "overwrite_bronze(": "Chuyển tên bảng thành cấu hình, gọi ghi đè. Dòng không thay đổi giữ giờ nạp cũ để tránh tính lại dữ liệu phụ thuộc."
+    }
+  },
+  "tasks.oltp.schema": {
+    "output": "None. Cột tương thích được cập nhật, cột chưa duyệt có thể làm task dừng.",
+    "steps": {
+      "with source_connection": "Mở kết nối đọc cấu trúc nguồn.",
+      "sync_schema(": "Đối chiếu cấu trúc, cập nhật cột được phép và kiểm tra trường chưa được khai báo."
+    }
+  },
+  "tasks.oltp.detect": {
+    "output": "None. Cờ xóa nằm trong Bronze, dữ liệu cần khôi phục được ghi vào Staging.",
+    "steps": {
+      "with source_connection": "Mở kết nối để đọc tập khóa PostgreSQL.",
+      "detect_deletes(": "So sánh khóa ở nguồn với Bronze. Lấy mốc chốt của lượt chạy làm thời điểm phát hiện xóa và chuẩn bị dữ liệu cần khôi phục."
+    }
+  },
+  "tasks.oltp.bronze_sync": {
+    "output": "None. Bronze được cập nhật theo trạng thái cấu trúc của bảng.",
+    "steps": {
+      "load_bronze(": "Kiểm tra cờ chờ nạp lại. Nếu có, thay toàn bộ dữ liệu để điền cột mới. Nếu không, chỉ cập nhật theo khóa."
+    }
+  },
+  "tasks.oltp.purge": {
+    "output": "None. Những dòng bị đánh dấu xóa được loại khỏi bảng Bronze đã chọn.",
+    "steps": {
+      "purge_bronze(": "Tra bảng trong danh mục Iceberg rồi gọi thao tác xóa vật lý các dòng có cờ xóa."
+    }
+  },
+  "database.seeds.seed_catalog.seed": {
+    "output": "None. Dữ liệu nền được ghi trong một giao dịch, giữ số dư hiện có.",
+    "steps": {
+      "if session_factory": "Dùng phiên và cấu hình được truyền vào hoặc lấy mặc định của ứng dụng.",
+      "with session_factory": "Khởi tạo quản trị viên và mã giảm giá.",
+      "for entry in CATEGORIES": "Tra danh mục theo mã, chỉ tạo khi chưa có.",
+      "for slug": "Tra sản phẩm theo slug, biến thể theo SKU rồi thêm các mục còn thiếu.",
+      "if session.get(Inventory": "Với biến thể chưa có tồn kho, tạo số dư và dòng điều chỉnh đầu kỳ tương ứng."
+    }
+  },
+  "datagen.cli.main": {
+    "output": "Mã thoát của lệnh. 0 là thành công, 1 báo lỗi xử lý hoặc kiểm tra, 2 báo thiếu cấu hình hoặc xác nhận.",
+    "steps": {
+      "args =": "Đọc lệnh và tham số. Lệnh reset cần có --yes để xác nhận xóa dữ liệu.",
+      "url =": "Kiểm tra địa chỉ kết nối. Khi sinh hoặc kiểm tra dữ liệu, đọc cấu hình theo quy mô đã chọn.",
+      "connection =": "Mở kết nối đến cơ sở dữ liệu. Nếu người dùng yêu cầu đặt lại dữ liệu, chuyển sang bước kiểm tra điều kiện trước khi xóa.",
+      "return PRESET_COMMANDS": "Dùng cấu hình đã chọn để sinh dữ liệu mới hoặc kiểm tra dữ liệu đã có, tùy lệnh người dùng chọn.",
+      "connection.close()": "Đóng kết nối kể cả khi trả về sớm hoặc có lỗi."
+    }
+  },
+  "datagen.cli._generate": {
+    "output": "Trả 0 khi nạp thành công hoặc 1 nếu gặp lỗi nạp, nguồn đã có dữ liệu hay cấu trúc không khớp.",
+    "steps": {
+      "counts =": "Chạy sinh lịch sử, thu số dòng từng bảng.",
+      "except LoadFailed": "Chuyển lỗi nạp và lỗi điều kiện đầu vào thành thông báo kèm mã thoát.",
+      "for table, rows": "In số dòng theo tên bảng và thời gian xử lý."
+    }
+  },
+  "platform_app.ui.scenarios.flows.purchase": {
+    "output": "None. Kịch bản gửi yêu cầu thật tới API nên có thể tạo đơn hàng.",
+    "steps": {
+      "buy(ctx": "Chuyển ngữ cảnh mô phỏng và phương thức thanh toán đã chọn cho buy để tạo khách, mua hàng và kiểm tra kết quả."
+    }
+  },
+  "platform_app.ui.app.main": {
+    "output": "None. Streamlit hiển thị màn hình được chọn.",
+    "steps": {
+      "st.set_page_config": "Đặt tiêu đề và khôi phục lựa chọn hợp lệ trong phiên.",
+      "section =": "Đọc mục người dùng chọn ở thanh bên.",
+      "if section ==": "Mở màn hình mô phỏng API hoặc quản trị quyền."
+    }
+  },
+  "platform_app.ui.views.scenarios.render": {
+    "output": "None. Giao diện hiển thị cấu hình, tiến độ và lịch sử các lần mô phỏng.",
+    "steps": {
+      "store =": "Mở nơi lưu kịch bản, kiểm tra trạng thái tiến trình và đọc lịch sử.",
+      "count =": "Thu số lượt, số lượng, khoảng nghỉ và thông tin phù hợp với kịch bản.",
+      "if submit": "Xử lý yêu cầu chạy mới. Khi đang chạy, cho phép yêu cầu dừng.",
+      "if not history": "Lọc lịch sử theo kịch bản rồi hiển thị trạng thái và kết quả từng lượt."
+    }
+  },
+  "platform_app.ui.views.access.render": {
+    "output": "None. Hiển thị biểu mẫu đăng nhập hoặc công cụ quản trị theo phiên hiện tại.",
+    "steps": {
+      "session =": "Đọc phiên đã lưu. Khi chưa có phiên thì hiển thị đăng nhập.",
+      "identity =": "Kiểm tra danh tính qua API trước khi mở màn hình quản trị.",
+      "if st.button(\"Đăng xuất": "Cho phép kết thúc phiên hoặc yêu cầu tải lại quyền.",
+      "if \"access_polaris\"": "Đọc trạng thái Polaris, dùng lại dữ liệu đã tải và hiển thị nội dung của tab đang mở."
+    }
+  },
+  "sync_dashboard.sync": {
+    "output": "Tóm tắt dashboard, phân quyền và tài nguyên đã dọn. Phần quyền đã xác nhận riêng vẫn có hiệu lực nếu đồng bộ báo cáo lỗi.",
+    "steps": {
+      "app =": "Mở ứng dụng Superset và ngữ cảnh thao tác cơ sở dữ liệu.",
+      "access_result =": "Đồng bộ quyền trước và xác nhận riêng để việc thu hồi quyền không phụ thuộc vào trạng thái báo cáo.",
+      "check_datasets()": "Chạy thử truy vấn và kiểm tra tài khoản chủ dashboard.",
+      "database =": "Tìm hoặc tạo kết nối Trino chỉ đọc, cấu hình TLS và giao diện.",
+      "dashboards =": "Đồng bộ từng dashboard, dọn tài nguyên cũ, cập nhật giới hạn xem theo dòng và quyền dashboard.",
+      "sync_dashboard_roles(": "Lưu thay đổi nếu thành công. Nếu lỗi, hoàn tác phần đang xử lý."
+    }
+  },
+  "sync_dashboard.sync_dashboard": {
+    "output": "Thông tin dashboard, phiên bản và cờ reused cho biết có dùng lại bản cũ hay không.",
+    "steps": {
+      "version =": "Tạo dấu nhận diện từ cấu hình. Dùng lại dashboard nếu cấu hình không đổi.",
+      "table_id =": "Gắn định danh theo phiên bản cho từng tập dữ liệu.",
+      "chart_id =": "Dựng biểu đồ, tham số hiển thị và truy vấn theo tập dữ liệu tương ứng.",
+      "dashboard.position_json": "Lưu bố cục, bộ lọc và dấu nhận diện của phiên bản mới."
+    }
+  },
+  "dashboard.chart_payload": {
+    "output": "Cặp params và context để Superset hiển thị biểu đồ và truy vấn đúng tập dữ liệu.",
+    "steps": {
+      "date_column = spec[\"date_column\"]": "Xác định cột thời gian và giới hạn số dòng sẽ hiển thị.",
+      "for condition in spec.get(\"filters\", []):": "Tách điều kiện viết bằng SQL khỏi bộ lọc theo cột để áp dụng đúng cách.",
+      "metrics = [spec[\"metric\"]] if \"metric\" in spec else spec.get(\"metrics\", [])": "Xác định chỉ số, nhóm dữ liệu và cách trình bày chung của biểu đồ.",
+      "if spec[\"viz\"] == \"table\":": "Với bảng thường và bảng tổng hợp, chọn cột, cách nhóm và thứ tự hiển thị.",
+      "elif spec[\"viz\"] == \"treemap_v2\":": "Với biểu đồ phân cấp, bản đồ nhiệt và biểu đồ thác nước, gắn các chỉ số vào đúng trục hoặc nhóm.",
+      "elif spec[\"viz\"] == \"big_number\":": "Với thẻ chỉ số, xác định giá trị chính và cách thể hiện xu hướng nếu có.",
+      "else:": "Với các biểu đồ còn lại, chọn cách sắp xếp, chia nhóm và xếp chồng theo cấu hình.",
+      "context = dict(": "Gửi kèm thông tin truy vấn để dữ liệu lấy về khớp với cách hiển thị."
+    }
+  },
+  "platform_app.api.modules.orders.service._transition_order._work": {
+    "output": "OrderTransitionResponse gồm mã đơn và trạng thái hiện tại. Lần gửi lặp hợp lệ không tạo thêm lịch sử.",
+    "steps": {
+      "order = db": "Khóa đơn theo mã và kiểm tra chủ đơn khi yêu cầu có giới hạn theo khách.",
+      "existing = db": "Tra lịch sử theo khóa chống lặp. Báo xung đột nếu khóa thuộc đơn khác hoặc dùng cho trạng thái đích khác.",
+      "if order.status ==": "Trả kết quả luôn nếu đơn đã ở trạng thái đích. Nếu chưa, kiểm tra trạng thái xuất phát có được phép chuyển.",
+      "previous_status =": "Cập nhật trạng thái và các mốc thời gian. Khi hoàn tất đơn COD, ghi nhận thanh toán nếu cần.",
+      "OrderStatusHistory(": "Lưu trạng thái cũ, trạng thái mới, nguồn thay đổi và khóa chống lặp, rồi đẩy dữ liệu vào giao dịch."
+    }
+  },
+  "platform_app.api.modules.cart.service.set_item": {
+    "output": "CartResponse mô tả giỏ sau khi đặt số lượng.",
+    "steps": {
+      "if quantity >": "Nếu số lượng vượt mức cấu hình thì hạ xuống giới hạn cho phép.",
+      "vpid =": "Kiểm tra mã công khai của biến thể có dạng UUID.",
+      "return run_in_transaction": "Thêm dòng hàng mới hoặc cập nhật số lượng của dòng đã có trong cùng một giao dịch."
+    }
+  },
+  "platform_app.api.modules.cart.service.set_item._work": {
+    "output": "Giỏ hàng đã được đọc lại trong cùng giao dịch.",
+    "steps": {
+      "_lock_active_customer": "Khóa tài khoản và lấy hoặc tạo giỏ đang hoạt động.",
+      "variant =": "Kiểm tra biến thể còn bán và khóa dòng tương ứng trong giỏ.",
+      "if item is None": "Thêm dòng nếu chưa có. Nếu đã có, cập nhật số lượng và gỡ dấu xóa.",
+      "cart.updated_at": "Cập nhật thời gian, đẩy thay đổi vào cơ sở dữ liệu và đọc lại giỏ."
+    }
+  },
+  "datagen.oltp.run.reset": {
+    "output": "None. Dữ liệu của các bảng trong RESET_TABLES và các bảng phụ thuộc bị xóa, bộ đếm khóa được đặt lại.",
+    "steps": {
+      "if has_manual_orders": "Từ chối thao tác nếu nguồn đã có đơn do API tạo.",
+      "cursor.execute": "Chạy TRUNCATE với RESTART IDENTITY và CASCADE. Phạm vi xóa có thể bao gồm cả dữ liệu nền.",
+      "connection.commit": "Xác nhận thay đổi trong PostgreSQL."
+    }
+  },
+  "platform_app.api.core.middleware.RequestContextMiddleware.dispatch": {
+    "output": "Phản hồi HTTP có header X-Request-ID. Nếu xử lý thất bại, ngoại lệ được chuyển tiếp.",
+    "steps": {
+      "request_id = new_request_id": "Tạo mã mới và lưu vào trạng thái của yêu cầu để các bước sau dùng chung.",
+      "response = await": "Chuyển yêu cầu đến lớp xử lý tiếp theo.",
+      "except Exception": "Nếu có ngoại lệ, ghi lại mã yêu cầu cùng mã lỗi để tra cứu, sau đó chuyển tiếp lỗi gốc.",
+      "response.headers": "Gắn mã yêu cầu lên phản hồi để tra cứu khi cần."
+    }
+  },
+  "platform_app.api.core.logging_config.JsonLineFormatter.format": {
+    "output": "Chuỗi JSON một dòng dùng cho nhật ký dịch vụ.",
+    "steps": {
+      "payload:": "Ghép giờ UTC, tên và phiên bản dịch vụ, mức log, tên logger và nội dung.",
+      "for field in _SAFE_FIELDS": "Chỉ ghi thêm những trường được phép và có giá trị.",
+      "if record.exc_info": "Nếu có ngoại lệ, bổ sung tên loại lỗi rồi mã hóa thành JSON."
+    }
+  },
+  "platform_app.api.db.deps._resolve_customer_from_cookie": {
+    "output": "Tài khoản Customer đang hoạt động hoặc None nếu không xác thực được.",
+    "steps": {
+      "token =": "Lấy token từ cookie có tên trong cấu hình. Dừng nếu thiếu.",
+      "claims =": "Xác thực token và yêu cầu có trường sub chứa mã công khai của khách.",
+      "customer =": "Tra khách theo mã công khai và chỉ trả tài khoản đang hoạt động."
+    }
+  },
+  "lakehouse.oltp.staging.align_arrow": {
+    "output": "Bảng Arrow khớp cấu trúc đích, giữ nguyên số dòng.",
+    "steps": {
+      "if not isinstance(schema, pa.Schema):": "Dùng cấu trúc bảng đích làm chuẩn cho tên, vị trí và kiểu của từng cột.",
+      "for field in schema:": "Nếu cột bị thiếu hoặc toàn giá trị trống, tạo cột rỗng đúng kiểu và đủ số dòng. Với cột có dữ liệu, chuyển về kiểu đích.",
+      "return pa.Table.from_arrays(arrays, schema=schema)": "Ghép các cột theo đúng thứ tự để có thể ghi vào bảng đích."
+    }
+  },
+  "lakehouse.oltp.staging.staging_rows": {
+    "output": "Luồng các lô dữ liệu, chỉ chứa các cột được yêu cầu.",
+    "steps": {
+      "target = load_table(catalog, (\"staging\", table.name))": "Mở bảng tạm tương ứng với bảng nguồn.",
+      "return target.scan(selected_fields=tuple(columns)).to_arrow_batch_reader()": "Chỉ đọc các cột cần dùng và chuyển dữ liệu theo từng lô để tiết kiệm bộ nhớ."
+    }
+  },
+  "lakehouse.oltp.schema.create_or_evolve": {
+    "output": "Bảng Iceberg đã có đủ các cột yêu cầu.",
+    "steps": {
+      "if catalog.table_exists(key):": "Kiểm tra bảng đã có trong Iceberg chưa.",
+      "if set(schema.names) - set(table.schema().column_names):": "Nếu bảng đã có, thêm các cột còn thiếu và giữ lại những cột cũ để tránh mất dữ liệu.",
+      "return catalog.create_table(key, schema=schema, properties=properties)": "Nếu đây là lần đầu, tạo bảng theo cấu trúc và tùy chọn đã cung cấp."
+    }
+  },
+  "lakehouse.oltp.schema.create_staging_and_bronze": {
+    "output": "None. Hàm không trả dữ liệu cho nơi gọi.",
+    "steps": {
+      "create_or_evolve(catalog, (\"staging\", table.name), schema, PROPERTIES)": "Chuẩn bị bảng Staging để chứa dữ liệu vừa đọc từ nguồn.",
+      "create_or_evolve(catalog, (\"bronze\", table.name), pa.schema([*schema, *DELETE_FIELDS]), PROPERTIES)": "Chuẩn bị bảng Bronze với cùng cấu trúc và thêm hai cột để biết dòng nào đã bị xóa, xóa lúc nào."
+    }
+  },
+  "lakehouse.oltp.schema.evolve_schema": {
+    "output": "Các thay đổi phát hiện được giữa bảng nguồn và Bronze.",
+    "steps": {
+      "drift = classify(table, source, catalog.load_table((\"bronze\", table.name)).schema().as_arrow())": "So sánh nguồn với Bronze. Nếu cột cần dùng đã biến mất hoặc thay đổi kiểu không tương thích, dừng trước khi sửa bảng.",
+      "if drift.evolve:": "Với thay đổi được phép, bổ sung hoặc mở rộng các cột tương ứng trong Staging.",
+      "bronze = catalog.load_table((\"bronze\", table.name))": "Cập nhật Bronze và đánh dấu các cột mới cần nạp lại để điền dữ liệu cho những dòng cũ.",
+      "rewrite_files_lacking_columns(catalog.load_table((\"bronze\", table.name)))": "Kiểm tra cả những tệp đã ghi từ trước. Nếu tệp còn thiếu cột thì ghi lại để lần cập nhật tiếp theo có thể dùng được."
+    }
+  },
+  "lakehouse.oltp.schema.rewrite_files_lacking_columns": {
+    "output": "None. Hàm không trả dữ liệu cho nơi gọi.",
+    "steps": {
+      "snapshot = target.current_snapshot()": "Bỏ qua bảng chưa có phiên bản dữ liệu hoặc chưa có danh sách tệp.",
+      "field_ids = {field.field_id for field in target.schema().fields}": "Đối chiếu các cột hiện tại với thông tin cột trong từng tệp dữ liệu, bỏ qua tệp dùng để ghi nhận xóa.",
+      "if field_ids.difference(recorded_fields):": "Ngay khi phát hiện tệp thiếu cột, ghi lại cả bảng theo cấu trúc mới một lần rồi dừng kiểm tra."
+    }
+  },
+  "lakehouse.oltp.drift.source_columns": {
+    "output": "Bảng tra tên cột và kiểu tương ứng. Cột ngoài phạm vi nạp chỉ có tên.",
+    "steps": {
+      "with connection.cursor() as cursor:": "Hỏi PostgreSQL bảng có những cột nào mà không tải dòng dữ liệu nào.",
+      "columns = {}": "Ghi lại tên mọi cột nhưng chỉ xác định kiểu Arrow cho các cột được cấu hình để nạp."
+    }
+  },
+  "lakehouse.oltp.drift.classify": {
+    "output": "Danh sách cột phân theo từng loại thay đổi.",
+    "steps": {
+      "current = {}": "Lấy các cột nghiệp vụ đang có ở Bronze, bỏ qua cột kỹ thuật do hệ thống tạo.",
+      "found = {field.name: [] for field in fields(Drift)}": "Tìm cột mới ở nguồn mà dự án chưa quyết định nạp hay bỏ qua.",
+      "for name in table.columns:": "Đối chiếu từng cột cần nạp để phân biệt cột bị mất ở nguồn và cột chưa được thêm vào Bronze.",
+      "old_type = current[name]": "So sánh kiểu sau khi chuẩn hóa. Phân biệt mở rộng, thu hẹp và thay đổi không tương thích để bước sau chọn cách xử lý."
+    }
+  },
+  "lakehouse.oltp.reconcile.source_reconciliation": {
+    "output": "các trường rows, total, ledger",
+    "steps": {
+      "cutoff = datetime.fromisoformat(created_before.replace(\"Z\", \"+00:00\")).astimezone(UTC)": "Dùng lại mốc chốt lúc nạp để hai bên cùng xét một khoảng dữ liệu.",
+      "with connection.cursor() as cursor:": "Đếm dòng tại nguồn và cộng tiền nếu đây là bảng đơn hàng, thanh toán hoặc hoàn tiền.",
+      "ledger = None": "Với bảng biến động kho, loại ảnh hưởng của các lần xuất nhập sau mốc chốt để tìm số dư cần so sánh."
+    }
+  },
+  "lakehouse.oltp.reconcile.ledger_failures": {
+    "output": "[f'inventory_transactions: ledger_balance_mismatch = {mismatched}'] if mismatched else []",
+    "steps": {
+      "movements = read_extract(catalog, ledger, [\"store_id\", \"variant_id\", \"quantity_delta\"])": "Cộng số lượng nhập và xuất theo từng cửa hàng và biến thể sản phẩm.",
+      "balances = {}": "Lưu số dư của từng cặp để so sánh với số dư tại nguồn.",
+      "mismatched = 0": "Kiểm tra cả những cặp chỉ xuất hiện ở một phía. Coi phía còn thiếu có số dư bằng 0 và đếm số cặp bị lệch."
+    }
+  },
+  "tasks.dbt.gold_dependencies": {
+    "output": "Danh sách bảng cần dựng trước cho từng mô hình Gold.",
+    "steps": {
+      "models = sorted((project / \"models\" / \"oltp\").glob(\"*.sql\"))": "Liệt kê các mô hình và tệp CSV dùng để dựng tầng Gold.",
+      "for path in models:": "Đọc từng mô hình để tìm các bảng Gold mà nó cần. Từ đó biết bảng nào phải hoàn thành trước khi dựng bảng này."
+    }
+  },
+  "tasks.dbt.dbt_command": {
+    "output": "Câu lệnh để Airflow gọi dbt.",
+    "steps": {
+      "exclude = f\" --exclude {GOLD_TESTS}\" if verb == \"build\" else \"\"": "Khi dựng từng mô hình, để dành các phép kiểm tra liên bảng đến lúc tất cả đã sẵn sàng.",
+      "selector = \" \" if verb == \"run-operation\" else \" --select \"": "Chọn cách chỉ định mô hình hoặc thao tác cần chạy, rồi ghép thành lệnh có ghi lại mốc báo cáo."
+    }
+  },
+  "datagen.oltp.order_tables.order_tables": {
+    "output": "Các bảng giao dịch, vòng đời đơn và dòng hàng đã được gắn mã liên kết.",
+    "steps": {
+      "n = lifecycle.height": "Sắp đơn theo thứ tự sinh và cấp mã đơn, mã thanh toán để các bảng cùng tham chiếu đúng giao dịch.",
+      "items = (": "Nối từng dòng hàng với đơn và biến thể tương ứng. Cấp mã dòng hàng và tính thành tiền theo số lượng.",
+      "tables = {": "Tách dữ liệu thành các bảng đơn, dòng hàng, thanh toán, lịch sử trạng thái, sử dụng mã giảm giá và biến động kho."
+    }
+  },
+  "datagen.oltp.orders.price_orders": {
+    "output": "Bảng đơn đã có tiền hàng, mức giảm, phí giao và tổng phải trả.",
+    "steps": {
+      "subtotal = (": "Cộng tiền các dòng hàng để có giá trị ban đầu của mỗi đơn.",
+      "if channel == \"pos\":": "Đơn tại quầy không dùng mã giảm giá. Với đơn trực tuyến, chọn mã theo quy tắc mô phỏng.",
+      "use_rank = pl.int_range(1, pl.len() + 1).over(\"customer_id\", \"coupon_id\", order_by=[\"created_at\", \"order_index\"])": "Xếp các lượt dùng cùng mã theo từng khách và bỏ ưu đãi ở những lượt vượt giới hạn.",
+      "shipping = preset.policies.shipping": "Tính tiền giảm và phí vận chuyển. Đơn tại quầy hoặc đạt ngưỡng miễn phí không phải trả phí giao."
+    }
+  },
+  "lakehouse.oltp.bronze.replace_table": {
+    "output": "written",
+    "steps": {
+      "written = 0": "Chuẩn bị bộ đọc để lần lượt đưa vào các dòng còn hiệu lực rồi tới các dòng đã đánh dấu xóa. Chỉ đếm những dòng còn hiệu lực.",
+      "write = target.overwrite if target.current_snapshot() is not None else target.append": "Nếu bảng đã có dữ liệu, thay toàn bộ trong một lần ghi. Nếu đây là lần nạp đầu, thêm trực tiếp các dòng vào bảng."
+    }
+  },
+  "lakehouse.oltp.bronze.overwrite_bronze": {
+    "output": "Số dòng trong bản dữ liệu vừa ghi thay thế.",
+    "steps": {
+      "target = load_table(catalog, (\"bronze\", table.name))": "Đưa dữ liệu từ Staging về đúng cấu trúc Bronze và bỏ dấu xóa cho các dòng xuất hiện lại.",
+      "if target.current_snapshot() is not None and staged.num_rows:": "Chọn các cột phản ánh thay đổi nghiệp vụ, bỏ qua thông tin kỹ thuật như giờ nạp.",
+      "current = target.scan(selected_fields=(table.pk, *business, \"_ingested_at\")).to_arrow()": "Ghép dòng cũ và mới theo khóa. Nếu nội dung không thay đổi, giữ nguyên giờ nạp để các bước sau khỏi tính lại.",
+      "write = target.overwrite if target.current_snapshot() is not None else target.append": "Thay dữ liệu bảng, rồi mới gỡ yêu cầu nạp lại nếu có. Ghi nhận số dòng vừa lưu."
+    }
+  },
+  "lakehouse.oltp.bronze.purge_bronze": {
+    "output": "Số dòng bị xóa hẳn khỏi bảng.",
+    "steps": {
+      "target = load_table(catalog, (\"bronze\", table.name))": "Đếm các dòng từng được đánh dấu là đã xóa trong bảng Bronze.",
+      "if count:": "Chỉ xóa hẳn khi tìm thấy dòng phù hợp. Ghi lại số dòng bị xóa để tiện đối chiếu."
+    }
+  },
+  "lakehouse.oltp.bronze.mark_deleted": {
+    "output": "Số dòng vừa được đánh dấu xóa.",
+    "steps": {
+      "if not len(keys):": "Nếu không có khóa cần xóa thì dừng. Nếu có, chỉ lấy các dòng còn hiệu lực để tránh đổi ngày xóa của dòng cũ.",
+      "rows = with_values(": "Đánh dấu xóa và lưu thời điểm phát hiện rồi cập nhật theo khóa. Dữ liệu của dòng vẫn được giữ lại."
+    }
+  },
+  "lakehouse.oltp.bronze.full_load_tombstones": {
+    "output": "Các dòng chỉ còn ở Bronze kèm dấu xóa. Nếu không thiếu khóa nào thì kết quả rỗng.",
+    "steps": {
+      "staged = pl.from_arrow(staging_rows(catalog, table, (table.pk, \"_ingested_at\")).read_all())": "So sánh danh sách khóa giữa Bronze và bản nạp đầy đủ để tìm những dòng không còn xuất hiện tại nguồn.",
+      "rows = pl.from_arrow(target.scan(row_filter=In(table.pk, missing)).to_arrow())": "Đánh dấu xóa cho các dòng vừa biến mất và giữ nguyên thời điểm xóa của những dòng đã mất từ trước."
+    }
+  },
+  "datagen.oltp.inventory.inventory_tables": {
+    "output": "Phiếu nhập, các dòng hàng nhập, sổ biến động và số dư theo kho.",
+    "steps": {
+      "policy = preset.policies.inventory": "Cộng nhu cầu theo từng mặt hàng, địa điểm và tháng. Tính lượng cần chuyển tới cửa hàng, bao gồm phần dự trữ.",
+      "central_out = demand.filter(pl.col(\"store_id\").is_null()).select(\"variant_id\", \"yearmonth\", \"outbound\")": "Cộng lượng bán trực tiếp từ kho tổng với lượng phải cấp cho cửa hàng để lên kế hoạch nhập hàng.",
+      "receipts = needed.select(\"yearmonth\").unique().sort(\"yearmonth\").join(starts, on=\"yearmonth\", maintain_order=\"left\")": "Tạo phiếu nhập cho từng tháng có nhu cầu. Tính giá vốn từng dòng và tổng chi phí của phiếu.",
+      "transfer_at = utc_series(\"at\", transfers[\"month_start\"].to_numpy() - MICROS_PER_HOUR)": "Ghi lại hàng nhập và các lần chuyển giữa kho tổng với cửa hàng để truy được nguyên nhân thay đổi tồn kho.",
+      "anchor = preset.anchor_time": "Gộp các biến động với giao dịch bán hàng, tính số dư cuối kỳ riêng cho kho tổng và từng cửa hàng."
+    }
+  },
+  "datagen.oltp.lifecycle.draw_lifecycle": {
+    "output": "Bảng đơn kèm các mốc xử lý và trạng thái tại ngày chốt.",
+    "steps": {
+      "o = orders.sort(\"order_index\")": "Xếp đơn theo thứ tự và chọn phương thức thanh toán, khả năng hủy đơn hoặc giao thất bại.",
+      "prior_failures = (": "Đếm các lần giao thất bại trước đó của từng khách để quyết định có tiếp tục cho phép trả tiền khi nhận hàng hay không.",
+      "t = {}": "Đặt thời điểm thanh toán, xác nhận, hủy và xuất giao phù hợp với kết quả từng đơn.",
+      "fulfilment = preset.fulfilment": "Tính thời gian vận chuyển theo vùng và độ trễ. Dựng các lần giao, thời điểm hoàn tất và lúc thu tiền.",
+      "returns = preset.policies.returns": "Chọn những đơn có yêu cầu trả hoặc đổi, dòng hàng liên quan và thời điểm giải quyết.",
+      "reviews, review_policy = preset.reviews, preset.policies.reviews": "Mô phỏng khi nào khách đánh giá, số sao và kết quả kiểm duyệt.",
+      "anchor = utc_micros(preset.anchor_time)": "Loại những sự kiện xảy ra sau mốc chốt để dữ liệu chỉ phản ánh tình trạng biết được tại thời điểm đó.",
+      "status = np.full(n, \"pending_payment\", dtype=object)": "Từ những sự kiện còn lại, xác định trạng thái cuối, thời điểm cập nhật, địa chỉ và nhân viên phụ trách từng đơn."
+    }
+  },
+  "datagen.oltp.reference.build_reference": {
+    "output": "Các bảng để nạp vào nguồn và bộ dữ liệu tham chiếu dùng khi tạo giao dịch.",
+    "steps": {
+      "created = preset.history_start - timedelta(days=preset.policies.history.master_data_lead_days)": "Tạo địa điểm bán, nhân viên, danh mục, sản phẩm và mã giảm giá trước khi sinh đơn hàng.",
+      "tables = {": "Sắp dữ liệu theo cấu trúc các bảng sẽ nạp vào cơ sở dữ liệu.",
+      "sellable = products.filter(pl.col(\"is_active\"))": "Tách dữ liệu dùng để tra cứu khi sinh giao dịch, trong đó chỉ chọn các sản phẩm phù hợp để bán."
+    }
+  },
+  "platform_app.api.modules.catalog.service.list_products": {
+    "output": "ProductListResponse · trang kết quả tìm sản phẩm",
+    "steps": {
+      "settings = get_settings()": "Chuẩn hóa từ khóa, màu và kích thước. Từ chối khoảng giá có cận dưới lớn hơn cận trên.",
+      "variant_stats_stmt = (": "Tìm các biến thể thỏa đồng thời yêu cầu về kích thước, màu, giá và tình trạng còn hàng.",
+      "stmt = (": "Ghép kết quả với thông tin sản phẩm rồi lọc tiếp theo danh mục và từ khóa.",
+      "cursor_value: datetime | int | None = None": "Xác định vị trí đọc tiếp theo thứ tự người dùng chọn để các trang liên tiếp không lặp sản phẩm.",
+      "rows = db.execute(stmt.limit(page_size + 1)).all()": "Lấy dư một dòng để biết còn trang sau hay không. Chỉ trả đúng số sản phẩm trong một trang kèm vị trí đọc tiếp nếu cần."
+    }
+  },
+  "platform_app.api.modules.checkout.service.quote_checkout": {
+    "output": "CheckoutQuoteResponse · báo giá gồm tiền hàng, giảm giá, phí giao và tổng thanh toán",
+    "steps": {
+      "cart = db.execute(": "Tìm giỏ đang hoạt động của khách và các dòng hàng đã chọn. Dừng nếu chưa có gì để tính tiền.",
+      "line_totals: list[int] = []": "Kiểm tra sản phẩm còn bán, đủ tồn kho và cộng thành tiền theo giá hiện tại.",
+      "if payload.coupon_code:": "Nếu khách nhập mã giảm giá, kiểm tra điều kiện áp dụng và tính khoản được giảm.",
+      "amounts = compute_amounts(": "Cộng phí giao hàng và trả báo giá để khách xem trước khi tạo đơn."
+    }
+  },
+  "platform_app.api.modules.inbound.service.create_inbound_receipt": {
+    "output": "InboundReceiptDetailResponse · chi tiết phiếu nhập kho",
+    "steps": {
+      "now = datetime.now(UTC)": "Tạo mã nhận diện phiếu và tìm lần nhập trước. Nếu phiếu đã tồn tại thì trả lại kết quả cũ để tránh cộng kho hai lần.",
+      "try:": "Cộng số lượng và giá trị các dòng hàng rồi tạo phiếu nhập.",
+      "sorted_items = sorted(payload.items, key=lambda x: x.variant_id)": "Xử lý lần lượt từng biến thể, kiểm tra hàng có tồn tại và tạo dòng tồn kho nếu chưa có.",
+      "if current_qty > 0:": "Tính lại giá vốn từ lượng hàng cũ và lô mới. Cập nhật tồn, ghi sổ kho và lưu từng dòng phiếu.",
+      "db.commit()": "Xác nhận giao dịch. Nếu có yêu cầu trùng vừa ghi xong, lấy phiếu đã tạo. Khi gặp lỗi khác thì hủy các thay đổi."
+    }
+  },
+  "platform_app.api.modules.orders.service.list_orders": {
+    "output": "OrderListResponse · danh sách đơn hàng",
+    "steps": {
+      "page_size = get_settings().order_page_size": "Chọn đơn của khách và đếm số mặt hàng trong từng đơn.",
+      "if cursor:": "Nếu khách đang xem trang sau, tiếp tục từ đơn cuối trang trước. Đọc dư một dòng để biết còn trang tiếp theo hay không.",
+      "previews_by_order_id: dict[int, list[OrderListPreviewItem]] = {": "Lấy thông tin xem trước của nhiều đơn cùng lúc để tránh truy vấn riêng từng đơn.",
+      "items = [": "Ghép danh sách đơn với thông tin xem trước và vị trí bắt đầu trang sau."
+    }
+  },
+  "platform_app.api.modules.orders.service.get_order_detail": {
+    "output": "OrderDetailResponse · chi tiết một đơn hàng",
+    "steps": {
+      "order = db.execute(": "Tìm đơn và kiểm tra quyền xem trước khi đọc thông tin chi tiết.",
+      "item_rows = db.execute(": "Lấy từng dòng hàng, ảnh và đánh giá liên quan.",
+      "payment = db.execute(": "Tra thanh toán, khoản hoàn tiền, yêu cầu trả hàng gần nhất và lịch sử thay đổi trạng thái.",
+      "response_items: list[OrderItemResponse] = []": "Ghép thông tin cho từng món và chuẩn bị phần thanh toán, hoàn tiền nếu có.",
+      "status_history = []": "Sắp lịch sử xử lý rồi gắn thông tin giao hàng và trả hàng vào kết quả gửi cho người dùng."
+    }
+  },
+  "platform_app.api.modules.orders.service.cancel_order._work": {
+    "output": "OrderTransitionResponse · kết quả chuyển trạng thái đơn hàng",
+    "steps": {
+      "order = db.execute(": "Khóa đơn và kiểm tra chủ đơn để tránh hai yêu cầu cùng sửa một lúc.",
+      "existing_transition = db.execute(": "Tra lịch sử để nhận ra lần hủy đã xử lý. Nếu yêu cầu bị gửi lại, tránh hoàn tiền và cộng kho thêm lần nữa.",
+      "if order.status != \"paid\":": "Kiểm tra đơn đủ điều kiện hủy, có khoản thanh toán hợp lệ và chưa được hoàn tiền.",
+      "redemption = db.execute(": "Tìm mã giảm giá đã dùng và khóa tồn kho của các mặt hàng cần hoàn lại.",
+      "now = _utc_now()": "Trả lại số lượng đã bán và ghi biến động kho, có xét trường hợp đơn gắn với cửa hàng.",
+      "if redemption is not None and coupon is not None and redemption.status == \"redeemed\":": "Xử lý lại lượt dùng mã giảm giá và tạo bản ghi hoàn tiền.",
+      "order.status = \"cancelled\"": "Đổi trạng thái đơn sang đã hủy, lưu thời điểm và ghi lịch sử để lần sau có thể đối chiếu."
+    }
+  },
+  "platform_app.api.modules.orders.service.dispatch_order": {
+    "output": "OrderTransitionResponse · kết quả chuyển trạng thái đơn hàng",
+    "steps": {
+      "order = db.execute(": "Tìm và khóa đơn, kiểm tra yêu cầu bàn giao đã được xử lý trước đó chưa.",
+      "if order.status == \"shipping\":": "Kiểm tra trạng thái đơn cho phép xuất giao và nhân viên được chọn còn hoạt động.",
+      "now = _utc_now()": "Tạo vận đơn kèm số tiền cần thu hộ nếu khách chọn trả tiền khi nhận.",
+      "from_status = order.status": "Đổi trạng thái đơn sang đang giao rồi lưu lịch sử bàn giao."
+    }
+  },
+  "platform_app.api.modules.orders.service.deliver_order": {
+    "output": "OrderTransitionResponse · kết quả chuyển trạng thái đơn hàng",
+    "steps": {
+      "order = db.execute(": "Tìm đơn và tra lịch sử để tránh ghi nhận cùng một lần giao hai lần.",
+      "if order.status == \"delivered\":": "Nếu đã giao thì trả kết quả hiện tại. Chỉ tiếp tục với đơn còn đang giao.",
+      "now = _utc_now()": "Tìm vận đơn gần nhất và ghi nhận lần giao thành công nếu có vận đơn.",
+      "order.status = \"delivered\"": "Đổi trạng thái đơn sang đã giao, ghi thời điểm và lưu lịch sử."
+    }
+  },
+  "platform_app.api.modules.orders.service.fail_delivery_order": {
+    "output": "OrderTransitionResponse · kết quả chuyển trạng thái đơn hàng",
+    "steps": {
+      "cleaned_reason = reason.strip() if reason else \"\"": "Yêu cầu lý do thất bại, tìm đơn và kiểm tra lần báo lỗi này đã được xử lý chưa.",
+      "if order.status == \"failed_delivery\":": "Kiểm tra trạng thái đơn và tìm vận đơn cần cập nhật.",
+      "attempt_key = ShipmentAttempt.idempotency_key": "Đối chiếu các lần giao trước để không đếm trùng hoặc ghi quá ba lần.",
+      "is_buyer_fault = cleaned_reason.strip().lower() not in NON_BUYER_FAULT_REASONS": "Lưu lý do và kết quả lần giao. Sau lần thứ nhất hoặc thứ hai, đơn vẫn có thể được giao lại.",
+      "shipment.attempt_count = 3": "Nếu thất bại lần thứ ba, kết thúc vận đơn và xử lý hoàn kho cho hàng chưa giao được.",
+      "if order.customer_id is not None:": "Khi lỗi thuộc về người mua, tăng số lần không nhận hàng. Đủ ba lần thì khóa quyền trả tiền khi nhận hàng.",
+      "order.status = \"failed_delivery\"": "Đánh dấu đơn giao thất bại và ghi lại bước chuyển trạng thái."
+    }
+  },
+  "platform_app.api.modules.pos.service.create_pos_transaction._work": {
+    "output": "dict · dữ liệu dạng khóa và giá trị",
+    "steps": {
+      "store = db.execute(": "Kiểm tra điểm bán và tạo mã đơn tại quầy.",
+      "order_items = []": "Tra sản phẩm và khóa tồn kho của các biến thể tại cửa hàng.",
+      "for item in request.items:": "Kiểm tra từng dòng hàng, tính tiền và chuẩn bị các biến động xuất kho.",
+      "total = subtotal": "Xác định khoản thanh toán và gắn đơn với khách thành viên nếu có.",
+      "order = Order(": "Ghi đơn trước để có mã liên kết cho các dòng hàng và sổ kho.",
+      "payment = Payment(": "Lưu thanh toán và lịch sử trạng thái rồi trả thông tin giao dịch tại quầy."
+    }
+  },
+  "platform_app.api.modules.returns.service.create_customer_return_request": {
+    "output": "ReturnRequestDetailResponse · chi tiết yêu cầu trả hàng",
+    "steps": {
+      "now = datetime.now(UTC)": "Khóa đơn và kiểm tra trạng thái cùng thời hạn được phép trả hàng.",
+      "existing = db.execute(": "Tra các yêu cầu trước đó để tránh tạo yêu cầu trùng.",
+      "order_items = {": "Đối chiếu từng món với đơn đã mua, kiểm tra số lượng và tính phần tiền được hoàn.",
+      "return_req = ReturnRequest(": "Ghi yêu cầu trả và các dòng hàng đã kiểm tra.",
+      "db.commit()": "Xác nhận giao dịch rồi đọc lại kết quả để gửi cho khách."
+    }
+  },
+  "platform_app.api.modules.returns.service.inspect_and_resolve_admin_return": {
+    "output": "ReturnRequestDetailResponse · chi tiết yêu cầu trả hàng",
+    "steps": {
+      "now = datetime.now(UTC)": "Kiểm tra yêu cầu đã xử lý xong chưa và có đang ở bước được phép kiểm hàng không.",
+      "items_by_id = {ri.return_item_id: ri for ri in return_req.items}": "Đối chiếu danh sách nhân viên gửi lên với các dòng hàng trả. Dừng nếu có món lạ hoặc thiếu món.",
+      "for entry in payload.items:": "Lưu kết quả kiểm từng món. Chỉ cộng lại kho và ghi phiếu nhập cho hàng đạt kiểm tra.",
+      "refund_amount = 0": "Cộng khoản hoàn cho các món đạt yêu cầu. Giới hạn số tiền hoàn ở phần khách đã trả nhưng chưa được hoàn trước đó.",
+      "return_req.status = \"completed\"": "Đóng yêu cầu và cộng số lượng đã trả để xác định có cần đổi trạng thái toàn bộ đơn hay không.",
+      "db.commit()": "Lưu giao dịch và trả hồ sơ đã cập nhật."
+    }
+  },
+  "lakehouse.oltp.bronze.lots": {
+    "output": "Các bảng được chuyển lần lượt, mỗi bảng đạt ngưỡng yêu cầu trừ bảng cuối.",
+    "steps": {
+      "buffer, buffered = [], 0": "Gom các lô nhỏ. Khi đủ số dòng yêu cầu, chuyển cả nhóm cho bước ghi và bắt đầu gom nhóm mới.",
+      "if buffered:": "Chuyển nốt các dòng còn lại để không bỏ sót dữ liệu ở cuối lượt đọc."
+    }
+  },
+  "lakehouse.oltp.bronze.prepare_active_rows": {
+    "output": "Bảng đúng cấu trúc Bronze, các dòng đều được đánh dấu còn hiệu lực.",
+    "steps": {
+      "aligned = align_arrow(rows, schema)": "Đưa dòng về đúng cấu trúc Bronze rồi xóa dấu và thời điểm xóa cũ, vì dòng này đã có lại ở nguồn."
+    }
+  },
+  "lakehouse.oltp.bronze.replace_table.batches": {
+    "output": "Các lô còn hiệu lực trước, các lô đã xóa sau.",
+    "steps": {
+      "nonlocal written": "Chuẩn hóa từng lô lấy từ Staging và cộng số dòng đang hoạt động.",
+      "yield from tombstones.to_batches()": "Gửi thêm các dòng đánh dấu xóa để giữ lịch sử, nhưng không cộng chúng vào số dòng đang hoạt động."
+    }
+  },
+  "lakehouse.oltp.bronze.with_values": {
+    "output": "Bảng dữ liệu với các cột được chỉ định đã thay giá trị.",
+    "steps": {
+      "for name, value in values.items():": "Thay giá trị của từng cột được chỉ định trên toàn bộ các dòng, giữ nguyên kiểu cột và các cột còn lại."
+    }
+  },
+  "lakehouse.oltp.bronze.live_keys": {
+    "output": "Danh sách khóa chính còn hiệu lực trong Bronze.",
+    "steps": {
+      "target = load_table(catalog, (\"bronze\", table.name))": "Chỉ lấy khóa của các dòng còn hiệu lực. Dùng danh sách này để đối chiếu với nguồn mà không phải tải toàn bộ nội dung bảng."
+    }
+  },
+  "lakehouse.oltp.bronze.reload_pending": {
+    "output": "Danh sách các cột còn chờ nạp lại, có thể rỗng.",
+    "steps": {
+      "value = target.properties.get(RELOAD_PENDING, \"\")": "Đọc danh sách cột mới đang chờ điền dữ liệu. Nếu không có cột nào, lần đồng bộ có thể chỉ cập nhật những dòng thay đổi."
+    }
+  },
+  "lakehouse.oltp.drift.Drift.breaking": {
+    "output": "Tên các cột cần kiểm tra trước khi tiếp tục nạp.",
+    "steps": {
+      "return self.dropped + self.incompatible": "Gộp cột đã mất và cột đổi sang kiểu không tương thích để báo những thay đổi cần người vận hành xử lý."
+    }
+  },
+  "lakehouse.oltp.drift.Drift.evolve": {
+    "output": "Tên các cột có thể cập nhật tự động.",
+    "steps": {
+      "return self.approved + self.widened": "Gộp các cột mới được duyệt với những cột có thể mở rộng kiểu an toàn."
+    }
+  },
+  "lakehouse.oltp.drift.refuse": {
+    "output": "None. Hàm không trả dữ liệu cho nơi gọi.",
+    "steps": {
+      "problems = []": "Gom các cột gặp vấn đề theo nhóm và ghi kèm cách xử lý cho từng nhóm.",
+      "if problems:": "Nếu có vấn đề, dừng một lần và nêu đầy đủ tên bảng cùng các cột cần sửa."
+    }
+  },
+  "lakehouse.oltp.drift.normalized": {
+    "output": "Kiểu dữ liệu đã chuẩn hóa để so sánh.",
+    "steps": {
+      "if pa.types.is_large_string(kind):": "Coi kiểu chuỗi hoặc dữ liệu nhị phân cỡ lớn như kiểu thông thường khi so sánh.",
+      "if pa.types.is_timestamp(kind) and kind.tz is not None:": "Quy về cùng múi giờ UTC cho các cột thời gian có múi giờ để tránh báo nhầm thay đổi."
+    }
+  },
+  "lakehouse.oltp.drift.promotes": {
+    "output": "Cho biết có thể mở rộng kiểu dữ liệu tại chỗ hay không.",
+    "steps": {
+      "if pa.types.is_decimal(old) and pa.types.is_decimal(new):": "Với số thập phân, chỉ chấp nhận tăng tổng số chữ số khi số chữ số sau dấu phẩy không đổi.",
+      "return (old, new) in PROMOTIONS": "Với kiểu khác, kiểm tra cặp kiểu cũ và mới có nằm trong danh sách được phép mở rộng hay không."
+    }
+  },
+  "lakehouse.oltp.reconcile.read_extract": {
+    "output": "Một bảng Polars chứa các cột cần đối chiếu.",
+    "steps": {
+      "return pl.from_arrow(staging_rows(catalog, table, columns).read_all())": "Chỉ lấy các cột cần cho phép đối soát rồi chuyển các lô thành một bảng để đếm hoặc tính tổng."
+    }
+  },
+  "lakehouse.oltp.source.arrow_source_schema": {
+    "output": "Danh sách trường cùng kiểu dữ liệu Arrow tương ứng.",
+    "steps": {
+      "fields = []": "Tra kiểu tương ứng trong Arrow cho từng cột. Với số thập phân, giữ cả độ chính xác và số chữ số sau dấu phẩy.",
+      "if dtype is None:": "Nếu gặp kiểu chưa hỗ trợ, báo tên cột để người vận hành biết cần bổ sung quy tắc nào."
+    }
+  },
+  "lakehouse.oltp.source.to_arrow": {
+    "output": "Một bảng Arrow có cột và kiểu khớp với kết quả truy vấn.",
+    "steps": {
+      "schema = arrow_source_schema(description)": "Xác định kiểu của từng cột dựa trên kết quả truy vấn.",
+      "for row in rows:": "Đọc lần lượt từng dòng. Chuyển mã UUID thành văn bản, đưa thời gian về UTC và giữ nguyên ô trống.",
+      "return pa.Table.from_pylist(records, schema=schema)": "Ghép các dòng thành một bảng Arrow theo cấu trúc đã xác định."
+    }
+  },
+  "lakehouse.oltp.source.source_keys": {
+    "output": "Danh sách khóa chính trong bảng nguồn.",
+    "steps": {
+      "chunks = []": "Chỉ truy vấn khóa chính để giảm lượng dữ liệu truyền từ PostgreSQL.",
+      "while True:": "Đọc từng lô đến khi hết dữ liệu rồi ghép thành một danh sách khóa để so sánh với Bronze."
+    }
+  },
+  "lakehouse.oltp.sync.sync_schema": {
+    "output": "Các khác biệt phát hiện được trong cấu trúc bảng.",
+    "steps": {
+      "with source_read_transaction(connection):": "Đọc cấu trúc hiện tại ở nguồn rồi áp dụng các thay đổi an toàn cho Staging và Bronze.",
+      "if catalog.table_exists((\"silver\", table.name)):": "Nếu Silver đã tồn tại, ghi lại những cột Bronze đã có mà Silver vẫn còn thiếu.",
+      "refuse(table, drift, (\"unlisted\",))": "Báo lỗi nếu phát hiện cột mới chưa được quyết định đưa vào hoặc loại khỏi quy trình."
+    }
+  },
+  "lakehouse.oltp.sync.load_bronze": {
+    "output": "None. Hàm không trả dữ liệu cho nơi gọi.",
+    "steps": {
+      "bronze = load_table(catalog, (\"bronze\", table.name))": "Kiểm tra Bronze còn cột nào cần điền dữ liệu lịch sử không.",
+      "merge_bronze(catalog, table, full=needs_reload)": "Nếu còn thì nạp lại toàn bảng. Nếu không, cập nhật theo khóa để tránh ghi lại dữ liệu không đổi."
+    }
+  },
+  "lakehouse.oltp.sync._restored_chunks": {
+    "output": "Các lô dữ liệu ứng với những khóa cần phục hồi.",
+    "steps": {
+      "for start in range(0, len(restored_keys), CHUNK_ROWS):": "Chia danh sách khóa cần khôi phục thành nhiều nhóm. Đọc từng nhóm để tránh gửi danh sách khóa quá dài trong một truy vấn."
+    }
+  },
+  "lakehouse.utils.iceberg.catalog_properties": {
+    "output": "Bộ cấu hình kết nối đến Polaris và kho lưu trữ.",
+    "steps": {
+      "required = (\"POLARIS_CATALOG_URI\", \"POLARIS_CATALOG_NAME\")": "Kiểm tra có địa chỉ dịch vụ và tên danh mục Polaris.",
+      "path = Path(os.environ.get(\"POLARIS_CREDENTIAL_FILE\", \"/run/polaris/clients.env\"))": "Đọc tệp cấu hình, bỏ dòng trống và chú thích. Dừng nếu định dạng sai hoặc thiếu thông tin đăng nhập của tài khoản chạy theo lô.",
+      "uri = os.environ[\"POLARIS_CATALOG_URI\"].rstrip(\"/\")": "Ghép thông tin kết nối, địa chỉ cấp quyền và tùy chọn truy cập kho để mở danh mục Iceberg."
+    }
+  },
+  "lakehouse.utils.iceberg.iceberg_catalog": {
+    "output": "Kết nối đến danh mục Iceberg đã xác thực.",
+    "steps": {
+      "return load_catalog(os.environ.get(\"POLARIS_CATALOG_NAME\", \"lakehouse\"), **catalog_properties())": "Lấy tên danh mục và cấu hình xác thực để kết nối đến nơi quản lý các bảng Iceberg."
+    }
+  },
+  "lakehouse.utils.iceberg.load_table": {
+    "output": "Bảng Iceberg theo tên yêu cầu.",
+    "steps": {
+      "try:": "Tìm bảng theo tên và vùng dữ liệu. Nếu chưa có, chỉ rõ cần chạy luồng khởi tạo trước."
+    }
+  },
+  "lakehouse.utils.maintenance.statement": {
+    "output": "Lệnh SQL bảo trì dành cho bảng đã chọn.",
+    "steps": {
+      "schema, name = table": "Ghép tên đầy đủ của bảng với mẫu lệnh tương ứng cho thao tác tối ưu tệp, dọn phiên bản cũ hoặc xóa tệp mồ côi."
+    }
+  },
+  "lakehouse.utils.maintenance.current_snapshot": {
+    "output": "Mã phiên bản hiện tại hoặc không có giá trị nếu chưa tìm thấy.",
+    "steps": {
+      "schema, name = table": "Tra phiên bản đang dùng trên nhánh chính để có thể kiểm tra lại trạng thái bảng trước khi tối ưu."
+    }
+  },
+  "lakehouse.utils.maintenance.maintain_tables": {
+    "output": "Kết quả bảo trì theo từng bảng.",
+    "steps": {
+      "connection = trino.dbapi.connect(": "Mở kết nối đến Trino bằng tài khoản chuyên bảo trì.",
+      "for table in tables:": "Xử lý lần lượt từng bảng. Trước khi tối ưu, ghi nhận phiên bản hiện tại để tra cứu nếu có sự cố.",
+      "except trino.exceptions.TrinoQueryError as error:": "Nếu truy vấn lỗi, ghi tên bảng và mã truy vấn rồi dừng. Nếu thành công, ghi nhận bảng đã hoàn tất.",
+      "finally:": "Đóng kết nối cả khi gặp lỗi. Khi mọi bảng đã xử lý xong, trả danh sách kết quả."
+    }
+  },
+  "lakehouse.utils.postgres.ExtractWindow.__post_init__": {
+    "output": "None. Hàm không trả dữ liệu cho nơi gọi.",
+    "steps": {
+      "if (self.start is None) != (self.end is None):": "Nếu lọc theo khoảng thời gian thì phải có đủ cả mốc đầu và mốc cuối.",
+      "if self.start is None and self.created_before is None:": "Chỉ chấp nhận một cách lọc mỗi lần đọc, hoặc theo khoảng cập nhật, hoặc theo mốc tạo bản ghi."
+    }
+  },
+  "lakehouse.utils.postgres.identifier": {
+    "output": "Tên hợp lệ, đã được bao trong dấu nháy kép.",
+    "steps": {
+      "if not re.fullmatch(r\"[A-Za-z_][A-Za-z0-9_]*\", value):": "Kiểm tra tên bảng, tên cột chỉ chứa ký tự cho phép và không bắt đầu bằng số. Sau đó bao tên bằng dấu nháy kép để dùng trong truy vấn."
+    }
+  },
+  "lakehouse.utils.postgres._utc": {
+    "output": "Thời điểm tương ứng theo giờ UTC.",
+    "steps": {
+      "moment = datetime.fromisoformat(value.replace(\"Z\", \"+00:00\"))": "Đọc thời điểm đã nhập và từ chối giá trị thiếu múi giờ để tránh hiểu sai giờ địa phương.",
+      "return moment.astimezone(timezone.utc)": "Đổi về giờ UTC để các mốc có thể so sánh với nhau."
+    }
+  },
+  "lakehouse.utils.postgres.source_keys_query": {
+    "output": "Câu truy vấn chỉ đọc khóa chính.",
+    "steps": {
+      "return f'SELECT {identifier(table.pk)} FROM \"public\".{identifier(table.name)}'": "Chọn riêng cột khóa chính của bảng nguồn để tìm dòng mới, dòng bị xóa hoặc dòng đã xuất hiện lại."
+    }
+  },
+  "tasks.dbt.gold_seeds": {
+    "output": "Tập tên các bảng dữ liệu nền.",
+    "steps": {
+      "return {path.stem for path in (project / \"seeds\").glob(\"*.csv\")}": "Lấy tên từng tệp CSV làm tên bảng dữ liệu nền cần nạp trước khi dựng các mô hình phụ thuộc."
+    }
+  },
+  "tasks.dbt.dbt_env": {
+    "output": "Các biến môi trường dùng riêng cho tác vụ dbt.",
+    "steps": {
+      "work = \"/tmp/dbt/{{ run_id }}/\" + node": "Mỗi tác vụ được cấp thư mục riêng theo lượt chạy để các tác vụ chạy đồng thời không ghi đè kết quả của nhau.",
+      "return {": "Cấu hình đường dẫn dự án và nhật ký, dùng chung mốc chốt của lượt chạy cho mọi báo cáo."
+    }
+  },
+  "tasks.oltp.source_connection": {
+    "output": "Kết nối cơ sở dữ liệu được đóng tự động khi kết thúc khối đọc.",
+    "steps": {
+      "return closing(PostgresHook(postgres_conn_id=SOURCE_CONN_ID).get_conn())": "Dùng kết nối nguồn đã khai báo trong Airflow và tự đóng khi tác vụ đọc xong, kể cả lúc phát sinh lỗi."
+    }
+  },
+  "datagen.oltp.run.online_batch": {
+    "output": "Các bảng đã sinh, nhu cầu kho, lượt dùng mã, địa điểm của khách và số đơn trực tuyến.",
+    "steps": {
+      "rng = stream(preset.seed, ONLINE, batch.index)": "Chọn luồng ngẫu nhiên riêng cho lô, sinh khách, thời điểm mua, các mặt hàng và số tiền cần trả.",
+      "lifecycle = draw_lifecycle(preset, reference, rng, orders, items)": "Mô phỏng vòng đời đơn rồi tạo chứng từ giao hàng, trả hàng, hoàn tiền và đánh giá.",
+      "shopping = ShoppingActivity(customers=customers, lifecycle=lifecycle, items=items)": "Tạo giỏ hàng và danh sách yêu thích, sau đó nối từng đơn với giỏ tương ứng.",
+      "activity = pl.concat(": "Dựa vào hoạt động cuối cùng để điều chỉnh thời điểm đóng tài khoản và tính lại lịch sử thanh toán khi nhận hàng.",
+      "tables[\"return_requests\"] = returns[\"return_requests\"]": "Ghép dữ liệu trả hàng, hoàn tiền và các biến động kho liên quan.",
+      "coupon_usage = (": "Tổng hợp lượt dùng mã, nơi ở của khách và nhu cầu hàng hóa để chuẩn bị cho phần bán tại quầy và cân đối kho."
+    }
+  },
+  "assets.report.arch.render.logo": {
+    "summary": "Tìm ảnh PNG theo tên rồi gắn nhãn để người xem nhận ra thành phần trên sơ đồ."
+  },
+  "assets.report.arch.render.cluster": {
+    "summary": "Dùng chung phông chữ và khung bo góc, thay màu nền theo từng nhóm."
+  },
+  "assets.report.arch.render.diagram": {
+    "summary": "Áp dụng kiểu trình bày chung, đặt hướng vẽ rồi xuất sơ đồ thành tệp SVG."
+  },
+  "assets.report.arch.render.inline_images.encode": {
+    "summary": "Đọc ảnh PNG và nhúng nội dung vào SVG để khi chuyển tệp sang máy khác hình vẫn hiện."
+  },
+  "assets.report.uml.connect_actor_links.connect_links": {
+    "summary": "Xác định vị trí tay của từng tác nhân và mép của từng hình bầu dục. Vẽ lại đường nối giữa hai điểm này rồi lưu sơ đồ."
+  },
+  "database.seeds.seed_catalog._pid": {
+    "summary": "Ghép loại đối tượng với khóa của nó. Cùng một cặp luôn tạo ra cùng một mã."
+  },
+  "datagen.cli._parser": {
+    "summary": "Khai báo từng lệnh tạo và quản lý dữ liệu mẫu cùng các tùy chọn mà lệnh đó chấp nhận."
+  },
+  "datagen.cli._fail": {
+    "summary": "Gửi thông báo sang luồng báo lỗi rồi trả mã thoát cho chương trình gọi."
+  },
+  "datagen.distributions.log_series_theta": {
+    "summary": "Chia số năm có dữ liệu cho tổng số năm đó và tham số hiệu chỉnh để xác định phân bố số đơn."
+  },
+  "datagen.distributions.expected_orders_per_buyer": {
+    "summary": "Dùng phân bố số lần mua để tính trung bình mỗi khách đã mua hàng sẽ đặt bao nhiêu đơn."
+  },
+  "datagen.distributions.single_order_share": {
+    "summary": "Tính xác suất một người mua chỉ đặt đúng một đơn trong suốt kỳ mô phỏng."
+  },
+  "datagen.distributions.repeat_gap_mean_days": {
+    "summary": "Chia thời gian quan sát thành các khoảng giữa lần mua, kể cả hai đầu kỳ, rồi hiệu chỉnh theo số đơn của từng khách."
+  },
+  "datagen.distributions.lognormal_top_share": {
+    "summary": "Tìm ngưỡng để lọt vào nhóm cao nhất, rồi dùng độ phân tán của dữ liệu để ước tính phần tổng mà nhóm này chiếm."
+  },
+  "datagen.distributions.sample_frequency_table": {
+    "summary": "Quy các trọng số về tổng 100% rồi bốc số lần mua, bắt đầu từ một lần."
+  },
+  "datagen.distributions.split_by_shares": {
+    "summary": "Lấy phần nguyên cho từng nhóm rồi chia số còn dư cho các nhóm có phần lẻ lớn nhất để giữ đúng tổng."
+  },
+  "datagen.oltp.customers._names": {
+    "summary": "Chọn giới tính theo tỷ lệ cấu hình rồi ghép họ, tên đệm và tên thành họ tên đầy đủ."
+  },
+  "datagen.oltp.customers.close_after_activity": {
+    "summary": "Tìm lần hoạt động cuối của từng khách. Với tài khoản đã ngừng hoạt động, dời thời điểm cập nhật nếu nó sớm hơn lần hoạt động đó."
+  },
+  "datagen.oltp.engagement._uniform": {
+    "summary": "Bốc số nguyên ngẫu nhiên trong khoảng cho phép, tính cả hai đầu mút."
+  },
+  "datagen.oltp.engagement._micros": {
+    "summary": "Đổi từng thời điểm trong cột thành số micro giây kể từ mốc đầu năm 1970 theo UTC."
+  },
+  "datagen.oltp.engagement._random_products": {
+    "summary": "Chọn sản phẩm theo trọng số cho từng người rồi bỏ các cặp người và sản phẩm bị trùng."
+  },
+  "datagen.oltp.fulfilment._code": {
+    "summary": "Thêm số 0 ở đầu cho đủ 12 chữ số rồi ghép với tiền tố bằng dấu gạch ngang."
+  },
+  "datagen.oltp.lifecycle._uniform": {
+    "summary": "Bốc số nguyên ngẫu nhiên trong khoảng cho phép, tính cả hai đầu mút."
+  },
+  "datagen.oltp.lifecycle._weighted": {
+    "summary": "Chia mỗi trọng số cho tổng để được xác suất, rồi chọn nhãn theo các xác suất đó."
+  },
+  "datagen.oltp.lifecycle._zone_days": {
+    "summary": "Tra vùng giao hàng của từng thành phố rồi chọn số ngày trong khoảng giao hàng của vùng đó."
+  },
+  "datagen.oltp.lifecycle.customer_cod_stats": {
+    "summary": "Bỏ qua khách vãng lai, đếm số lần giao thất bại của từng khách và đánh dấu chặn thanh toán khi nhận hàng nếu đạt ngưỡng."
+  },
+  "datagen.oltp.orders._group_starts": {
+    "summary": "Cộng số phần tử của các nhóm đứng trước để biết nhóm hiện tại bắt đầu ở vị trí nào."
+  },
+  "datagen.oltp.orders._sale_events_by_day": {
+    "summary": "Tra từng ngày địa phương trong lịch khuyến mãi. Ngày không có sự kiện thì để trống."
+  },
+  "datagen.oltp.orders._times_on_days": {
+    "summary": "Chọn giờ mua theo thói quen của ngày thường hoặc ngày khuyến mãi, rồi thêm phút và giây để các đơn có thời điểm khác nhau."
+  },
+  "datagen.oltp.orders._distinct_products": {
+    "summary": "Chọn số sản phẩm cho mỗi giỏ, bốc sản phẩm rồi chỉ giữ một lần xuất hiện của mỗi sản phẩm trong cùng đơn."
+  },
+  "datagen.oltp.orders._draw_coupons": {
+    "summary": "Đối chiếu đơn với chương trình khuyến mãi để chọn mã phù hợp, sau đó chỉ gắn mã cho những đơn được chọn sử dụng ưu đãi."
+  },
+  "datagen.oltp.plan.IdAllocator.__init__": {
+    "summary": "Sao chép mốc cấp mã của từng bảng để khi cấp mã mới, dữ liệu ban đầu vẫn giữ nguyên."
+  },
+  "datagen.oltp.plan.IdAllocator.take": {
+    "summary": "Cấp một dãy mã liên tiếp rồi dời mốc bắt đầu sang mã đầu tiên còn trống cho lần sau."
+  },
+  "datagen.oltp.plan._nth_weekday": {
+    "summary": "Từ ngày đầu tháng, tìm lần đầu gặp thứ cần tìm rồi cộng thêm số tuần cần thiết."
+  },
+  "datagen.oltp.plan._day_multiplier": {
+    "summary": "Ưu tiên quy tắc theo ngày khuyến mãi và các ngày quanh dịp lễ. Ngày thường giữ nguyên mức mua cơ sở."
+  },
+  "datagen.oltp.plan.yearmonth_of": {
+    "summary": "Đổi sang giờ địa phương trước khi lấy năm và tháng để đơn gần nửa đêm được tính đúng kỳ."
+  },
+  "datagen.oltp.plan.customer_batches": {
+    "summary": "Cộng thêm khách đăng ký chưa mua, chia thành từng lô rồi tính số người mua theo tổng lũy kế để tránh lệch do làm tròn."
+  },
+  "datagen.oltp.plan.utc_micros": {
+    "summary": "Đưa thời điểm về giờ UTC rồi đếm số micro giây kể từ đầu năm 1970."
+  },
+  "datagen.oltp.plan.utc_series": {
+    "summary": "Đọc mỗi số như số micro giây tính từ đầu năm 1970 và chuyển thành cột thời gian UTC."
+  },
+  "datagen.oltp.reference._cities": {
+    "summary": "Cấp mã định danh cho từng thành phố và giữ lại mã vùng, tên cùng tỷ trọng đã cấu hình."
+  },
+  "datagen.oltp.reference._delivery_staff": {
+    "summary": "Cấp mã cho đủ số nhân viên cần tạo rồi dùng từng mã để điền thông tin mô phỏng, gồm cả biển số xe."
+  },
+  "datagen.oltp.reference._categories": {
+    "summary": "Giữ mã định danh của danh mục đã có và chỉ cấp mã mới cho danh mục còn thiếu."
+  },
+  "datagen.oltp.reference._coupons": {
+    "summary": "Gộp các sự kiện trùng tên rồi tạo mã giảm giá dùng ngày thường và mã dành riêng cho từng sự kiện."
+  },
+  "datagen.oltp.run._update_coupons": {
+    "summary": "Cộng lượt sử dụng và tìm lần dùng gần nhất của từng mã trước khi cập nhật vào cơ sở dữ liệu."
+  },
+  "datagen.oltp.tables.conform": {
+    "summary": "Bổ sung các cột được phép để trống, kiểm tra danh sách cột rồi sắp xếp và đổi kiểu theo cấu trúc bảng đích."
+  },
+  "datagen.oltp.tables.empty": {
+    "summary": "Lấy tên cột và kiểu dữ liệu từ cấu hình để bảng chưa có dòng nào vẫn có đúng cấu trúc."
+  },
+  "datagen.postgres.connect": {
+    "summary": "Mở kết nối PostgreSQL theo giờ UTC và tắt tự động lưu để bên gọi quyết định lúc xác nhận giao dịch."
+  },
+  "datagen.postgres._exists": {
+    "summary": "Yêu cầu cơ sở dữ liệu kiểm tra có ít nhất một dòng khớp hay không, tránh tải toàn bộ kết quả."
+  },
+  "datagen.postgres.has_synthetic_data": {
+    "summary": "Tìm khách hàng do bộ sinh dữ liệu tạo ra. Nếu chưa thấy, kiểm tra thêm bảng đơn hàng."
+  },
+  "datagen.postgres.next_ids": {
+    "summary": "Tìm mã lớn nhất từng bảng rồi lấy mã kế tiếp làm điểm bắt đầu cho đợt nạp mới."
+  },
+  "datagen.postgres.category_ids": {
+    "summary": "Đổi mã danh mục về chữ thường rồi ghép với mã định danh để tra cứu thống nhất."
+  },
+  "datagen.postgres.rebuild": {
+    "summary": "Chạy lại câu lệnh đã lưu để dựng lại chỉ mục hoặc ràng buộc sau khi nạp."
+  },
+  "datagen.postgres._csv": {
+    "summary": "Ghi bảng vào bộ nhớ dưới dạng CSV, giữ độ chính xác của thời gian rồi đưa con trỏ về đầu để đọc."
+  },
+  "datagen.postgres.sync_sequences": {
+    "summary": "Đặt lại bộ đếm theo mã lớn nhất của từng bảng có dữ liệu để lần thêm tiếp theo không bị trùng mã."
+  },
+  "datagen.postgres.analyze": {
+    "summary": "Yêu cầu PostgreSQL thu thập lại thống kê sau khi nạp để chọn cách truy vấn phù hợp."
+  },
+  "datagen.postgres.number": {
+    "summary": "Lấy ô đầu tiên của kết quả và chuyển sang số thực. Nếu ô trống thì đánh dấu thiếu số liệu."
+  },
+  "datagen.presets._ordered": {
+    "summary": "So sánh hai đầu mút và báo lỗi nếu cận dưới lớn hơn cận trên."
+  },
+  "datagen.presets._hour_profile": {
+    "summary": "Kiểm tra có đủ 24 trọng số theo giờ và tổng của chúng xấp xỉ 100%."
+  },
+  "datagen.presets.ProductRules._drop_source_label": {
+    "summary": "Bỏ mục ghi nguồn tham khảo để chỉ còn các quy tắc dùng cho danh mục."
+  },
+  "datagen.presets.ProductRules._known_codes": {
+    "summary": "Đối chiếu với danh sách danh mục đã biết và chỉ ra các mã lạ để sửa cấu hình."
+  },
+  "datagen.presets.ProductRules._shares_sum_to_one": {
+    "summary": "Cộng tỷ trọng sản phẩm của các danh mục rồi báo lỗi nếu tổng lệch quá 0,1 điểm phần trăm so với 100%."
+  },
+  "datagen.presets.SaleDate._day_or_weekday": {
+    "summary": "Chọn một cách xác định ngày diễn ra sự kiện, theo ngày cố định hoặc theo thứ và lần xuất hiện trong tháng."
+  },
+  "datagen.presets.Locations._shares_sum_to_one": {
+    "summary": "Cộng tỷ trọng các thành phố và kiểm tra độ lệch so với 100% có nằm trong mức cho phép."
+  },
+  "datagen.presets._within_day": {
+    "summary": "Kiểm tra hai mốc giờ nằm trong ngày và không trùng nhau để cửa hàng có thời gian phục vụ."
+  },
+  "datagen.presets.PosPaymentMethods._some_weight": {
+    "summary": "Báo lỗi khi cả ba hình thức thanh toán đều có trọng số bằng 0 vì khi đó không thể chọn cách trả tiền."
+  },
+  "datagen.presets.OltpPreset._anchor_has_timezone": {
+    "summary": "Yêu cầu mốc thời gian có múi giờ rồi đổi sang UTC để so sánh nhất quán."
+  },
+  "datagen.presets.OltpPreset._tet_inside_history": {
+    "summary": "Kiểm tra từng ngày Tết nằm từ ngày bắt đầu đến trước ngày kết thúc kỳ mô phỏng."
+  },
+  "datagen.presets.OltpPreset._every_city_zone_has_delivery_days": {
+    "summary": "Tra vùng giao hàng của từng thành phố và báo rõ thành phố nào chưa có cấu hình thời gian giao."
+  },
+  "datagen.presets.OltpPreset.history_start": {
+    "summary": "Lùi từ mốc kết thúc theo số tháng cần tạo dữ liệu và tính lại năm nếu đi qua tháng Một."
+  },
+  "datagen.presets.OltpPreset.history_years": {
+    "summary": "Chia số tháng cho 12 và giữ cả phần lẻ để tính được những kỳ chưa tròn năm."
+  },
+  "datagen.presets.OltpPreset.run_id": {
+    "summary": "Ghép mã kịch bản với giá trị khởi tạo ngẫu nhiên để phân biệt các lần mô phỏng."
+  },
+  "datagen.presets.preset_path": {
+    "summary": "Tìm tệp cấu hình có tên trùng với bộ thông số được chọn và phần mở rộng .yml."
+  },
+  "datagen.randomness.stream": {
+    "summary": "Kết hợp giá trị khởi tạo, mã luồng và số thứ tự lô để có thể tạo lại đúng chuỗi ngẫu nhiên của lô đó."
+  },
+  "datagen.randomness.uuid4_strings": {
+    "summary": "Sinh 16 byte ngẫu nhiên cho mỗi mã, đặt các bit theo chuẩn UUID phiên bản 4 rồi chia thành các nhóm có dấu gạch ngang."
+  },
+  "datagen.verify.ledger.checks": {
+    "summary": "Đếm số dòng vi phạm từng quy tắc và so sánh với mục tiêu không có dòng vi phạm."
+  },
+  "datagen.verify.report.Check.passed": {
+    "summary": "Tính mức lệch cho phép theo số tuyệt đối hoặc tỷ lệ rồi so với chênh lệch giữa số đo và số mong đợi."
+  },
+  "datagen.verify.report.check": {
+    "summary": "Tra ngưỡng sai số theo tên phép kiểm tra rồi ghép ngưỡng đó với số đo và số mong đợi."
+  },
+  "datagen.verify.report.render": {
+    "summary": "Đặt số mong đợi, số đo và sai số cạnh nhau trên từng dòng để thấy ngay phép kiểm tra nào chưa đạt."
+  },
+  "access_sync.load_access_mapping": {
+    "summary": "Ưu tiên cấu hình trong biến môi trường, sau đó mới đọc tệp. Kiểm tra tên người dùng, mã tài khoản và quyền truy vấn SQL trước khi ghép hai hệ thống."
+  },
+  "access_sync.resolve_user_bi_roles": {
+    "summary": "Chỉ cấp quyền khi tài khoản đang hoạt động và có vai trò tương ứng. Quản lý cửa hàng phải có cửa hàng cụ thể. Quyền truy vấn SQL còn phụ thuộc vai trò và cấu hình riêng."
+  },
+  "access_sync._ensure_role": {
+    "summary": "Tìm vai trò theo tên, tạo mới nếu chưa có và báo lỗi nếu Superset không tạo được."
+  },
+  "access_sync._retired_city_role": {
+    "summary": "Nhận diện tên vai trò quy hoạch cũ và tên vai trò có hậu tố là mã số thành phố."
+  },
+  "access_sync._managed_role": {
+    "summary": "Đối chiếu tên với các vai trò báo cáo, phân tích SQL, cửa hàng và cả những vai trò thành phố đã ngừng dùng."
+  },
+  "access_sync._find_store_tables": {
+    "summary": "Chọn các bảng có tên bắt đầu bằng tiền tố của bộ dữ liệu cần giới hạn theo cửa hàng."
+  },
+  "access_sync._upsert_rls_rule": {
+    "summary": "Tìm quy tắc theo tên hoặc tạo mới, sau đó gắn điều kiện lọc cùng các vai trò và bảng cần áp dụng."
+  },
+  "dashboard.asset_uuid": {
+    "summary": "Kết hợp phiên bản cấu hình với khóa đối tượng để cùng một biểu đồ trong cùng phiên bản luôn nhận cùng mã."
+  },
+  "dashboard._place_rows": {
+    "summary": "Bỏ qua hàng trống, lấy lần lượt các biểu đồ cho từng hàng và đặt vào bố cục theo kích thước đã định."
+  },
+  "initialize.main": {
+    "summary": "Nâng cấp cơ sở dữ liệu và khởi tạo Superset trước khi thiết lập tài khoản quản trị. Nếu đã có tài khoản thì giữ thông tin đăng nhập cũ."
+  },
+  "retail.DashboardSpec.all_rows": {
+    "summary": "Lấy các hàng ở trang chính trước, sau đó nối các hàng của từng tab theo thứ tự hiển thị."
+  },
+  "retail.DashboardSpec.charts": {
+    "summary": "Duyệt từng hàng, tra bộ dữ liệu của mỗi biểu đồ và bổ sung tên cột ngày tương ứng."
+  },
+  "retail.DashboardSpec.fingerprint": {
+    "summary": "Sắp xếp các khóa cấu hình trước khi tạo dấu nhận diện để việc đổi thứ tự khóa không làm thay đổi phiên bản."
+  },
+  "retail.sums": {
+    "summary": "Với mỗi chỉ số, ghép tên hiển thị với cách tính tổng và định dạng số nguyên có phân cách hàng nghìn."
+  },
+  "retail.ratio": {
+    "summary": "Chia hai số và hiển thị kết quả theo phần trăm với một chữ số thập phân. Nếu mẫu bằng 0 thì để trống."
+  },
+  "retail.history_cut": {
+    "summary": "Giữ dữ liệu đến hết ngày chốt. Nếu chưa đặt mốc chốt thì cho qua mọi ngày."
+  },
+  "retail.full_weeks": {
+    "summary": "Xác định tuần chứa ngày chốt và loại phần tuần còn thiếu ngày để so sánh các tuần trọn vẹn."
+  },
+  "retail._inventory_source": {
+    "summary": "Dùng tồn kho hiện tại khi chưa có ngày chốt. Nếu đã chốt, lấy số tồn đúng ngày đó và bỏ các dòng đã xóa."
+  },
+  "retail.in_millions": {
+    "summary": "Chỉ chia cho một triệu với những chỉ số ghi đơn vị triệu đồng, giữ nguyên các chỉ số khác."
+  },
+  "retail._bronze_health_sql": {
+    "summary": "Tạo truy vấn đếm dòng còn hiệu lực, dòng đã xóa và thời điểm nạp gần nhất của từng bảng Bronze rồi ghép kết quả để đối chiếu."
+  },
+  "retail._gold_snapshots_sql": {
+    "summary": "Tạo truy vấn đếm số phiên bản và tìm lần ghi gần nhất của từng bảng báo cáo Gold."
+  },
+  "retail.dataset": {
+    "summary": "Chọn nguồn chỉ định hoặc bảng Gold mặc định rồi ghép cột ngày, các cột cần lấy và cách tính chỉ số thành cấu hình bộ dữ liệu."
+  },
+  "retail.chart": {
+    "summary": "Gắn tiêu đề, nguồn dữ liệu, kiểu hiển thị và các tùy chọn riêng với mã biểu đồ."
+  },
+  "retail._with_publication": {
+    "summary": "Bổ sung hàng thông tin công bố dữ liệu và mô tả ngày chốt nếu có. Giữ nguyên trang theo dõi vận hành."
+  },
+  "sales.channel_sql": {
+    "summary": "Đổi mã bán tại quầy và trực tuyến thành nhãn dễ đọc, giữ nguyên giá trị của các kênh khác."
+  },
+  "sales.dataset_sql": {
+    "summary": "Chuẩn hóa nhãn cửa hàng và kênh bán khi lập danh sách cột cần đọc từ bảng nguồn."
+  },
+  "sales.chart_specs": {
+    "summary": "Khai báo nguồn và cách vẽ của từng biểu đồ rồi lấy định dạng hiển thị từ chỉ số tương ứng."
+  },
+  "sql_lab.trino_tls_options": {
+    "summary": "Chọn HTTPS và dùng tệp chứng chỉ đã cấu hình để kiểm tra máy chủ Trino."
+  },
+  "sync_dashboard.trino_connection": {
+    "summary": "Đọc địa chỉ và tài khoản kết nối, bật kiểm tra chứng chỉ và giới hạn thời gian chờ truy vấn."
+  },
+  "sync_dashboard._time_filter": {
+    "summary": "Đặt tên bộ lọc thời gian, chỉ định các cột ngày đích và loại ra những biểu đồ không chịu tác động."
+  },
+  "sync_dashboard._select_filter": {
+    "summary": "Gắn danh sách lựa chọn với cột dữ liệu cần lọc và đặt cách người dùng có thể chọn giá trị."
+  },
+  "sync_dashboard.dashboard_date_filters": {
+    "summary": "Gom cột ngày của những bộ dữ liệu có lịch sử, loại các biểu đồ chỉ phản ánh một thời điểm khỏi bộ lọc khoảng ngày."
+  },
+  "sync_dashboard._applies_to_chart": {
+    "summary": "Ưu tiên danh sách biểu đồ đã chỉ định. Nếu không có danh sách, kiểm tra bộ dữ liệu của biểu đồ có cột cần lọc hay không."
+  },
+  "sync_dashboard.sync_css_template": {
+    "summary": "Tìm hoặc tạo mẫu giao diện chung, cập nhật nội dung định dạng và ghi nhận người sửa."
+  },
+  "sync_dashboard.dashboard_result": {
+    "summary": "Gom tên, mã, đường dẫn, số biểu đồ và thông tin trang có được dùng lại hay không để báo kết quả."
+  },
+  "sync_dashboard._parse_retail_table_name": {
+    "summary": "Kiểm tra tiền tố của tên bảng và định dạng phần phiên bản trước khi tách tên bộ dữ liệu."
+  },
+  "sync_dashboard._filter_target_dataset_ids": {
+    "summary": "Đọc cấu hình bộ lọc trên từng trang rồi gom mã các bộ dữ liệu mà chúng tham chiếu, mỗi mã chỉ giữ một lần."
+  },
+  "platform_app.access_admin.audit.Audit.__init__": {
+    "summary": "Chuyển địa chỉ tệp nhật ký thành đường dẫn để dùng chung khi đọc và ghi."
+  },
+  "platform_app.access_admin.audit.Audit.append": {
+    "summary": "Từ chối đường dẫn liên kết, ghi thêm một dòng cho thao tác mới rồi yêu cầu hệ điều hành lưu xuống đĩa."
+  },
+  "platform_app.access_admin.audit.Audit.recent": {
+    "summary": "Giữ tối đa 50 dòng cuối và đọc từ mới đến cũ. Nếu chưa có nhật ký thì trả danh sách rỗng."
+  },
+  "platform_app.access_admin.polaris.PolarisAccess.__init__": {
+    "summary": "Dùng kết nối Polaris được truyền vào hoặc tạo kết nối mới từ cấu hình rồi đặt lại trạng thái theo dõi thay đổi."
+  },
+  "platform_app.access_admin.polaris.PolarisAccess.close": {
+    "summary": "Đóng kết nối đến Polaris khi đã hoàn tất các thao tác quản trị."
+  },
+  "platform_app.access_admin.polaris.PolarisAccess._complete_principals": {
+    "summary": "Kiểm tra kết quả đã hết trang và mọi tài khoản đều có tên hợp lệ trước khi coi danh sách là đầy đủ."
+  },
+  "platform_app.access_admin.polaris.PolarisAccess.snapshot.editable": {
+    "summary": "Kiểm tra quy tắc đặt tên và loại các vai trò được bảo vệ khỏi danh sách có thể sửa."
+  },
+  "platform_app.access_admin.polaris.PolarisAccess._find_named_resource": {
+    "summary": "Duyệt lần lượt và dừng ở tài nguyên đầu tiên có tên khớp. Nếu không thấy thì trả về giá trị rỗng."
+  },
+  "platform_app.access_admin.polaris.PolarisAccess.apply": {
+    "summary": "Chọn đường dẫn theo loại quan hệ quyền rồi gửi yêu cầu gán hoặc gỡ theo thay đổi được chọn."
+  },
+  "platform_app.access_admin.polaris.PolarisAccess.grant": {
+    "summary": "Ghi loại quyền và phạm vi áp dụng, bổ sung tên vùng dữ liệu hoặc bảng khi cần giới hạn cụ thể hơn."
+  },
+  "platform_app.access_admin.polaris.PolarisAccess.exists": {
+    "summary": "Với danh mục dữ liệu, đọc trạng thái đã có sẵn. Với tài nguyên khác, tra tên trong danh sách tương ứng."
+  },
+  "platform_app.access_admin.polaris.PolarisAccess._metadata": {
+    "summary": "Lấy tên và phiên bản hiện tại, đồng thời sao chép các thuộc tính để có thể sửa riêng."
+  },
+  "platform_app.access_admin.polaris.PolarisAccess._reserved_property": {
+    "summary": "Chuẩn hóa chữ hoa và dấu phân cách rồi kiểm tra tên thuộc tính có thuộc nhóm dành riêng hoặc chứa dấu hiệu thông tin bí mật."
+  },
+  "platform_app.access_admin.polaris.PolarisAccess._mutation_path": {
+    "summary": "Mã hóa tên để dùng trong địa chỉ web rồi chọn đường dẫn Polaris tương ứng với loại tài nguyên."
+  },
+  "platform_app.access_admin.polaris.PolarisAccess.finalize_mutation": {
+    "summary": "Chỉ dọn tệp thông tin đăng nhập khi đúng thao tác xóa đã được ghi nhận và danh sách đầy đủ xác nhận tài khoản không còn tồn tại."
+  },
+  "platform_app.access_admin.router.AccessRoute.get_route_handler": {
+    "summary": "Bọc hàm xử lý yêu cầu để các lỗi dữ liệu đầu vào được chuyển về cùng một định dạng phản hồi."
+  },
+  "platform_app.access_admin.router.AccessRoute.get_route_handler.validated": {
+    "summary": "Chạy xử lý gốc. Khi dữ liệu đầu vào sai, ghi mã lỗi vào yêu cầu và trả thông báo chung cho người gọi."
+  },
+  "platform_app.access_admin.router.me": {
+    "summary": "Chỉ lấy mã công khai và vai trò của tài khoản hiện tại để giao diện xác định quyền."
+  },
+  "platform_app.access_admin.router.read_workload_credentials": {
+    "summary": "Yêu cầu trình duyệt không lưu phản hồi rồi lấy trạng thái thông tin đăng nhập từ dịch vụ xuất tệp."
+  },
+  "platform_app.access_admin.schemas.editable_name": {
+    "summary": "So tên với mẫu cho phép và loại các tên được bảo vệ, kể cả khi chúng được viết hoa khác nhau."
+  },
+  "platform_app.access_admin.schemas.BindingChange.valid_scope": {
+    "summary": "Kiểm tra cả hai tên có thể chỉnh sửa rồi đối chiếu các trường được gửi với phạm vi quyền đã chọn."
+  },
+  "platform_app.access_admin.schemas.ResourceCreate.unprotected": {
+    "summary": "Từ chối tên sai quy cách hoặc thuộc nhóm được bảo vệ trước khi chuyển sang bước thay đổi quyền."
+  },
+  "platform_app.access_admin.schemas.ResourceCreate.bucket_for_catalog": {
+    "summary": "Yêu cầu chỉ định nơi lưu trữ khi tạo danh mục dữ liệu và từ chối trường này với các loại tài nguyên khác."
+  },
+  "platform_app.access_admin.schemas.ResourceMutation.mutation_fields": {
+    "summary": "Kiểm tra tên, điều kiện xóa và nội dung thuộc tính để tránh sửa đối tượng được bảo vệ hoặc lưu thông tin đăng nhập vào phần mô tả."
+  },
+  "platform_app.access_admin.schemas.WorkloadAssignment.assignment_fields": {
+    "summary": "Khi gán, kiểm tra tài khoản được chọn. Khi gỡ, yêu cầu xác nhận đúng tên tác vụ để tránh xóa nhầm."
+  },
+  "platform_app.access_admin.service.snapshot": {
+    "summary": "Đọc quyền hiện tại từ dịch vụ quản trị. Giữ lỗi nghiệp vụ đã biết và báo dịch vụ tạm thời không khả dụng với các lỗi khác."
+  },
+  "platform_app.access_admin.service.configured_audit": {
+    "summary": "Đọc nơi lưu nhật ký quản trị từ cấu hình và báo lỗi nếu không thể chuẩn bị nơi ghi."
+  },
+  "platform_app.access_admin.service.audited": {
+    "summary": "Gắn mã theo dõi và ghi nhận người thao tác trước khi đổi quyền. Ghi lại kết quả thành công, bị từ chối hoặc gặp lỗi để đối chiếu về sau."
+  },
+  "platform_app.access_admin.service.change_binding.write": {
+    "summary": "Đọc lại quyền hiện có và chỉ gửi thay đổi khi trạng thái thực tế khác trạng thái mong muốn."
+  },
+  "platform_app.access_admin.settings.AccessSettings.origin": {
+    "summary": "Kiểm tra địa chỉ máy chủ HTTP hoặc HTTPS, từ chối thông tin đăng nhập trong địa chỉ và bỏ dấu gạch chéo ở cuối."
+  },
+  "platform_app.access_admin.workloads.credential_digest": {
+    "summary": "Sắp xếp các khóa trước khi tính giá trị băm để hai bản có cùng nội dung cho cùng dấu nhận diện."
+  },
+  "platform_app.access_admin.workloads.ExporterClient.__init__": {
+    "summary": "Dùng cấu hình được cung cấp hoặc nạp mặc định và lưu cách gửi yêu cầu cho các lần gọi sau."
+  },
+  "platform_app.api.common.money.line_total_vnd": {
+    "summary": "Nhân đơn giá với số lượng để ra thành tiền của riêng dòng hàng này."
+  },
+  "platform_app.api.common.pagination.encode_cursor": {
+    "summary": "Đóng gói thời điểm tạo và mã nội bộ vào chuỗi dùng được trong đường dẫn để trang sau tiếp tục đúng vị trí."
+  },
+  "platform_app.api.common.pagination.decode_cursor": {
+    "summary": "Đọc lại thời điểm và mã bản ghi từ vị trí phân trang. Nếu chuỗi sai định dạng thì báo yêu cầu không hợp lệ."
+  },
+  "platform_app.api.core.config.Settings.cors_origin_list": {
+    "summary": "Tách các địa chỉ theo dấu phẩy, cắt khoảng trắng hai đầu và bỏ những mục rỗng."
+  },
+  "platform_app.api.core.config.get_settings": {
+    "summary": "Đọc các thiết lập của ứng dụng và tạo đối tượng cấu hình dùng chung."
+  },
+  "platform_app.api.core.errors.AppError.__init__": {
+    "summary": "Gom mã lỗi, thông báo, trạng thái HTTP và chi tiết bổ sung để lớp xử lý lỗi tạo phản hồi thống nhất."
+  },
+  "platform_app.api.core.errors.auth_required": {
+    "summary": "Tạo phản hồi lỗi 401 để ứng dụng biết người dùng cần đăng nhập."
+  },
+  "platform_app.api.core.errors.forbidden": {
+    "summary": "Gắn thông báo từ chối với mã HTTP 403 để ứng dụng biết tài khoản thiếu quyền."
+  },
+  "platform_app.api.core.errors.not_found": {
+    "summary": "Gắn mô tả tài nguyên không tìm thấy với mã HTTP 404."
+  },
+  "platform_app.api.core.handlers._request_id": {
+    "summary": "Lấy mã theo dõi đã gắn vào yêu cầu. Nếu chưa có thì để trống."
+  },
+  "platform_app.api.core.handlers._envelope": {
+    "summary": "Gom mã lỗi, thông báo, mã theo dõi yêu cầu và chi tiết bổ sung vào cùng một cấu trúc."
+  },
+  "platform_app.api.core.handlers.register_exception_handlers": {
+    "summary": "Đăng ký cách trả lời riêng cho lỗi nghiệp vụ, lỗi dữ liệu đầu vào và lỗi hệ thống ngoài dự kiến."
+  },
+  "platform_app.api.core.handlers.register_exception_handlers._handle_app_error": {
+    "summary": "Ghi nhận mã lỗi rồi trả đúng trạng thái, thông báo và chi tiết nghiệp vụ kèm mã theo dõi."
+  },
+  "platform_app.api.core.handlers.register_exception_handlers._handle_validation": {
+    "summary": "Liệt kê vị trí và lý do của từng trường sai để người gửi biết cần sửa gì trong yêu cầu."
+  },
+  "platform_app.api.core.handlers.register_exception_handlers._handle_unexpected": {
+    "summary": "Ghi chi tiết sự cố vào nhật ký kèm mã theo dõi, chỉ trả thông báo chung cho người dùng."
+  },
+  "platform_app.api.core.ids.uuid7": {
+    "summary": "Đặt thời gian theo mili giây ở đầu mã rồi thêm phần ngẫu nhiên để các mã tạo cùng lúc vẫn có thể phân biệt."
+  },
+  "platform_app.api.core.ids._timestamp_prefix": {
+    "summary": "Viết thời điểm UTC hiện tại theo thứ tự từ năm đến giây, mỗi phần có độ dài cố định."
+  },
+  "platform_app.api.core.ids.new_order_number": {
+    "summary": "Ghép tiền tố đơn hàng với thời gian đặt và phần ngẫu nhiên để phân biệt các đơn trong cùng giây."
+  },
+  "platform_app.api.core.ids.new_payment_reference": {
+    "summary": "Ghép tiền tố thanh toán với thời điểm tạo và phần ngẫu nhiên để tiện đối soát từng giao dịch."
+  },
+  "platform_app.api.core.ids.new_request_id": {
+    "summary": "Tạo mã UUID phiên bản 7 rồi chuyển thành chuỗi liền để theo dõi yêu cầu trong nhật ký."
+  },
+  "platform_app.api.core.ids.derived_idempotency_key": {
+    "summary": "Tính dấu nhận diện từ tên thao tác và các giá trị đi kèm để nhận ra cùng một thao tác được gửi lại."
+  },
+  "platform_app.api.core.logging_config.JsonLineFormatter.__init__": {
+    "summary": "Lưu tên và phiên bản dịch vụ để gắn vào các dòng nhật ký sau này."
+  },
+  "platform_app.api.core.logging_config.configure_logging": {
+    "summary": "Đọc mức ghi nhật ký, dùng mức thông tin nếu cấu hình không hợp lệ rồi thiết lập nơi ghi và tắt nhật ký truy cập mặc định của máy chủ."
+  },
+  "platform_app.api.core.security.hash_password": {
+    "summary": "Dùng bộ băm mật khẩu đã cấu hình để tạo giá trị có thể lưu mà không cần lưu mật khẩu gốc."
+  },
+  "platform_app.api.core.security.verify_password": {
+    "summary": "Đối chiếu mật khẩu nhập vào với bản băm đã lưu. Nếu không khớp hoặc không kiểm tra được thì từ chối."
+  },
+  "platform_app.api.core.security.needs_rehash": {
+    "summary": "So thông số của bản băm đã lưu với cấu hình hiện tại để biết có cần tạo lại sau lần đăng nhập thành công."
+  },
+  "platform_app.api.core.security.generate_csrf_token": {
+    "summary": "Sinh 32 byte ngẫu nhiên rồi chuyển thành chuỗi an toàn để gửi kèm yêu cầu và kiểm tra nguồn gửi."
+  },
+  "platform_app.api.db.schema.render_schema": {
+    "summary": "Sắp xếp các bảng theo tên rồi dùng quy tắc PostgreSQL để ghép các câu lệnh tạo cấu trúc thành một tệp SQL."
+  },
+  "platform_app.api.db.types.GUID.process_bind_param": {
+    "summary": "Giữ nguyên giá trị trống hoặc mã UUID đã hợp lệ. Chuyển các giá trị khác sang UUID trước khi ghi."
+  },
+  "platform_app.api.db.types.GUID.process_result_value": {
+    "summary": "Khi đọc từ cơ sở dữ liệu, chuyển mã dạng chuỗi về UUID và giữ nguyên ô trống."
+  },
+  "platform_app.api.db.uow._is_transient": {
+    "summary": "So mã lỗi PostgreSQL với danh sách lỗi tạm thời để quyết định có nên thử lại giao dịch."
+  },
+  "platform_app.api.modules.admin.schemas.UpdateProductRequest.validate_non_nullable_fields": {
+    "summary": "Cho phép bỏ qua trường khi sửa một phần sản phẩm, nhưng nếu đã gửi mã danh mục, tên hoặc trạng thái thì phải có giá trị."
+  },
+  "platform_app.api.modules.admin.service._parse_public_id": {
+    "summary": "Thử đọc mã dưới dạng UUID. Nếu sai định dạng thì báo không tìm thấy đối tượng được yêu cầu."
+  },
+  "platform_app.api.modules.auth.router._customer_response": {
+    "summary": "Chọn thông tin tài khoản có thể gửi cho ứng dụng, kèm tình trạng chặn thanh toán khi nhận hàng và số lần giao thất bại."
+  },
+  "platform_app.api.modules.auth.service.normalize_email": {
+    "summary": "Bỏ khoảng trắng ở hai đầu và đổi địa chỉ email sang chữ thường để tra cứu nhất quán."
+  },
+  "platform_app.api.modules.cart.service._parse_public_id": {
+    "summary": "Đổi mã công khai thành UUID để tra cứu và báo không tìm thấy biến thể nếu mã sai định dạng."
+  },
+  "platform_app.api.modules.catalog.service._normalize_values": {
+    "summary": "Cắt khoảng trắng, bỏ giá trị rỗng và trùng lặp rồi kiểm tra số lựa chọn có vượt giới hạn của bộ lọc."
+  },
+  "platform_app.api.modules.catalog.service._search_pattern": {
+    "summary": "Xử lý các ký tự đặc biệt như ký tự thường để tìm đúng cụm người dùng nhập ở bất kỳ vị trí nào trong chuỗi."
+  },
+  "platform_app.api.modules.catalog.service._encode_product_cursor": {
+    "summary": "Ghi cách sắp xếp, giá trị tại điểm dừng và mã sản phẩm vào chuỗi dùng để lấy trang kế tiếp."
+  },
+  "platform_app.api.modules.catalog.service._decode_product_cursor": {
+    "summary": "Đọc lại điểm dừng, kiểm tra cách sắp xếp có khớp với yêu cầu hiện tại và đổi giá trị về đúng kiểu dữ liệu."
+  },
+  "platform_app.api.modules.checkout.schemas.CheckoutRequest.normalize_empty_code": {
+    "summary": "Coi chuỗi rỗng là chưa nhập mã để người mua có thể tiếp tục mà không áp dụng ưu đãi."
+  },
+  "platform_app.api.modules.checkout.service._utc_now": {
+    "summary": "Lấy giờ hiện tại theo UTC để các thời điểm trong giao dịch có cùng múi giờ."
+  },
+  "platform_app.api.modules.checkout.service._result_from_order": {
+    "summary": "Lấy mã đơn, trạng thái, phương thức thanh toán và các khoản tiền từ đơn đã ghi để trả kết quả mua hàng."
+  },
+  "platform_app.api.modules.coupons.schemas.CheckoutQuoteRequest.normalize_empty_code": {
+    "summary": "Bỏ qua mã rỗng để hệ thống xử lý giống trường hợp người mua không nhập mã."
+  },
+  "platform_app.api.modules.coupons.service._utc": {
+    "summary": "Nếu thiếu múi giờ thì coi thời điểm đã ở UTC. Nếu đã có múi giờ thì đổi sang UTC và giữ nguyên thời điểm thực tế."
+  },
+  "platform_app.api.modules.coupons.service.normalize_coupon_code": {
+    "summary": "Cắt khoảng trắng hai đầu và viết hoa mã ưu đãi để việc tra cứu không phụ thuộc cách nhập."
+  },
+  "platform_app.api.modules.coupons.service.calculate_coupon_discount": {
+    "summary": "Với mã phần trăm, tính trên tiền hàng và bỏ phần lẻ dưới một đồng. Với mã giảm số tiền cố định, chỉ giảm tối đa bằng tiền hàng."
+  },
+  "platform_app.api.modules.coupons.service._coupon_response": {
+    "summary": "Gom mã ưu đãi đã chuẩn hóa, cách tính giảm giá và các điều kiện sử dụng thành thông tin trả cho ứng dụng."
+  },
+  "platform_app.api.modules.inbound.service._extract_digest": {
+    "summary": "Nếu có khóa chống lặp, lấy sáu ký tự từ giá trị băm của khóa. Nếu thiếu khóa, lấy sáu ký tự từ mã ngẫu nhiên."
+  },
+  "platform_app.api.modules.logistics.router._format_uuid": {
+    "summary": "Ưu tiên dạng thập lục phân khi đối tượng hỗ trợ, nếu không thì chuyển trực tiếp thành chuỗi."
+  },
+  "platform_app.api.modules.orders.service._utc_now": {
+    "summary": "Đọc đồng hồ theo UTC để ghi nhận thời điểm thao tác giao hàng."
+  },
+  "platform_app.api.modules.orders.service._legacy_delivery_key": {
+    "summary": "Rút gọn khóa và tên thao tác theo độ dài cũ rồi ghép lại để tìm được các lần giao đã ghi trước đây."
+  },
+  "platform_app.api.modules.orders.service._delivery_history": {
+    "summary": "Tìm lịch sử đổi trạng thái với cả khóa mới và khóa cũ. Nếu cả hai khớp thì ưu tiên bản ghi dùng khóa mới."
+  },
+  "platform_app.api.modules.returns.schemas.CreateReturnRequestPayload.validate_unique_order_items": {
+    "summary": "Ghi nhớ các dòng đơn đã gặp và báo lỗi ngay khi một dòng được yêu cầu trả hai lần."
+  },
+  "platform_app.api.modules.returns.schemas.AdminInspectAndResolvePayload.validate_unique_return_items": {
+    "summary": "Kiểm tra lần lượt mã từng dòng trả hàng và dừng nếu cùng một dòng xuất hiện nhiều lần."
+  },
+  "platform_app.api.modules.returns.service._bank_metadata": {
+    "summary": "Nếu dữ liệu cũ chỉ có danh sách ảnh thì giữ nguyên ảnh. Với định dạng mới, tách riêng thông tin ngân hàng và ảnh minh chứng."
+  },
+  "platform_app.api.modules.returns.service._compute_prorated_unit_price": {
+    "summary": "Phân bổ mức giảm của cả đơn theo tỷ lệ giá từng món rồi làm tròn đơn giá sau giảm để tính tiền hoàn."
+  },
+  "platform_app.api.modules.returns.service._generate_return_code": {
+    "summary": "Ghép ngày tạo với sáu ký tự tính từ mã đơn và khóa chống lặp để nhận diện yêu cầu trả hàng."
+  },
+  "platform_app.api.modules.reviews.service._utc_now": {
+    "summary": "Lấy thời điểm UTC hiện tại để ghi nhận mốc xử lý của yêu cầu trả hàng."
+  },
+  "platform_app.api.modules.wishlist.service._parse_product_public_id": {
+    "summary": "Thử chuyển mã công khai sang UUID và báo không tìm thấy sản phẩm nếu mã sai định dạng."
+  },
+  "platform_app.api.routes.health.live": {
+    "summary": "Trả lời ngay khi dịch vụ nhận được yêu cầu, không cần truy cập cơ sở dữ liệu."
+  },
+  "platform_app.api.routes.health.ready": {
+    "summary": "Mở kết nối và chạy một truy vấn đơn giản. Chỉ báo sẵn sàng khi cơ sở dữ liệu phản hồi."
+  },
+  "platform_app.credential_export.app.create_app": {
+    "summary": "Chuẩn bị cấu hình và nơi lưu, sau đó đăng ký các đường dẫn kiểm tra dịch vụ và quản lý thông tin đăng nhập."
+  },
+  "platform_app.credential_export.app.create_app.export_error": {
+    "summary": "Lấy mã HTTP và thông báo của lỗi để trả cho bên gọi dưới dạng JSON."
+  },
+  "platform_app.credential_export.app.create_app.health": {
+    "summary": "Phản hồi ngay để hệ thống giám sát biết dịch vụ xuất tệp vẫn đang chạy."
+  },
+  "platform_app.credential_export.auth.canonical_digest": {
+    "summary": "Sắp xếp khóa và bỏ khoảng trắng thừa trước khi tính giá trị băm để so sánh nội dung nhất quán."
+  },
+  "platform_app.credential_export.auth.make_token": {
+    "summary": "Ký mã xác thực có hạn một phút, gắn với người gửi, thao tác và nội dung cụ thể của yêu cầu."
+  },
+  "platform_app.credential_export.auth.read_key": {
+    "summary": "Kiểm tra loại tệp, quyền truy cập và độ dài khóa trước khi cho phép dùng khóa ký."
+  },
+  "platform_app.credential_export.auth.authenticate": {
+    "summary": "Kiểm tra chữ ký, hạn dùng, nơi nhận và nội dung yêu cầu rồi mới lấy danh tính người gửi."
+  },
+  "platform_app.credential_export.schemas.Assignment.valid_assignment": {
+    "summary": "Khi gán, yêu cầu tài khoản hợp lệ và dấu nhận diện thông tin đăng nhập đã lưu. Khi gỡ, yêu cầu xác nhận đúng tên tác vụ."
+  },
+  "platform_app.credential_export.storage.ExportError.__init__": {
+    "summary": "Giữ mã HTTP cùng thông báo lỗi để dịch vụ chuyển chúng thành phản hồi cho bên gọi."
+  },
+  "platform_app.credential_export.storage.inspect_path": {
+    "summary": "Kiểm tra từng thành phần đường dẫn để loại liên kết tượng trưng. Nếu đích tồn tại, đọc loại, quyền, chủ sở hữu và dấu hiệu thay đổi."
+  },
+  "platform_app.credential_export.storage.fsync_directory": {
+    "summary": "Mở thư mục, yêu cầu ghi các thay đổi xuống đĩa và luôn đóng tài nguyên sau khi xử lý."
+  },
+  "platform_app.credential_export.storage.ExportStore.__init__": {
+    "summary": "Xác định nơi lưu nhật ký, tệp trạng thái và thông tin đăng nhập cần xuất cho từng tác vụ."
+  },
+  "platform_app.credential_export.storage.ExportStore._manifest": {
+    "summary": "Đọc tệp trạng thái đã lưu và kiểm tra cấu trúc theo cặp khóa và giá trị. Nếu chưa có dữ liệu thì bắt đầu với danh sách trống."
+  },
+  "platform_app.provisioning.client.PolarisClient.__init__": {
+    "summary": "Chuẩn bị kết nối HTTP tới Polaris với vùng quản trị và thời gian chờ đã chọn, chưa gắn mã truy cập."
+  },
+  "platform_app.provisioning.client.PolarisClient.close": {
+    "summary": "Đóng phiên HTTP để giải phóng các kết nối đã mở tới Polaris."
+  },
+  "platform_app.provisioning.client.PolarisClient.credentials_token": {
+    "summary": "Gửi thông tin định danh của dịch vụ đến Polaris để đổi lấy mã truy cập và báo lỗi nếu phản hồi không hợp lệ."
+  },
+  "platform_app.provisioning.client.PolarisClient.call": {
+    "summary": "Gắn mã truy cập vào yêu cầu, kiểm tra trạng thái phản hồi rồi đọc nội dung JSON nếu có."
+  },
+  "platform_app.provisioning.state.private_directory": {
+    "summary": "Từ chối liên kết tượng trưng, tạo thư mục khi cần và đặt quyền để chỉ chủ sở hữu có thể truy cập."
+  },
+  "platform_app.provisioning.state.read_json": {
+    "summary": "Nếu có tệp, kiểm tra loại tệp và quyền riêng tư trước khi đọc JSON. Nếu chưa có thì trả về giá trị rỗng."
+  },
+  "platform_app.provisioning.state.read_credentials": {
+    "summary": "Tìm tệp thông tin đăng nhập, kiểm tra đường dẫn rồi tách từng dòng thành tên và giá trị tương ứng."
+  },
+  "platform_app.ui.access_client.AccessUISettings.origin": {
+    "summary": "Kiểm tra giao thức, tên máy và các thành phần bị cấm trong địa chỉ quản trị rồi bỏ dấu gạch chéo cuối."
+  },
+  "platform_app.ui.access_client.AccessUIError.__init__": {
+    "summary": "Giữ trạng thái phản hồi cùng thông báo để giao diện phân biệt các loại lỗi."
+  },
+  "platform_app.ui.access_client.AccessSession.__init__": {
+    "summary": "Tạo phiên kết nối đến API với thời gian chờ một phút và xác định cookie chứa mã bảo vệ yêu cầu."
+  },
+  "platform_app.ui.access_client.AccessSession.close": {
+    "summary": "Đóng phiên HTTP khi giao diện đã hoàn tất việc gọi API."
+  },
+  "platform_app.ui.access_client.AccessSession.request": {
+    "summary": "Với yêu cầu thay đổi dữ liệu, gửi kèm mã bảo vệ nếu có. Kiểm tra phản hồi trước khi đọc JSON."
+  },
+  "platform_app.ui.launcher.main": {
+    "summary": "Tìm tệp ứng dụng cùng thư mục, chuẩn bị tham số máy chủ rồi khởi chạy giao diện Streamlit."
+  },
+  "platform_app.ui.paths.repo_root": {
+    "summary": "Ưu tiên đường dẫn đã cấu hình. Nếu chưa đặt thì suy ra thư mục gốc từ vị trí tệp đang chạy."
+  },
+  "platform_app.ui.paths.scenarios_root": {
+    "summary": "Dùng thư mục kịch bản được chỉ định hoặc lấy thư mục dữ liệu kịch bản mặc định trong dự án."
+  },
+  "platform_app.ui.scenarios.config.ScenarioSettings.validate_origin": {
+    "summary": "Kiểm tra giao thức, máy chủ và cổng, từ chối địa chỉ kèm thông tin đăng nhập rồi chuẩn hóa phần cuối đường dẫn."
+  },
+  "platform_app.ui.scenarios.config.ScenarioSettings.blank_is_unset": {
+    "summary": "Coi chuỗi rỗng như chưa đặt cấu hình để các bước sau có thể dùng giá trị mặc định."
+  },
+  "platform_app.ui.scenarios.steps.ScenarioFailure.__init__": {
+    "summary": "Lưu lý do thất bại và đánh dấu trường hợp chưa biết thao tác đã có hiệu lực hay chưa."
+  },
+  "platform_app.ui.scenarios.steps.request": {
+    "summary": "Gửi yêu cầu kèm mã bảo vệ khi cần, kiểm tra phản hồi và đánh dấu những thao tác cần đối soát nếu chưa rõ kết quả."
+  },
+  "platform_app.ui.scenarios.steps.Attempt.key": {
+    "summary": "Nối tên bước vào khóa của lần chạy để khi thử lại, hệ thống nhận ra đúng thao tác cũ."
+  },
+  "platform_app.ui.scenarios.steps.expect": {
+    "summary": "So trạng thái nhận được với trạng thái mong đợi. Nếu lệch, dừng kịch bản để kiểm tra kết quả thực tế."
+  },
+  "platform_app.ui.scenarios.store.stamp": {
+    "summary": "Lấy giờ UTC hiện tại rồi ghi theo định dạng ngày giờ thống nhất để lưu vào lịch sử."
+  },
+  "platform_app.ui.scenarios.store._write_json": {
+    "summary": "Tạo thư mục nếu cần, ghi xong tệp tạm rồi mới thay tệp chính để tránh đọc phải dữ liệu đang ghi dở."
+  },
+  "platform_app.ui.scenarios.store._launch": {
+    "summary": "Mở tiến trình riêng để chạy kịch bản, theo dõi tiến trình đó và trả mã tiến trình để kiểm tra về sau."
+  },
+  "platform_app.ui.scenarios.store._alive": {
+    "summary": "Kiểm tra tiến trình còn tồn tại và đối chiếu lệnh khởi chạy khi hệ điều hành cho phép đọc."
+  },
+  "platform_app.ui.scenarios.store.ScenarioStore.__init__": {
+    "summary": "Chuẩn hóa thư mục lưu và chọn cách khởi chạy, kiểm tra tiến trình theo cấu hình hoặc mặc định."
+  },
+  "platform_app.ui.scenarios.store.ScenarioStore.path": {
+    "summary": "Chỉ chấp nhận mã lần chạy gồm 32 ký tự thập lục phân hợp lệ rồi kiểm tra đường dẫn tệp trước khi dùng."
+  },
+  "platform_app.ui.scenarios.store.ScenarioStore.history": {
+    "summary": "Đọc từng tệp lưu kết quả và sắp theo thời gian tạo để lần chạy mới nhất đứng đầu."
+  },
+  "platform_app.ui.scenarios.worker.run.checkpoint": {
+    "summary": "Ghi thông tin tiến độ vào lần thử gần nhất để giữ nguyên lịch sử các lần thử trước."
+  },
+  "platform_app.ui.scenarios.worker.main": {
+    "summary": "Kiểm tra có đủ đường dẫn và mã lần chạy rồi dùng kết quả thực thi kịch bản làm mã thoát."
+  },
+  "platform_app.ui.views.access_manage.resources": {
+    "summary": "Gom tài khoản và các nhóm vai trò để giao diện hiển thị, chỉ thêm danh mục dữ liệu khi nó tồn tại."
+  },
+  "platform_app.ui.views.access_manage.grant_label": {
+    "summary": "Hiển thị tên quyền chung hoặc ghép thêm đường dẫn đến vùng dữ liệu và bảng nếu quyền có phạm vi hẹp hơn."
+  },
+  "platform_app.ui.views.access_workloads.render.workload_label": {
+    "summary": "Tra mã tác vụ trong danh sách cấu hình để lấy tên người dùng thấy trên giao diện."
+  },
+  "tools.codegraph.build.add": {
+    "summary": "Kiểm tra trùng định danh rồi lưu vị trí, loại đối tượng và mô tả để Atlas có thể mở đúng đoạn mã."
+  },
+  "tools.codegraph.build.link": {
+    "summary": "Lưu điểm đi, điểm đến, loại quan hệ và số dòng để người đọc lần theo từng liên kết trên sơ đồ."
+  },
+  "tools.codegraph.build.module": {
+    "summary": "Bỏ thư mục gốc và đuôi tệp Python rồi đổi các thư mục thành tên mô-đun, gộp tệp khởi tạo vào tên gói."
+  },
+  "tools.codegraph.build.literal": {
+    "summary": "Chỉ đọc văn bản viết trực tiếp trong mã. Nếu giá trị phải tính lúc chạy thì để trống."
+  },
+  "tools.codegraph.build.PythonIndex.visit_ImportFrom": {
+    "summary": "Xác định gói gốc kể cả khi dùng đường dẫn tương đối rồi ghép mỗi tên hoặc bí danh với nơi nó được định nghĩa."
+  },
+  "tools.codegraph.build.PythonIndex.visit_Import": {
+    "summary": "Ghi nhận mô-đun được nhập và lưu bí danh nếu có để các lời gọi sau vẫn tìm đúng nơi định nghĩa."
+  },
+  "tools.codegraph.build.PythonIndex.resolve": {
+    "summary": "Xét phương thức của lớp hiện tại, tên đã nhập và phạm vi bao quanh để tìm đúng đối tượng được gọi."
+  },
+  "tools.codegraph.build.PythonIndex.visit_Call": {
+    "summary": "Xác định hàm được gọi và các hàm được truyền vào, ghi lại quan hệ rồi tiếp tục tìm những lời gọi lồng bên trong."
+  },
+  "tools.codegraph.check.check": {
+    "steps": {
+      "html =": "Đọc dữ liệu trong trang ngoại tuyến rồi đối chiếu với nội dung hiện tại của các tệp nguồn.",
+      "definitions =": "Đếm các lớp và hàm Python để kiểm tra sơ đồ đã ghi nhận đủ định nghĩa.",
+      "purposes =": "Đối chiếu mục đích, đầu vào, đầu ra và vùng mã của từng bước với các hàm đang có.",
+      "extract =": "Kiểm tra các trường hợp dễ sai như đoạn đọc bù và những tham số hàm con lấy từ hàm ngoài.",
+      "paths =": "Lần theo các luồng mẫu và kiểm tra quan hệ giữa API, tác vụ và bảng dữ liệu."
+    }
+  },
+  "tools.codegraph.explain.inputs": {
+    "summary": "Ghép tên, kiểu dữ liệu và giá trị mặc định với ý nghĩa tham số trong ngữ cảnh của từng hàm."
+  },
+  "tools.codegraph.explain.expression": {
+    "summary": "Với kết quả có nhiều trường, ưu tiên liệt kê tên trường. Nếu biểu thức dài thì rút gọn để dễ đọc."
+  },
+  "tools.codegraph.explain.step_ranges": {
+    "summary": "Tính từ dòng bắt đầu đến ngay trước bước kế tiếp, bỏ dòng trống ở cuối và giữ phần mở nhánh cùng nội dung bên trong."
+  },
+  "tools.codegraph.explain.block_summary": {
+    "summary": "Nhận diện thao tác quen thuộc như kiểm tra dữ liệu, truy vấn hoặc xử lý từng phần tử rồi diễn đạt tác dụng của nó bằng lời."
+  },
+  "tools.codegraph.explain.guide_steps": {
+    "summary": "Tìm lần lượt các mốc đã viết trong hướng dẫn. Nếu không tìm thấy mốc thì báo tên hàm để cập nhật lại sau khi mã thay đổi."
+  },
+  "datagen.oltp.fulfilment.shipment_tables": {
+    "steps": {
+      "shipped = lifecycle": "Lấy các đơn đã bắt đầu giao, tính số lần đã thử và số tiền nhân viên cần thu hộ.",
+      "status=pl.when": "Dựa vào thời điểm giao thành công hoặc thất bại để xác định trạng thái và số lần giao. Khi chưa kết thúc, tính cả lần đang đi giao.",
+      "shipments = conform": "Gom thông tin của từng chuyến giao thành một dòng để theo dõi trạng thái chung.",
+      "success = shipped": "Tạo lịch sử cho đơn đã giao thành công, ghi nhận thời điểm và nhân viên phụ trách.",
+      "failures = [": "Với mỗi lần giao thất bại đã xảy ra, lưu riêng thời điểm và lý do để có thể đếm số lần giao lại.",
+      "attempts = pl.concat": "Ghép các lần giao theo thời gian rồi cấp mã riêng cho từng lần. Trả cả danh sách chuyến giao và lịch sử chi tiết."
+    }
+  },
+  "datagen.oltp.order_tables._order_ledger": {
+    "steps": {
+      "lines = items": "Ghép mỗi dòng hàng với thông tin đơn để biết nơi xuất kho, thời điểm đặt và kết quả giao.",
+      "is_pos =": "Trừ số lượng khi đặt hàng và phân biệt hàng bán tại quầy với đơn trực tuyến.",
+      "lines.filter(pl.col(\"cancelled_at\")": "Khi đơn bị hủy, cộng trả đúng số lượng đã trừ vào thời điểm hủy.",
+      "lines.filter(pl.col(\"failed_at\")": "Nếu giao thất bại, ghi hàng quay lại kho tại thời điểm giao thất bại.",
+      "ledger = pl.concat": "Xếp các biến động theo thời gian và đưa về cấu trúc chung của sổ kho."
+    }
+  },
+  "datagen.oltp.reference._catalog": {
+    "steps": {
+      "rules = preset": "Chia tổng sản phẩm theo tỷ trọng danh mục, cấp mã và gán trọng số để mô phỏng mức độ phổ biến khác nhau.",
+      "bands =": "Chọn khoảng giá rồi làm tròn giá theo bước quy định trong cấu hình.",
+      "archived =": "Chọn một phần sản phẩm đã ngừng bán và ghi thông tin lưu trữ cùng tên, màu, giá và danh mục.",
+      "per_product =": "Tách mỗi sản phẩm thành các biến thể theo kích cỡ.",
+      "low_ratio, high_ratio": "Cấp mã biến thể, ước tính giá vốn từ giá bán và tạo mã hàng riêng cho từng tổ hợp kích cỡ và màu."
+    }
+  },
+  "access_sync.fetch_source_identities": {
+    "steps": {
+      "if not public_ids": "Dừng sớm nếu không có tài khoản cần đồng bộ. Nếu có, mở kết nối theo cấu hình nguồn.",
+      "conn.set_session": "Chỉ đọc các tài khoản được yêu cầu, lấy vai trò, trạng thái và cửa hàng phụ trách rồi đóng kết nối.",
+      "return {": "Lập bảng tra cứu theo mã công khai để ghép đúng quyền với từng tài khoản Superset."
+    }
+  },
+  "platform_app.access_admin.polaris.PolarisAccess.snapshot": {
+    "steps": {
+      "call = self.client": "Đọc danh sách tài khoản và kiểm tra đã lấy đủ các trang để tránh bỏ sót quyền.",
+      "principal_roles = call": "Lấy các nhóm vai trò và kiểm tra danh mục dữ liệu có tồn tại trước khi đọc quyền trong đó.",
+      "def editable": "Xác định những tên được phép quản lý và chuẩn bị nơi lưu kết quả theo từng loại tài nguyên.",
+      "for item in sorted(principals,": "Lấy vai trò của từng tài khoản có thể chỉnh sửa và bỏ qua chính tài khoản kết nối dịch vụ.",
+      "for item in sorted(principal_roles,": "Tra các vai trò trong danh mục mà từng nhóm tài khoản được gán.",
+      "for item in sorted(catalog_roles,": "Lấy các quyền cụ thể của từng vai trò để giao diện hiển thị đầy đủ quan hệ phân quyền."
+    }
+  },
+  "platform_app.access_admin.workloads.ExporterClient._request": {
+    "steps": {
+      "export_key_file": "Kiểm tra loại tệp, quyền đọc và độ dài khóa trước khi dùng để xác thực yêu cầu.",
+      "token = make_token": "Gắn thông tin xác thực với người gửi và nội dung thao tác rồi chuyển yêu cầu đến dịch vụ cấp thông tin đăng nhập.",
+      "if response.status_code": "Phân biệt yêu cầu bị từ chối với trường hợp chưa rõ thay đổi đã được áp dụng hay chưa.",
+      "result = response.json": "Kiểm tra cấu trúc dữ liệu trả về để tránh coi phản hồi hỏng là thao tác thành công."
+    }
+  },
+  "platform_app.api.modules.admin.branch_inventory_service.transfer_to_store.work": {
+    "steps": {
+      "store = db.get": "Kiểm tra cửa hàng tồn tại và kho tổng có đủ hàng để chuyển.",
+      "branch = db.scalar": "Khóa dòng tồn kho tại cửa hàng để các yêu cầu đồng thời không ghi đè lên nhau.",
+      "inventory.on_hand -=": "Trừ hàng khỏi kho tổng rồi cộng cùng số lượng vào cửa hàng. Nếu đây là lần nhập đầu, tạo dòng tồn kho cho cửa hàng.",
+      "reference =": "Ghi một dòng xuất và một dòng nhập cùng mã tham chiếu để đối chiếu hai đầu của lần chuyển."
+    }
+  },
+  "platform_app.api.modules.admin.branch_inventory_service.adjust_branch_stock.work": {
+    "steps": {
+      "store = db.get": "Xác nhận cửa hàng tồn tại và người thao tác có quyền điều chỉnh tồn kho tại đó.",
+      "inventory = db.scalar": "Tìm và khóa dòng tồn kho của đúng cửa hàng và biến thể trước khi tính chênh lệch.",
+      "delta =": "So số lượng mới với số đang có. Dừng nếu chênh lệch vượt mức cho phép hoặc số lượng không đổi.",
+      "inventory.on_hand =": "Ghi số lượng mới, tăng phiên bản và lưu mức chênh lệch cùng người thực hiện vào sổ kho."
+    }
+  },
+  "platform_app.api.modules.admin.service.list_products": {
+    "steps": {
+      "stmt = select": "Ghép sản phẩm với danh mục để có mã danh mục đi kèm từng kết quả.",
+      "normalized_search =": "Nếu có từ khóa, tìm trong tên, đường dẫn sản phẩm và mã hàng của các biến thể.",
+      "product_rows =": "Lấy trang sản phẩm theo thứ tự mới nhất trước, dùng mã sản phẩm để phân biệt khi trùng thời điểm tạo.",
+      "product_ids =": "Lấy biến thể của cả trang trong một lần truy vấn rồi nhóm theo sản phẩm để tránh phải hỏi lại từng món.",
+      "return [": "Ghép thông tin sản phẩm, danh mục và danh sách biến thể để hiển thị cho quản trị viên."
+    }
+  },
+  "platform_app.api.modules.wishlist.service.get_wishlist": {
+    "steps": {
+      "variant_stats =": "Xét các biến thể còn bán để tìm giá thấp nhất và xem có biến thể nào còn hàng.",
+      "rows = db.execute": "Chỉ lấy sản phẩm khách vẫn đánh dấu yêu thích, ghép thông tin danh mục và xếp món vừa thêm lên trước.",
+      "return WishlistResponse": "Tách riêng tình trạng còn hàng và tình trạng được bán. Một món có thể vẫn còn tồn nhưng đã bị ngừng bán."
+    }
+  },
+  "platform_app.provisioning.trino.certificates": {
+    "steps": {
+      "from datetime": "Chuẩn bị nơi lưu khóa riêng của máy chủ và nơi công bố chứng chỉ cho các ứng dụng kết nối.",
+      "if not (root": "Nếu máy chủ chưa có chứng chỉ, tạo chứng chỉ gốc để xác nhận danh tính của máy chủ.",
+      "    key = rsa.generate": "Tạo khóa riêng cho Trino và ký chứng chỉ cho các địa chỉ mà ứng dụng dùng để kết nối.",
+      "pem = key": "Lưu khóa và chuỗi chứng chỉ ở nơi riêng tư. Chỉ công bố chứng chỉ gốc cho các ứng dụng khác.",
+      "if not ca_path": "Kiểm tra có tệp chứng chỉ gốc để ứng dụng có thể xác minh kết nối."
+    }
+  },
+  "platform_app.ui.views.access._polaris": {
+    "steps": {
+      "st.caption": "Hiển thị các quan hệ hiện có giữa tài khoản, nhóm vai trò và quyền trên danh mục dữ liệu.",
+      "if not state[\"principals\"]": "Kiểm tra có tài khoản để quản lý rồi cho chọn loại quan hệ cần thay đổi.",
+      "scope = \"catalog\"": "Lọc các lựa chọn theo phạm vi quyền để người dùng chọn đúng danh mục, vùng dữ liệu hoặc bảng.",
+      "with st.form": "Thu thập đối tượng, quyền và thao tác gán hoặc gỡ. Chỉ gửi yêu cầu khi người dùng bấm áp dụng."
+    }
+  },
+  "platform_app.api.modules.reviews.service.create_review": {
+    "steps": {
+      "parsed_item_id =": "Kiểm tra mã dòng hàng có đúng định dạng trước khi tìm giao dịch đã mua.",
+      "return run_in_transaction": "Lưu đánh giá trong một giao dịch để tránh ghi dở dang."
+    }
+  },
+  "platform_app.api.modules.reviews.service.moderate_review": {
+    "steps": {
+      "parsed_id =": "Kiểm tra định dạng mã đánh giá trước khi tìm nội dung cần duyệt.",
+      "return run_in_transaction": "Lưu quyết định kiểm duyệt và các thay đổi liên quan trong cùng một giao dịch."
+    }
+  }
+}
