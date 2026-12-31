@@ -216,32 +216,502 @@ function quality(key){
     fold('Model chưa thấy test trực tiếp · '+gaps.length,gaps.map(k=>nav('catalog',k,title(k),'btn')).join(''))+
     '<h2>'+list.length+' phép kiểm liên quan</h2>'+list.map(ruleCard).join('');
 }
-function kpi(key){
+const kpiCategories=[
+  {id:'revenue',label:'Doanh thu & Lợi nhuận',datasets:['sales','products','product_analysis','profit_bridge','refunds']},
+  {id:'orders',label:'Đơn hàng & POS',datasets:['orders','cancellations','pos','store_pos']},
+  {id:'delivery',label:'Giao vận & Tồn đọng',datasets:['delivery','backlog']},
+  {id:'inventory',label:'Tồn kho',datasets:['inventory','stock_health','store_inventory','store_stock_health']},
+  {id:'customer',label:'Khách hàng & Khuyến mãi',datasets:['customers','cohort','coupons']},
+  {id:'aftersales',label:'Đổi trả & Đánh giá',datasets:['returns','reviews']},
+  {id:'ops',label:'Vận hành nền tảng',datasets:['lakehouse_layers','gold_marts','bronze_health','gold_snapshots']}
+];
+const kpiScope={
+  sales:'Toàn chuỗi · Bán lẻ',
+  products:'Theo từng sản phẩm',
+  product_analysis:'Phân tích sản phẩm',
+  profit_bridge:'Cầu nối lợi nhuận',
+  refunds:'Hoàn tiền toàn chuỗi',
+  orders:'Toàn chuỗi · Đơn đặt',
+  cancellations:'Đơn đã hủy',
+  pos:'Bán tại cửa hàng (POS)',
+  store_pos:'Cửa hàng của tôi · POS',
+  delivery:'Toàn chuỗi · Giao vận',
+  backlog:'Đơn đang tồn đọng',
+  inventory:'Toàn chuỗi · Tồn kho',
+  stock_health:'Toàn chuỗi · Hết hàng',
+  store_inventory:'Cửa hàng của tôi · Tồn kho',
+  store_stock_health:'Cửa hàng của tôi · Hết hàng',
+  cohort:'Nhóm khách theo tháng mua đầu',
+  customers:'Hành vi khách hàng',
+  coupons:'Hiệu quả mã giảm giá',
+  returns:'Đổi trả sản phẩm',
+  reviews:'Đánh giá của khách',
+  lakehouse_layers:'Hạ tầng · Các tầng dữ liệu',
+  gold_marts:'Hạ tầng · Bảng báo cáo',
+  bronze_health:'Hạ tầng · Dữ liệu thô',
+  gold_snapshots:'Hạ tầng · Phiên bản bảng'
+};
+const kpiDateText={
+  order_date:'Tính theo ngày khách đặt hàng (giờ Việt Nam).',
+  revenue_date:'Tính theo ngày ghi nhận doanh thu: ngày muộn hơn giữa lúc đơn hoàn tất và lúc khách thanh toán xong (giờ Việt Nam). Riêng tiền hoàn tính theo ngày hoàn tiền thành công.',
+  request_date:'Tính theo ngày khách gửi yêu cầu đổi hoặc trả hàng (giờ Việt Nam).',
+  end_date:'Tính theo ngày kết thúc chuyến giao hàng (giao thành công hoặc giao thất bại, giờ Việt Nam).',
+  backlog_date:'Chụp trạng thái đơn chưa hoàn tất vào cuối mỗi ngày (giờ Việt Nam).',
+  inventory_date:'Chụp tồn kho cuối mỗi ngày (giờ Việt Nam).',
+  cohort_month:'Nhóm khách theo tháng đầu tiên họ có đơn được ghi nhận doanh thu.',
+  first_order_date:'Tính theo ngày khách có đơn đầu tiên được ghi nhận doanh thu.',
+  review_date:'Tính theo ngày khách gửi đánh giá sản phẩm (giờ Việt Nam).',
+  snapshot_date:'Ngày ghi nhận trạng thái hiện tại của hệ thống dữ liệu.'
+};
+const kpiGuide={
+  'sales.net_revenue_vnd':{
+    unit:'Triệu VND',
+    what:'Số tiền hàng thực thu toàn chuỗi sau khi đã trừ giảm giá và trừ tiền hoàn lại cho khách (chưa gồm phí giao hàng).',
+    how:'Doanh thu thuần = Tiền hàng − Giảm giá − Tiền hoàn thành công (của các đơn đã ghi nhận).',
+    note:'Ví dụ: Khách mua 1.000.000đ, dùng mã giảm 100.000đ thì ghi nhận 900.000đ. Tháng sau khách trả hàng và được hoàn 200.000đ thì tháng sau ghi giảm 200.000đ, lũy kế còn 700.000đ. Đơn trả tiền xong rồi hủy (chưa từng hoàn tất) không trừ vào doanh thu.'
+  },
+  'sales.gross_profit_vnd':{
+    unit:'Triệu VND',
+    what:'Phần tiền còn lại sau khi lấy doanh thu thuần trừ đi giá vốn hàng đã bán (có cộng lại giá vốn nếu hàng trả về kho còn bán được).',
+    how:'Lợi nhuận gộp = Doanh thu thuần − (Giá vốn hàng bán − Giá vốn hàng trả đạt kiểm định về kho).',
+    note:'Chưa trừ chi phí mặt bằng, lương nhân viên, quảng cáo hay thuế. Nếu một đơn được trả và hoàn tiền toàn bộ (hàng về kho bình thường), lợi nhuận gộp của đơn đó về 0.'
+  },
+  'sales.recognized_orders':{
+    unit:'Đơn hàng',
+    what:'Số đơn hàng đã đủ điều kiện ghi nhận vào doanh thu (đã hoàn tất và đã thanh toán xong).',
+    how:'Đếm tổng số đơn đủ cả hai điều kiện: hoàn tất giao/bán và thanh toán thành công.',
+    note:'Khác với "Số đơn đặt" (gồm cả đơn đang xử lý, đã hủy, giao thất bại). Con số này thường nhỏ hơn hoặc bằng số đơn đặt trong cùng giai đoạn.'
+  },
+  'products.gross_profit_vnd':{
+    unit:'Triệu VND',
+    what:'Lợi nhuận gộp tính riêng cho từng sản phẩm hoặc nhóm sản phẩm sau khi trừ giá vốn và tiền hoàn.',
+    how:'Lợi nhuận gộp = Doanh thu thuần của sản phẩm − (Giá vốn bán ra − Giá vốn hàng trả về kho).',
+    note:'Dùng để so sánh sản phẩm nào thực sự mang lại tiền lãi, không chỉ bán chạy về doanh số. Chưa trừ chi phí quảng cáo hay vận hành.'
+  },
+  'products.revenue_vnd':{
+    unit:'Triệu VND',
+    what:'Tiền bán hàng của từng sản phẩm sau khi đã trừ giảm giá phân bổ, chưa trừ tiền hoàn.',
+    how:'Tổng tiền hàng của sản phẩm sau khi trừ phần giảm giá từ mã khuyến mãi (không tính phí giao hàng).',
+    note:'Nếu muốn xem số thực thu cuối cùng sau khi khách trả hàng/hoàn tiền, hãy xem chỉ số "Doanh thu thuần".'
+  },
+  'products.product_net_revenue':{
+    unit:'Triệu VND',
+    what:'Doanh thu thực còn lại của từng sản phẩm sau khi đã trừ giảm giá và trừ tiền hoàn.',
+    how:'Doanh thu thuần = Doanh thu sau giảm giá − Tiền hoàn thành công của sản phẩm đó.',
+    note:'Là cơ sở để so sánh đóng góp doanh thu thực giữa các sản phẩm và tính biên lợi nhuận gộp.'
+  },
+  'products.gross_margin':{
+    unit:'Phần trăm (%)',
+    what:'Cứ 100 đồng doanh thu thuần thì giữ lại được bao nhiêu đồng lợi nhuận gộp trước chi phí vận hành.',
+    how:'Biên lợi nhuận gộp = Tổng lợi nhuận gộp ÷ Tổng doanh thu thuần × 100%.',
+    note:'Luôn tính từ tổng lãi chia tổng doanh thu (không lấy trung bình cộng % của từng ngày để tránh sai lệch). Khi không có doanh thu thuần, hiển thị trống thay vì 0% để tránh hiểu nhầm.'
+  },
+  'product_analysis.quantity':{
+    unit:'Sản phẩm',
+    what:'Tổng số lượng đơn vị sản phẩm đã bán trong các đơn được ghi nhận doanh thu.',
+    how:'Cộng dồn số lượng bán ra của từng sản phẩm.',
+    note:'Dùng để xem sức mua thực tế theo từng sản phẩm, danh mục hoặc điểm bán.'
+  },
+  'product_analysis.refund_vnd':{
+    unit:'Triệu VND',
+    what:'Tổng số tiền đã hoàn lại thành công cho khách theo từng sản phẩm.',
+    how:'Cộng dồn các khoản hoàn tiền thành công của những đơn đã ghi nhận doanh thu.',
+    note:'Sản phẩm có tiền hoàn cao bất thường thường là dấu hiệu cần kiểm tra lại chất lượng, size hoặc mô tả trên web.'
+  },
+  'product_analysis.product_net_revenue':{
+    unit:'Triệu VND',
+    what:'Doanh thu thực còn lại của từng sản phẩm sau khi trừ giảm giá và trừ tiền hoàn.',
+    how:'Doanh thu thuần = Doanh thu sau giảm giá − Tiền hoàn thành công.',
+    note:'Giúp xếp hạng sản phẩm theo doanh thu thực sự giữ lại được ở từng cửa hàng hoặc kênh bán.'
+  },
+  'product_analysis.gross_profit_vnd':{
+    unit:'Triệu VND',
+    what:'Tiền lãi gộp của từng sản phẩm khi phân tích sâu theo danh mục, cửa hàng hoặc tháng.',
+    how:'Lợi nhuận gộp = Doanh thu thuần − (Giá vốn bán ra − Giá vốn hàng trả về kho).',
+    note:'Chưa trừ chi phí marketing, lương, thuê mặt bằng và thuế.'
+  },
+  'product_analysis.gross_margin':{
+    unit:'Phần trăm (%)',
+    what:'Tỷ lệ lợi nhuận gộp thu về trên mỗi đồng doanh thu thuần của từng sản phẩm/nhóm hàng.',
+    how:'Biên lợi nhuận gộp = Tổng lợi nhuận gộp ÷ Tổng doanh thu thuần × 100%.',
+    note:'Nếu doanh thu thuần bằng 0 (không phát sinh bán hàng hoặc bị hoàn hết), ô số liệu để trống thay vì ghi 0%.'
+  },
+  'profit_bridge.profit_delta':{
+    unit:'Triệu VND',
+    what:'Biến động từng bước trong biểu đồ cầu nối đi từ doanh thu ban đầu đến lợi nhuận gộp cuối cùng.',
+    how:'1. Doanh thu gốc − 2. Giảm giá − 3. Hoàn tiền − 4. Giá vốn + 5. Giá vốn hàng trả về kho = Lợi nhuận gộp.',
+    note:'Giúp nhìn nhanh tiền bị "hao hụt" nhiều nhất ở khâu nào: khuyến mãi giảm giá, khách hoàn tiền hay giá vốn sản phẩm.'
+  },
+  'refunds.refund_vnd':{
+    unit:'Triệu VND',
+    what:'Tổng số tiền hoàn lại thành công cho khách trên toàn chuỗi.',
+    how:'Cộng dồn các giao dịch hoàn tiền đã hoàn tất của những đơn đã ghi nhận doanh thu.',
+    note:'Tiền hoàn được ghi vào ngày hoàn tiền thành công, nên có thể rơi vào tháng sau so với ngày khách mua hàng. Đơn chưa từng hoàn tất mà hủy thì không tính ở đây.'
+  },
+  'orders.orders':{
+    unit:'Đơn hàng',
+    what:'Tổng số đơn khách đã đặt trên toàn hệ thống, bất kể đơn đó sau này giao thành công hay bị hủy.',
+    how:'Đếm toàn bộ đơn hàng được tạo trong khoảng thời gian đang xem.',
+    note:'Con số này phản ánh sức mua đầu vào, bao gồm cả đơn đang xử lý, hoàn tất, đã hủy và giao thất bại.'
+  },
+  'orders.order_value_vnd':{
+    unit:'Triệu VND',
+    what:'Tổng giá trị ghi trên các đơn khách đã đặt, đã bao gồm cả phí giao hàng.',
+    how:'Cộng tổng tiền thanh toán dự kiến của mọi đơn đặt trong kỳ (kể cả đơn hủy/đang xử lý và phí ship).',
+    note:'Lưu ý quan trọng: Đây KHÔNG phải là doanh thu thực nhận. Dùng chỉ số này để xem quy mô đặt hàng; muốn xem tiền thực thu hãy dùng "Doanh thu thuần".'
+  },
+  'orders.completed_orders':{
+    unit:'Đơn hàng',
+    what:'Số đơn hàng đã hoàn tất quy trình bán hoặc giao nhận thành công.',
+    how:'Đếm số đơn có trạng thái hoàn tất trong nhóm đơn đặt của kỳ đang xem.',
+    note:'Được nhóm theo ngày khách đặt hàng nên các đơn mới đặt gần đây có thể vẫn đang ở trạng thái "Đang xử lý".'
+  },
+  'orders.cancelled_orders':{
+    unit:'Đơn hàng',
+    what:'Số đơn hàng bị hủy (do khách đổi ý, hết hàng, không xác nhận được...) trong nhóm đơn đặt của kỳ.',
+    how:'Đếm số đơn ở trạng thái đã hủy.',
+    note:'Nhìn cùng "Số đơn đặt" để biết tỷ lệ hủy đơn có tăng bất thường hay không.'
+  },
+  'orders.failed_orders':{
+    unit:'Đơn hàng',
+    what:'Số đơn hàng kết thúc thất bại (chủ yếu do giao hàng không thành công nhiều lần).',
+    how:'Đếm số đơn ở trạng thái thất bại.',
+    note:'Dùng để theo dõi rủi ro hoàn hàng khi bán online và thanh toán khi nhận hàng (COD).'
+  },
+  'orders.processing_orders':{
+    unit:'Đơn hàng',
+    what:'Số đơn hàng vẫn đang trên đường xử lý (chờ xác nhận, đóng gói hoặc đang giao cho khách).',
+    how:'Đếm số đơn chưa hoàn tất, chưa hủy và chưa thất bại.',
+    note:'Với dữ liệu mới nhất, số này thường cao vì các đơn gần đây chưa kịp giao xong.'
+  },
+  'cancellations.cancelled_orders':{
+    unit:'Đơn hàng',
+    what:'Số lượng đơn bị hủy chia theo từng lý do hủy.',
+    how:'Đếm số đơn ở trạng thái đã hủy (nếu không ghi lý do thì gom vào nhóm "Chưa rõ").',
+    note:'Giúp xác định nguyên nhân hủy đơn lớn nhất (VD: khách đổi ý, hết hàng hay lỗi giao vận) để cải thiện quy trình.'
+  },
+  'pos.orders':{
+    unit:'Đơn hàng',
+    what:'Số đơn bán trực tiếp tại quầy cửa hàng (POS) đã được ghi nhận doanh thu.',
+    how:'Đếm các đơn POS hoàn tất và đã thanh toán thành công tại tất cả cửa hàng.',
+    note:'Không bao gồm các đơn đặt online.'
+  },
+  'pos.revenue_vnd':{
+    unit:'Triệu VND',
+    what:'Doanh thu bán hàng trực tiếp tại quầy cửa hàng (POS) sau khi đã trừ giảm giá.',
+    how:'Cộng tiền hàng sau giảm giá của các đơn POS đã ghi nhận doanh thu.',
+    note:'Dùng để so sánh khung giờ đông khách, hiệu quả bán hàng giữa các chi nhánh và nhân viên quầy.'
+  },
+  'store_pos.orders':{
+    unit:'Đơn hàng',
+    what:'Số đơn bán tại quầy (POS) riêng của cửa hàng bạn được phép xem.',
+    how:'Đếm số đơn POS hoàn tất và đã thanh toán trong phạm vi chi nhánh được phân quyền.',
+    note:'Số liệu tự động giới hạn theo đúng cửa hàng của người đăng nhập (RLS).'
+  },
+  'store_pos.revenue_vnd':{
+    unit:'Triệu VND',
+    what:'Doanh thu bán tại quầy (POS) sau giảm giá riêng của cửa hàng bạn được phép xem.',
+    how:'Cộng tiền hàng sau giảm giá của các đơn POS thuộc chi nhánh được phân quyền.',
+    note:'Số liệu tự động giới hạn theo đúng cửa hàng của người đăng nhập (RLS).'
+  },
+  'delivery.on_time_rate':{
+    unit:'Phần trăm (%)',
+    what:'Trong các kiện hàng đã giao thành công, bao nhiêu phần trăm đến tay khách đúng hoặc sớm hơn thời gian cam kết (SLA).',
+    how:'Tỷ lệ đúng hạn = Số vận đơn giao đúng hạn ÷ Tổng số vận đơn đã giao thành công × 100%.',
+    note:'Mức cam kết (SLA) tính từ ngày đặt đến ngày giao (giờ VN): TP.HCM 4 ngày · Bình Dương, Cần Thơ, Hà Nội 6 ngày · Đà Nẵng, Hải Phòng 8 ngày. Nếu không có vận đơn nào giao xong, để trống thay vì 0%.'
+  },
+  'delivery.on_time_shipments':{
+    unit:'Vận đơn',
+    what:'Số kiện hàng giao thành công đúng hoặc sớm hơn số ngày cam kết của thành phố nhận.',
+    how:'Đếm các vận đơn giao thành công có số ngày giao ≤ cam kết (TP.HCM 4 ngày, HN/BD/CT 6 ngày, ĐN/HP 8 ngày).',
+    note:'Chỉ tính trên các vận đơn giao thành công.'
+  },
+  'delivery.delivered_shipments':{
+    unit:'Vận đơn',
+    what:'Tổng số kiện hàng đã được giao thành công tới tay khách hàng (gồm cả đúng hạn lẫn giao trễ).',
+    how:'Đếm tất cả vận đơn hoàn tất giao hàng.',
+    note:'Là mẫu số để tính "Tỷ lệ giao đúng hạn".'
+  },
+  'delivery.failed_shipments':{
+    unit:'Vận đơn',
+    what:'Số kiện hàng giao thất bại (khách không nhận, không liên lạc được, sai địa chỉ...).',
+    how:'Đếm các vận đơn kết thúc ở trạng thái giao thất bại.',
+    note:'Không tính vào mẫu số của "Tỷ lệ giao đúng hạn" nhưng cần theo dõi sát để giảm chi phí vận chuyển hai chiều.'
+  },
+  'delivery.late_shipments':{
+    unit:'Vận đơn',
+    what:'Số kiện hàng vẫn giao thành công tới khách nhưng chậm hơn thời gian cam kết.',
+    how:'Giao trễ = Tổng vận đơn đã giao thành công − Số vận đơn giao đúng hạn.',
+    note:'Giao trễ làm giảm điểm hài lòng và tăng khả năng khách đánh giá sao thấp.'
+  },
+  'backlog.backlog_0_4':{
+    unit:'Đơn / ngày',
+    what:'Trung bình mỗi ngày có bao nhiêu đơn chưa xong (chờ xuất kho hoặc đang giao) có tuổi đơn từ 0 đến 4 ngày.',
+    how:'Lấy tổng số đơn tồn nhóm 0–4 ngày qua các ngày đang xem, chia cho số ngày.',
+    note:'Đây là nhóm đơn mới bình thường đang nằm trong luồng xử lý tiêu chuẩn.'
+  },
+  'backlog.backlog_5_8':{
+    unit:'Đơn / ngày',
+    what:'Trung bình mỗi ngày có bao nhiêu đơn chưa xong đã kéo dài từ 5 đến 8 ngày.',
+    how:'Lấy tổng số đơn tồn nhóm 5–8 ngày qua các ngày đang xem, chia cho số ngày.',
+    note:'Nhóm đơn cần chú ý theo dõi vì sắp hoặc đã chạm ngưỡng cam kết giao hàng ở nhiều thành phố.'
+  },
+  'backlog.backlog_9_plus':{
+    unit:'Đơn / ngày',
+    what:'Trung bình mỗi ngày có bao nhiêu đơn chưa xong đã bị kẹt từ 9 ngày trở lên.',
+    how:'Lấy tổng số đơn tồn nhóm từ 9 ngày trở lên, chia cho số ngày đang xem.',
+    note:'Đây là nhóm quá hạn nghiêm trọng — cần đội vận hành xử lý ưu tiên ngay để tránh khách hủy đơn hoặc đánh giá xấu.'
+  },
+  'inventory.stock_value_vnd':{
+    unit:'Triệu VND',
+    what:'Tổng giá trị tiền hàng đang nằm trong kho và các cửa hàng tại ngày đang xem (tính theo giá vốn).',
+    how:'Giá trị tồn = Tổng (Số lượng tồn cuối ngày × Giá vốn hiện tại của từng biến thể).',
+    note:'Quan trọng: Không được cộng dồn tồn kho của nhiều ngày lại với nhau. Số này dùng để biết có bao nhiêu vốn đang "đọng" trong hàng tồn.'
+  },
+  'inventory.out_of_stock_skus':{
+    unit:'Mã hàng (SKU)',
+    what:'Số lượng mã hàng (vị trí kho/cửa hàng × biến thể màu/size) hiện đang hết sạch hàng (tồn bằng 0).',
+    how:'Đếm các cặp vị trí × biến thể có số lượng tồn bằng 0 tại ngày đang xem.',
+    note:'Mỗi biến thể màu/size hết ở một cửa hàng được tính là 1 mục cần xử lý bổ sung.'
+  },
+  'inventory.restock_skus':{
+    unit:'Mã hàng (SKU)',
+    what:'Số mã hàng cần ưu tiên nhập/chuyển bổ sung vì đã hết hàng hoặc sắp hết trong 2 tuần tới.',
+    how:'Đếm các mã có trạng thái "Hết hàng" hoặc "Đủ bán tối đa 14 ngày" (dựa trên tốc độ bán trung bình 28 ngày gần nhất).',
+    note:'Nếu một mã không bán được chiếc nào trong 28 ngày qua, hệ thống không tự tính số ngày đủ bán để tránh cảnh báo giả.'
+  },
+  'stock_health.out_of_stock_rate':{
+    unit:'Phần trăm (%)',
+    what:'Trong toàn bộ các vị trí × biến thể đang được theo dõi, có bao nhiêu phần trăm đang ở tình trạng hết hàng.',
+    how:'Tỷ lệ hết hàng = Số vị trí × SKU hết hàng ÷ Tổng số vị trí × SKU đang theo dõi × 100%.',
+    note:'Dùng để theo dõi độ phủ hàng hóa theo ngày, theo kho/cửa hàng và theo danh mục. Không có dữ liệu theo dõi thì để trống.'
+  },
+  'store_inventory.stock_value_vnd':{
+    unit:'Triệu VND',
+    what:'Giá trị tiền hàng (theo giá vốn) đang tồn riêng tại cửa hàng bạn được phép xem.',
+    how:'Giá trị tồn = Tổng (Số lượng tồn cuối ngày × Giá vốn hiện tại) tại đúng chi nhánh được phân quyền.',
+    note:'Chỉ xem trạng thái tại ngày chốt/hiện tại, không cộng dồn nhiều ngày. Tự động lọc theo cửa hàng (RLS).'
+  },
+  'store_stock_health.out_of_stock_rate':{
+    unit:'Phần trăm (%)',
+    what:'Tỷ lệ hết hàng riêng tại cửa hàng bạn được phép xem.',
+    how:'Tỷ lệ hết hàng = Số SKU hết hàng ÷ Tổng số SKU đang theo dõi tại cửa hàng × 100%.',
+    note:'Tự động giới hạn theo đúng chi nhánh của người đăng nhập (RLS).'
+  },
+  'cohort.retention_rate':{
+    unit:'Phần trăm (%)',
+    what:'Trong nhóm khách hàng bắt đầu mua lần đầu ở cùng một tháng, bao nhiêu phần trăm quay lại mua tiếp ở các tháng sau.',
+    how:'Tỷ lệ hoạt động = Số khách quay lại mua trong tháng tương đối ÷ Tổng số khách ban đầu của nhóm tháng 0 × 100%.',
+    note:'Ở tháng 0 (tháng mua đầu tiên) tỷ lệ luôn là 100%. Chỉ số này giảm chậm chứng tỏ khách hàng trung thành tốt.'
+  },
+  'customers.repeat_rate':{
+    unit:'Phần trăm (%)',
+    what:'Trong các khách đã từng mua hàng, có bao nhiêu phần trăm quay lại mua từ 2 đơn trở lên.',
+    how:'Tỷ lệ mua lặp lại = Số khách có từ 2 đơn ghi nhận trở lên ÷ Tổng số khách đã mua × 100%.',
+    note:'Dùng để đánh giá chất lượng giữ chân khách hàng theo từng giai đoạn thu hút khách mới.'
+  },
+  'coupons.orders':{
+    unit:'Đơn hàng',
+    what:'Tổng số đơn đặt hàng có áp dụng mã giảm giá (gồm cả đơn sau này bị hủy hoặc chưa hoàn tất).',
+    how:'Đếm mọi đơn hàng được tạo có gắn mã khuyến mãi.',
+    note:'So sánh với "Số đơn ghi nhận dùng coupon" để biết bao nhiêu đơn dùng mã thực sự thành công.'
+  },
+  'coupons.recognized_orders':{
+    unit:'Đơn hàng',
+    what:'Số đơn có dùng mã giảm giá và đã hoàn tất ghi nhận doanh thu.',
+    how:'Đếm các đơn dùng coupon đủ điều kiện hoàn tất và thanh toán thành công.',
+    note:'Phản ánh số lượt mã khuyến mãi thực sự chuyển đổi thành doanh thu.'
+  },
+  'coupons.discount_vnd':{
+    unit:'Triệu VND',
+    what:'Tổng số tiền giảm giá ghi nhận trên mọi đơn đặt có dùng coupon (cả đơn thành công và đơn hủy).',
+    how:'Cộng dồn số tiền giảm từ mã khuyến mãi của mọi đơn đặt.',
+    note:'Dùng để theo dõi tổng mức ngân sách khuyến mãi khách đã áp dụng lúc đặt hàng.'
+  },
+  'coupons.recognized_discount_vnd':{
+    unit:'Triệu VND',
+    what:'Số tiền giảm giá thực sự đã chi ra trên các đơn hàng thành công.',
+    how:'Cộng tiền giảm từ coupon chỉ tính các đơn đã hoàn tất ghi nhận doanh thu.',
+    note:'Đây là chi phí khuyến mãi thực tế ảnh hưởng trực tiếp tới doanh thu thuần.'
+  },
+  'coupons.cancelled_discount_vnd':{
+    unit:'Triệu VND',
+    what:'Số tiền giảm giá trên các đơn dùng coupon nhưng sau đó bị hủy.',
+    how:'Cộng tiền giảm từ coupon của những đơn đã hủy.',
+    note:'Giúp tách bạch rõ phần giảm giá "ảo" (chưa mất tiền thật) ra khỏi chi phí khuyến mãi thực tế.'
+  },
+  'returns.quantity':{
+    unit:'Sản phẩm',
+    what:'Tổng số lượng sản phẩm mà khách gửi yêu cầu đổi hoặc trả lại.',
+    how:'Cộng số lượng mặt hàng trong các yêu cầu đổi/trả phát sinh theo ngày yêu cầu.',
+    note:'Dùng để phát hiện sản phẩm hoặc biến thể (màu/size) bị đổi trả nhiều nhất.'
+  },
+  'reviews.reviews':{
+    unit:'Lượt đánh giá',
+    what:'Tổng số lượt đánh giá sản phẩm khách đã gửi.',
+    how:'Đếm số đánh giá trong khoảng thời gian đang xem.',
+    note:'Đi kèm điểm trung bình để biết mức độ tin cậy của điểm số (nhiều lượt đánh giá thì độ tin cậy cao hơn).'
+  },
+  'reviews.rating_1':{
+    unit:'Lượt đánh giá',
+    what:'Số lượt khách chấm 1 sao (rất không hài lòng).',
+    how:'Đếm tổng số đánh giá ở mức 1 sao.',
+    note:'Nên đối chiếu thêm với việc đơn hàng đó có bị giao trễ hay không.'
+  },
+  'reviews.rating_2':{
+    unit:'Lượt đánh giá',
+    what:'Số lượt khách chấm 2 sao (không hài lòng).',
+    how:'Đếm tổng số đánh giá ở mức 2 sao.',
+    note:'Nhóm đánh giá thấp cần xem phản hồi chi tiết để cải thiện chất lượng hoặc dịch vụ giao.'
+  },
+  'reviews.rating_3':{
+    unit:'Lượt đánh giá',
+    what:'Số lượt khách chấm 3 sao (mức trung bình).',
+    how:'Đếm tổng số đánh giá ở mức 3 sao.',
+    note:'Thường là khách hài lòng cơ bản nhưng có điểm chưa như kỳ vọng (size, giao chậm nhẹ...).'
+  },
+  'reviews.rating_4':{
+    unit:'Lượt đánh giá',
+    what:'Số lượt khách chấm 4 sao (hài lòng).',
+    how:'Đếm tổng số đánh giá ở mức 4 sao.',
+    note:'Kết hợp với mức 5 sao để theo dõi tỷ lệ khách hài lòng chung.'
+  },
+  'reviews.rating_5':{
+    unit:'Lượt đánh giá',
+    what:'Số lượt khách chấm 5 sao (rất hài lòng).',
+    how:'Đếm tổng số đánh giá ở mức 5 sao.',
+    note:'Thể hiện trải nghiệm mua hàng và giao nhận tốt.'
+  },
+  'reviews.avg_rating':{
+    unit:'Sao (1–5)',
+    what:'Điểm đánh giá trung bình của khách hàng trên thang điểm từ 1 đến 5 sao.',
+    how:'Điểm TB = (Tổng tất cả số sao của từng lượt đánh giá) ÷ Tổng số lượt đánh giá.',
+    note:'Tính theo trọng số từng lượt đánh giá (không lấy trung bình cộng của trung bình ngày). Chưa có lượt đánh giá nào thì để trống.'
+  },
+  'lakehouse_layers.table_count':{
+    unit:'Bảng',
+    what:'Số lượng bảng dữ liệu hiện có trong từng tầng của kho dữ liệu (staging, bronze, silver, gold).',
+    how:'Đếm số bảng tồn tại trong từng tầng lưu trữ.',
+    note:'Chỉ số dành cho quản trị viên kỹ thuật theo dõi cấu trúc hệ thống, không phải KPI kinh doanh.'
+  },
+  'gold_marts.mart_count':{
+    unit:'Bảng báo cáo',
+    what:'Số bảng tổng hợp (Gold mart) đang sẵn sàng phục vụ dashboard.',
+    how:'Đếm số mart hiện diện trong danh sách 14 bảng báo cáo chuẩn của hệ thống.',
+    note:'Chỉ số này chỉ xác nhận bảng có tồn tại; để xem lần cập nhật gần nhất hãy kiểm tra lịch chạy Airflow.'
+  },
+  'bronze_health.live_rows':{
+    unit:'Dòng dữ liệu',
+    what:'Số bản ghi đang còn hiệu lực (chưa bị đánh dấu xóa) tại tầng dữ liệu thô Bronze.',
+    how:'Cộng tổng số dòng đang hoạt động ở các bảng nguồn đã nạp vào kho.',
+    note:'Dùng cho đội kỹ thuật đối chiếu độ khớp số lượng với database bán hàng gốc.'
+  },
+  'bronze_health.deleted_rows':{
+    unit:'Dòng dữ liệu',
+    what:'Số bản ghi đã bị xóa ở hệ thống nguồn và đang được giữ lại dấu "xóa mềm" trong kho dữ liệu.',
+    how:'Cộng tổng số dòng đang mang cờ đã xóa ở tầng Bronze.',
+    note:'Các dòng này vẫn được lưu giữ để truy vết lịch sử cho tới khi chạy quy trình dọn cứng định kỳ.'
+  },
+  'gold_snapshots.snapshot_count':{
+    unit:'Phiên bản',
+    what:'Số phiên bản lịch sử (snapshot) đang được lưu giữ cho các bảng báo cáo Gold.',
+    how:'Đếm số snapshot còn lưu trên Iceberg tại thời điểm kiểm tra.',
+    note:'Quá trình bảo trì định kỳ sẽ dọn các phiên bản cũ hơn 7 ngày để tối ưu dung lượng.'
+  }
+};
+const kpiState={cat:'all',q:''};
+function kpiCategoryOf(ds){
+  return kpiCategories.find(c=>c.datasets.includes(ds))||kpiCategories[0];
+}
+function kpiListHtml(selected){
+  const q=kpiState.q.trim().toLowerCase();
+  const cat=kpiState.cat;
+  const filtered=metrics.filter(k=>{
+    const [d,c]=k.split('.');
+    const meta=kpiCategoryOf(d);
+    if(cat!=='all'&&meta.id!==cat)return false;
+    if(!q)return true;
+    const [nm]=bi.datasets[d].metrics[c];
+    const scope=kpiScope[d]||d;
+    const g=kpiGuide[k]||{};
+    return (nm+' '+scope+' '+meta.label+' '+k+' '+(g.what||'')).toLowerCase().includes(q);
+  });
+  const countEl=$('kpiCount');
+  if(countEl)countEl.textContent=filtered.length+' / '+metrics.length+' chỉ số';
+  if(!filtered.length)return '<small class="mute" style="padding:8px 4px">Không tìm thấy chỉ số phù hợp.</small>';
+  return filtered.map(k=>{
+    const [d,c]=k.split('.');
+    const [nm]=bi.datasets[d].metrics[c];
+    return '<a class="kpi-item'+(k===selected?' on':'')+'" href="#kpi/'+encodeURIComponent(k)+'"><strong>'+esc(nm)+'</strong><small>'+esc(kpiScope[d]||d)+'</small></a>';
+  }).join('');
+}
+function kpi(page,key){
   if(!metrics.includes(key))key='sales.net_revenue_vnd';
   const [ds,col]=key.split('.'),data=bi.datasets[ds];
   const [name,formula]=data.metrics[col];
+  const cat=kpiCategoryOf(ds);
+  const guide=kpiGuide[key]||{unit:'',what:'Chưa có mô tả nghiệp vụ riêng.',how:formula,note:''};
+  const scope=kpiScope[ds]||ds;
+  const dateDesc=kpiDateText[data.date]||('Tính theo trường thời gian '+data.date+'.');
   const models=viewInputs(ds).map(gold);
-  const charts=Object.values(bi.dashboards).flatMap(([board,items])=>items.filter(([,d,m])=>d===ds&&m.includes(col)).map(([label])=>board+' · '+label));
-  const relevant=rules.filter(r=>r.models.some(m=>models.includes(m)));
-  const upstream=new Set();
-  const inputs=dependencyMap(false,false);
-  for(const model of models){
-    for(const input of walk(model,inputs).keys()){
-      if(nodes[input]?.kind==='PostgreSQL')upstream.add(input);
-    }
-  }
-  const revenue=['sales','refunds','products','product_analysis'].includes(ds);
-  return pick('kpi',metrics,key,k=>{
-    const [d,c]=k.split('.');
-    return d+' · '+bi.datasets[d].metrics[c][0];
-  })+card('<h2>'+esc(name)+'</h2>'+paragraph(ds+' · '+col+' · Mốc thời gian '+data.date)+
-    '<code>'+esc(formula)+'</code>'+paragraph(formula.includes('NULLIF')?'Mẫu số bằng 0 cho kết quả NULL.':'Đọc biểu thức bên trên để xác định cách tổng hợp. SUM bỏ qua NULL và trả NULL nếu không có giá trị.')+
-    (revenue?paragraph('Ngày ghi nhận là ngày muộn hơn giữa hoàn tất và thanh toán theo giờ Việt Nam. Tiền hàng loại phí giao. Hoàn thành công của đơn đã ghi nhận làm giảm doanh thu ở ngày hoàn.'):'')+
-    (key==='sales.net_revenue_vnd'?paragraph('Ví dụ: 1.000.000 tiền hàng − 100.000 giảm giá = 900.000 VND. Nếu hoàn 200.000 vào tháng sau, tháng sau ghi −200.000 và lũy kế còn 700.000 VND.'):'')+
-    models.map(m=>'<h3>'+source(m)+'</h3><code>'+esc(catalog[m]?.columns[col]||'Xem thành phần công thức trong SQL và cấu hình dataset')+'</code>'+linksFor(m)).join('')+
-    fold('Nguồn ở cấp bảng của model',Array.from(upstream,m=>nav('catalog',m,title(m),'btn')).join('')||'Chưa xác định')+
-    '<h2>Biểu đồ gọi chỉ số</h2>'+paragraph(charts.join(' • ')||'Chưa thấy tham chiếu metric trực tiếp')+source('retail','Cấu hình Superset'))+
-    fold('Kiểm tra liên quan tới model · '+relevant.length,paragraph('Cần xem điều kiện SQL để xác định KPI nào được đối soát trực tiếp.')+relevant.map(ruleCard).join(''));
+  const boards=Object.entries(bi.dashboards).filter(([,[,items]])=>items.some(([,d,m])=>d===ds&&m.includes(col)));
+  const catPills='<button class="kpi-cat'+(kpiState.cat==='all'?' on':'')+'" data-kpi-cat="all">Tất cả ('+metrics.length+')</button>'+
+    kpiCategories.map(c=>{
+      const n=metrics.filter(m=>c.datasets.includes(m.split('.')[0])).length;
+      return '<button class="kpi-cat'+(kpiState.cat===c.id?' on':'')+'" data-kpi-cat="'+c.id+'">'+esc(c.label)+' ('+n+')</button>';
+    }).join('');
+  const intro=paragraph('Chọn chỉ số bên trái để đọc ý nghĩa, cách tính bằng tiếng Việt dễ hiểu và nơi hiển thị trên dashboard. Phần kỹ thuật (SQL, bảng nguồn, kiểm tra dữ liệu) được gấp gọn ở dưới.');
+  const side='<div class="kpi-side">'+
+    '<input id="kpiSearch" class="kpi-search" type="search" value="'+esc(kpiState.q)+'" placeholder="Tìm chỉ số (vd: doanh thu, giao đúng hạn…)">'+
+    '<div class="kpi-cats" id="kpiCats">'+catPills+'</div>'+
+    '<span class="kpi-count" id="kpiCount"></span>'+
+    '<div class="kpi-items" id="kpiItems" data-selected="'+esc(key)+'">'+kpiListHtml(key)+'</div>'+
+  '</div>';
+  const businessCard=card(
+    '<div class="kpi-hero">'+
+      '<div class="kpi-badges"><span class="pill">'+esc(cat.label)+'</span><span class="kpi-scope-tag">'+esc(scope)+'</span>'+(guide.unit?'<span class="kpi-unit-tag">Đơn vị: '+esc(guide.unit)+'</span>':'')+'</div>'+
+      '<h2>'+esc(name)+'</h2>'+
+    '</div>'+
+    '<div class="kpi-plain">'+
+      '<h3>Chỉ số này đo gì?</h3><p>'+esc(guide.what)+'</p>'+
+      '<h3>Cách tính dễ hiểu</h3><div class="kpi-formula">'+esc(guide.how)+'</div>'+
+      '<h3>Tính theo mốc thời gian nào?</h3><p>'+esc(dateDesc)+'</p>'+
+      (guide.note?'<h3>Ví dụ &amp; lưu ý quan trọng</h3><div class="kpi-note">'+esc(guide.note)+'</div>':'')+
+      (boards.length?'<h3>Hiển thị trên dashboard</h3><div class="kpi-boards">'+boards.map(([bKey,[bTitle]])=>nav('catalog','board:'+bKey,bTitle,'kpi-board-chip')).join('')+'</div>':'')+
+    '</div>'
+  );
+  const modelBlocks=models.map(m=>{
+    const colExpr=catalog[m]?.columns[col];
+    const mRulesCount=rules.filter(r=>r.models.includes(m)).length;
+    return '<div style="margin:6px 0 10px"><div class="row"><strong>'+esc(title(m))+'</strong>'+
+      source(m,'Mở SQL')+nav('catalog',m,'Xem trên sơ đồ','btn')+
+      (mRulesCount?nav('quality',m,'Kiểm tra ('+mRulesCount+')','btn'):'')+'</div>'+
+      (colExpr?'<code>'+esc(colExpr)+'</code>':'')+'</div>';
+  }).join('');
+  const techCard='<details class="box kpi-tech"><summary>Chi tiết kỹ thuật (SQL &amp; model nguồn)</summary>'+
+    '<div class="kpi-tech-meta"><span><code>'+esc(ds+'.'+col)+'</code></span><span>Cột ngày: <code>'+esc(data.date)+'</code></span><span>'+source('retail','retail.py')+'</span></div>'+
+    '<h3>Biểu thức SQL trên Superset</h3><code>'+esc(formula)+'</code>'+
+    '<h3>Model Gold nguồn</h3>'+modelBlocks+
+  '</details>';
+  return intro+'<div class="kpi-layout">'+side+'<div class="kpi-main">'+businessCard+techCard+'</div></div>';
+}
+function mountKpi(){
+  const itemsEl=$('kpiItems'),searchEl=$('kpiSearch'),catsEl=$('kpiCats');
+  if(!itemsEl||!searchEl||!catsEl)return;
+  const selected=itemsEl.dataset.selected;
+  const refresh=()=>{
+    itemsEl.innerHTML=kpiListHtml(selected);
+    for(const b of catsEl.querySelectorAll('[data-kpi-cat]'))b.classList.toggle('on',b.dataset.kpiCat===kpiState.cat);
+  };
+  searchEl.oninput=()=>{kpiState.q=searchEl.value;refresh()};
+  catsEl.onclick=e=>{
+    const b=e.target.closest('[data-kpi-cat]');
+    if(!b)return;
+    kpiState.cat=b.dataset.kpiCat;
+    refresh();
+  };
+  refresh();
+  itemsEl.querySelector('.kpi-item.on')?.scrollIntoView({block:'nearest'});
 }
 function health(){
   const fn=ids.filter(k=>['API','Hàm'].includes(nodes[k].kind));
@@ -998,11 +1468,12 @@ function showPage(){
   $('menu').innerHTML=Object.entries(pages).map(([id,label])=>
     (groups[id]?'<small>'+groups[id]+'</small>':'')+nav(id,'',label,id===page?'active':'')).join('');
   const views={architecture:studyPage,business:studyPage,recovery:drill,impact:inspect,
-    catalog:canvasPage,quality:()=>quality(key),kpi:()=>kpi(key),health};
+    catalog:canvasPage,quality:()=>quality(key),kpi,health};
   $('study').classList.toggle('canvas-mode',page==='catalog');
   $('study').innerHTML=(page==='catalog'?'':'<span class="label">'+esc(groups[page]||'D&K · Code Atlas')+'</span><h1>'+pages[page]+'</h1>')+
     (outdated.length?paragraph('Cấu hình BI đã thay đổi. Chạy export_bi.py rồi dựng lại Atlas trước khi dùng quan hệ Superset.'):'')+views[page](page,key);
   if(page==='catalog')mountCanvas(key);
+  if(page==='kpi')mountKpi();
   window.scrollTo(0,0);
 }
 $('study').onchange=e=>{
