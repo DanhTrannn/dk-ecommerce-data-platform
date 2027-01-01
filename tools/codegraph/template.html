@@ -20,41 +20,65 @@ main{margin-left:275px;padding:22px 3%;max-width:1750px}header,.row{display:flex
 .btn:hover,#track button:hover{border-color:#159988}#track{margin:12px 0 5px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:#74879b}
 #track button{font-weight:550;color:#27405b}#track .on{background:#087b70;color:white;border-color:#087b70}
 .label{text-transform:uppercase;letter-spacing:1.1px;font-size:11px;font-weight:700;color:#5b7189}
-#map{background:radial-gradient(#dce4ea .8px,transparent .8px) 0 0/14px 14px,#eef3f7;border:1px solid #d8e2ec;border-radius:14px;padding:18px;display:grid;grid-template-columns:1fr 1.22fr 1fr;gap:5%;position:relative;align-items:center;margin:16px 0}
+#map{background:radial-gradient(#cbd5e1 1.1px,transparent 1.1px) 0 0/22px 22px,#f7fafc;border:1px solid #cfdbe6;border-radius:12px;padding:18px;display:grid;grid-template-columns:1fr 1.22fr 1fr;gap:5%;position:relative;align-items:center;margin:12px 0}
 svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .column,#focus{min-width:0;position:relative}
 .column>div{margin:0 0 7px}
-.node,#focus{padding:11px 13px;border-radius:10px;background:white;border:1px solid #ccd9e3;box-shadow:0 2px 4px #15335108;overflow-wrap:anywhere;width:100%}
-.node{display:block;margin:7px 0;font-size:13px;line-height:1.4}.node:hover{border-color:#00877a;box-shadow:0 3px 9px #1e456814}
+.node,#focus{padding:11px 13px;border-radius:10px;background:white;border:1.5px solid #cbd8e4;box-shadow:0 2px 6px #1125390d;overflow-wrap:anywhere;width:100%}
+.node{display:block;margin:7px 0;font-size:13px;line-height:1.4;border-left:3.5px solid #0d9488;transition:box-shadow .12s,border-color .12s}.node:hover{border-color:#0d9488;box-shadow:0 6px 16px #1125391a}
 .node small{display:block;font-size:11px}.node b,#focus b{font-family:ui-monospace,monospace}
-#focus{background:#12344a;color:white;border:0;padding:18px}#focus b{font-size:17px;display:block;margin:7px 0}#focus small{color:#adccdf}#focus p{font-size:13px;margin:8px 0;white-space:pre-line}#focus .label{color:#70e7d0}
+#focus{background:#0f3a47;color:white;border:1.5px solid #0d9488;box-shadow:0 0 0 3px #0d94882e,0 8px 20px #0f3a4726;padding:18px}#focus b{font-size:17px;display:block;margin:7px 0;color:#e2f8f4}#focus small{color:#a8d5de}#focus p{font-size:13px;margin:8px 0;white-space:pre-line;color:#e2f8f4}#focus .label{color:#70e7d0}
 .more,.link{color:#006e64;font-size:13px;font-weight:600}.box{background:white;border:1px solid #dbe3eb;border-radius:12px;padding:16px;margin:12px 0;overflow-wrap:anywhere}
 details{margin-top:10px}summary{cursor:pointer;font-weight:600}code,pre{font:13px/1.65 ui-monospace,Consolas,monospace}
-#source{overflow:auto;max-height:60vh;background:#102539;border-radius:9px;color:#d7e7f5;padding:12px 0;margin-bottom:0;tab-size:4}
-.line{min-width:100%;width:max-content;display:block;padding-right:18px} .line:hover{background:#224058}.line.hit{background:#164e4b;box-shadow:inset 3px 0 #63e1c3}
+#source{overflow-y:auto;overflow-x:hidden;max-height:75vh;background:#102539;border-radius:9px;color:#d7e7f5;padding:12px 0;margin-bottom:0;tab-size:4}
+.line{display:grid;grid-template-columns:54px minmax(0,1fr);width:100%;min-height:1.65em;padding-right:16px}.line:hover{background:#224058}.line.hit{background:#164e4b;box-shadow:inset 3px 0 #63e1c3}
 .line.hit .num{color:#bfffea}
+.code-txt{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;min-width:0}
 #selection{background:#e7f7f2;padding:9px 12px;border-radius:6px;color:#124e48;margin-top:10px}
 #selection:empty{display:none}
 .explain .pill{white-space:nowrap}
 .explain button[aria-current="step"]{color:#006555;font-weight:600}
-.num{display:inline-block;user-select:none;text-align:right;width:55px;padding-right:15px;color:#89acc5}
+.num{user-select:none;text-align:right;padding-right:14px;color:#89acc5}
 .ref{display:block;border-bottom:1px solid #edf1f5;padding:6px 0;width:100%;overflow-wrap:anywhere}
 .ref code{color:#006e64;white-space:pre-wrap}.pill{background:#e2f5f1;padding:3px 8px;color:#096b60;border-radius:6px;font-size:12px}
 #where{font-size:12px;color:#556e86;overflow-wrap:anywhere;margin-top:4px}
 @media(max-width:1000px){aside{width:220px}main{margin-left:220px;padding:16px}#map{gap:3%;padding:10px}.node,#focus{padding:9px}}
 @media(max-width:780px){aside{position:relative;width:auto;padding:12px}#list{flex:auto;max-height:140px}main{margin:0}#map{display:flex;flex-direction:column;align-items:stretch;gap:12px}svg{display:none}#focus{order:-1}#track{flex-wrap:nowrap;overflow:auto}#track button{white-space:nowrap}}
-.explain{max-width:100ch;line-height:1.65}
-.explain h3{margin:12px 0 3px;color:#006c64;font-size:14px}
-.explain ul,.explain ol{padding-left:22px;margin:0}
-.explain li{margin:3px 0;overflow-wrap:anywhere}
-.explain li::marker{color:#598190;font-weight:600}
-.explain li button{line-height:1.6;overflow-wrap:anywhere;max-width:100%}
-.explain li button:hover{text-decoration:underline}
-.explain .pill{margin-right:7px;font-variant-numeric:tabular-nums}
+.explain{max-width:100ch;line-height:1.6}
+.explain-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid #e2eaf2}
+.explain-head h2{margin:0;font-size:18px;font-family:ui-monospace,Consolas,monospace;color:#0f2438;overflow-wrap:anywhere}
+.explain-badge{display:inline-block;padding:2px 8px;border-radius:999px;background:#f1f5f9;color:#475569;font-size:11.5px;font-weight:600}
+.explain h3{margin:14px 0 6px;color:#0a7469;font-size:12px;text-transform:uppercase;letter-spacing:.7px}
+.explain-purpose{background:#f0fdfa;border:1px solid #b8e8df;border-left:4px solid #0d9488;border-radius:8px;padding:9px 12px;font-size:13.5px;color:#0f3e39;line-height:1.55}
+.explain-output{background:#f8fafc;border:1px solid #d5e0ea;border-left:4px solid #475569;border-radius:8px;padding:9px 12px;font-size:13px;color:#274058;line-height:1.55}
+.explain-args{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:4px}
+.explain-args li{padding:5px 9px;background:#f8fafc;border:1px solid #e2eaf2;border-radius:7px;font-size:13px;color:#274058;overflow-wrap:anywhere}
+.explain-steps{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+.explain-steps li{margin:0;overflow-wrap:anywhere}
+.explain-step{width:100%;display:flex;align-items:flex-start;gap:9px;padding:8px 10px;border-radius:8px;background:#f8fafc;border:1px solid #dde6ef;color:#1e3a52;line-height:1.5;transition:border-color .12s,background .12s,box-shadow .12s}
+.explain-step:hover{background:#f0f9f7;border-color:#0d9488;color:#0f2438}
+.explain button[aria-current="step"]{background:#e6f7f4;border-color:#0d9488;box-shadow:0 0 0 2px #14b8a626;color:#0a4d45;font-weight:600}
+.step-idx{flex-shrink:0;min-width:22px;height:22px;padding:0 5px;border-radius:999px;background:#0f766e;color:white;font-size:11.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;margin-top:1px}
+.explain-step .pill{flex-shrink:0;margin:1px 0 0;font-variant-numeric:tabular-nums;font-size:11.5px;padding:2px 7px}
+.step-text{min-width:0;flex:1;overflow-wrap:anywhere}
 .explain details{margin:5px 0;color:#395269}
-.explain code{color:#173b63;background:#f0f4fa;padding:1px 4px;border-radius:4px}
-.explain h2{overflow-wrap:anywhere}
+.explain code{color:#173b63;background:#eef3f8;padding:1px 5px;border-radius:4px;font-size:12.5px}
 .explain + details{margin-top:16px;border-top:1px solid #e1e9f1;padding-top:12px}
+#home{display:block;width:100%;padding:8px 12px;margin-top:12px;border-radius:7px;background:#234660;color:#91f4d8;font-size:13px;font-weight:600;transition:background .12s}
+#home:hover{background:#2b5573;color:#b2fce7}
+#reader{padding-top:26px}
+#reader h1{font-size:29px;margin:5px 0 0;letter-spacing:-.8px}
+#reader .label{color:#08776d}
+#reader a{color:#007568;text-decoration:none;font-weight:600}
+#reader a:hover{text-decoration:underline}
+.reader-head{padding:14px 18px;display:flex;flex-direction:column;gap:6px}
+.reader-head h2{font-size:19px;margin:0;font-family:ui-monospace,Consolas,monospace;color:#0f2438;overflow-wrap:anywhere}
+.reader-head #where{margin-top:0}
+.reader-head .row{gap:8px}
+.reader-split{display:flex;flex-direction:column;gap:12px;margin:12px 0}
+.reader-split #detail,.reader-code{margin:0}
+.reader-code{position:static}
+.reader-code #source{margin-top:8px}
 [hidden]{display:none!important}
 #menu{margin:16px 0;overflow:auto}
 #menu a{display:block;color:#c9d9e8;padding:8px 12px;border-radius:7px;text-decoration:none}
@@ -240,18 +264,22 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}code,pre{font:13p
 </aside>
 <main id="study"></main>
 <main id="reader">
-<header><h1>Bản đồ mã nguồn</h1><div class="row"><button class="btn" id="back">← Quay lại</button><button class="btn" id="save">Xuất JSON</button></div></header>
+<header><div><span class="label">Công cụ</span><h1>Bản đồ mã nguồn</h1></div><div class="row"><button class="btn" id="back">← Quay lại</button><button class="btn" id="save">Xuất JSON</button></div></header>
 <div class="box">
 <div class="row"><span class="label">Lộ trình đọc</span><select id="flow" style="max-width:100%" aria-label="Lộ trình"></select><small id="guide"></small></div>
 <div id="track"></div><div id="order" class="mute"></div>
 </div>
+<div class="box reader-head">
 <div class="row"><span id="tag" class="pill"></span><h2 id="heading"></h2><button class="link" id="file">Xem cả tệp ↗</button></div>
 <div id="where"></div>
-<div class="row" style="margin-top:10px"><button class="btn" id="pin">Tìm đường từ đây</button><button class="btn" id="read">Đọc giải thích ↓</button><span id="trail" class="mute"></span></div>
+<div class="row"><button class="btn" id="pin">Tìm đường từ đây</button><button class="btn" id="read">Đọc giải thích ↓</button><span id="trail" class="mute"></span></div>
+</div>
 <div id="map"><svg id="wires"></svg><section class="column" id="left"></section><section id="focus"></section><section class="column" id="right"></section></div>
 <div class="mute">Mũi tên đi từ nơi gọi đến hàm hoặc tài nguyên được dùng. Chọn một nút để mở rộng. Dòng L là vị trí tham chiếu tại nơi gọi.</div>
+<div class="reader-split">
 <div class="box" id="detail"></div>
-<div class="box"><div class="row"><h2>Mã nguồn</h2><button class="btn" id="toggle">Toàn tệp</button><small id="range"></small></div><div id="selection" aria-live="polite"></div><pre id="source"></pre></div>
+<div class="box reader-code"><div class="row"><h2>Mã nguồn</h2><button class="btn" id="toggle">Toàn tệp</button><small id="range"></small></div><div id="selection" aria-live="polite"></div><pre id="source"></pre></div>
+</div>
 </main>
 <script>
 const graph=/*GRAPH*/;
@@ -376,7 +404,7 @@ function code(focusLine=selectedLine){
   const n=nodes[current],lines=src[n.path],a=whole?1:n.start,b=whole?lines.length:n.end;
   $('range').textContent='L'+a+' – L'+b;
   $('toggle').textContent=whole?'Vùng định nghĩa':'Toàn tệp';
-  $('source').innerHTML=lines.slice(a-1,b).map((s,i)=>'<span class="line '+(i+a>=selectedLine&&i+a<=selectedEnd?'hit':'')+'"><span class="num">'+(i+a)+'</span>'+esc(s)+'</span>').join('');
+  $('source').innerHTML=lines.slice(a-1,b).map((s,i)=>'<span class="line '+(i+a>=selectedLine&&i+a<=selectedEnd?'hit':'')+'"><span class="num">'+(i+a)+'</span><span class="code-txt">'+esc(s)+'</span></span>').join('');
   const hit=$('source').children?.[focusLine-a];
   $('source').scrollLeft=0;
   $('source').scrollTop=hit?hit.getBoundingClientRect().top-$('source').getBoundingClientRect().top+$('source').scrollTop-70:0
@@ -385,18 +413,15 @@ function functionGuide(n){
   const args=n.inputs.map(([name,meaning])=>
     '<li><code>'+esc(name)+'</code>'+(meaning?' — '+esc(meaning):'')+'</li>'
   ).join('');
-  const steps=n.steps.map(([line,end,text])=>
-    '<li><button data-jump="'+line+'"><span class="pill">'+lineLabel(line,end)+'</span>'+esc(text)+'</button></li>'
+  const steps=n.steps.map(([line,end,text],i)=>
+    '<li><button class="explain-step" data-jump="'+line+'"><span class="step-idx">'+(i+1)+'</span><span class="pill">'+lineLabel(line,end)+'</span><span class="step-text">'+esc(text)+'</span></button></li>'
   );
-  let html='<section class="explain"><div class="row"><h2>'+esc(n.name)+'()</h2><small>'+
-    (n.authored?'Diễn giải theo nghiệp vụ':'Các bước suy ra từ mã nguồn')+'</small></div>';
-  html+='<h3>Mục đích</h3><p>'+esc(n.purpose)+'</p>';
-  html+='<h3>Đầu vào</h3>'+(args?'<ul>'+args+'</ul>':'<p>Không cần truyền đối số trực tiếp.</p>');
-  html+='<h3>Các bước xử lý chính</h3><ol>'+steps.slice(0,6).join('')+'</ol>';
-  if(steps.length>6){
-    html+='<details><summary>Xem tiếp '+(steps.length-6)+' bước</summary><ol start="7">'+steps.slice(6).join('')+'</ol></details>';
-  }
-  html+='<h3>Đầu ra</h3><p>'+esc(n.output)+'</p></section>';
+  let html='<section class="explain"><div class="explain-head"><h2>'+esc(n.name)+'()</h2><span class="explain-badge">'+
+    (n.authored?'Diễn giải theo nghiệp vụ':'Suy ra từ mã nguồn')+'</span></div>';
+  html+='<h3>Mục đích</h3><div class="explain-purpose">'+esc(n.purpose)+'</div>';
+  html+='<h3>Đầu vào</h3>'+(args?'<ul class="explain-args">'+args+'</ul>':'<p>Không cần truyền đối số trực tiếp.</p>');
+  html+='<h3>Các bước xử lý chính ('+steps.length+')</h3><ol class="explain-steps">'+steps.join('')+'</ol>';
+  html+='<h3>Đầu ra</h3><div class="explain-output">'+esc(n.output)+'</div></section>';
   return html
 }
 function render(){
@@ -438,7 +463,7 @@ document.addEventListener('click',e=>{
   if(d.expand){if(expanded.has(d.expand))expanded.delete(d.expand);else expanded.add(d.expand);diagram()}
   if(d.jump){
     selectSource(Number(d.jump));
-    $('source').parentElement.scrollIntoView({block:'center'})
+    $('source').parentElement.scrollIntoView({block:'center',behavior:'smooth'})
   }
 });
 for(const id of ['kind','area','full','search'])$(id).oninput=search;
