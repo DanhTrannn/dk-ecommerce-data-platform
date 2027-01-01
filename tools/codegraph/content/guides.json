@@ -1027,7 +1027,13 @@
     "summary": "Đọc ảnh PNG và nhúng nội dung vào SVG để khi chuyển tệp sang máy khác hình vẫn hiện."
   },
   "assets.report.uml.connect_actor_links.connect_links": {
-    "summary": "Xác định vị trí tay của từng tác nhân và mép của từng hình bầu dục. Vẽ lại đường nối giữa hai điểm này rồi lưu sơ đồ."
+    "steps": {
+      "tree = ET.parse(path, parser=ET.XMLParser(target=ET.TreeBu": "Đọc XML của SVG, giữ cả chú thích để khi lưu lại không mất phần mô tả.",
+      "for entity in": "Phân biệt tác nhân với ca sử dụng. Lấy tọa độ cánh tay từ đường vẽ và tâm, bán kính từ hình bầu dục.",
+      "for link in": "Chỉ chọn quan hệ đơn giữa hai loại đối tượng này, bỏ qua đường đứt và liên kết có cấu trúc khác.",
+      "left, arm, right": "Chọn tay gần nhất với ca sử dụng và mép bầu dục đối diện, giữ đúng chiều rồi vẽ lại đường cong.",
+      "path.write_bytes": "Ghi cây XML đã sửa về đúng tệp SVG."
+    }
   },
   "database.seeds.seed_catalog._pid": {
     "summary": "Ghép loại đối tượng với khóa của nó. Cùng một cặp luôn tạo ra cùng một mã."
@@ -1246,7 +1252,12 @@
     "summary": "Đặt số mong đợi, số đo và sai số cạnh nhau trên từng dòng để thấy ngay phép kiểm tra nào chưa đạt."
   },
   "access_sync.load_access_mapping": {
-    "summary": "Ưu tiên cấu hình trong biến môi trường, sau đó mới đọc tệp. Kiểm tra tên người dùng, mã tài khoản và quyền truy vấn SQL trước khi ghép hai hệ thống."
+    "steps": {
+      "raw_json = os.environ.get(\"SUPERSET_ACCESS_MAPPING_JSON\", \"\").strip()": "Ưu tiên JSON trực tiếp từ môi trường, sau đó mới đọc đường dẫn đã cấu hình hoặc tệp mặc định. Không thấy nguồn mặc định thì trả danh sách rỗng.",
+      "payload =": "Phân tích JSON và chuẩn bị hai tập kiểm tra trùng, một cho username Superset và một cho ID công khai trong ứng dụng.",
+      "for item in payload": "Từ chối thiếu hoặc trùng một trong hai định danh để một người dùng không nhận nhầm ánh xạ.",
+      "sql_lab =": "Yêu cầu cờ SQL Lab là boolean, mặc định tắt. Mỗi ánh xạ hợp lệ trở thành một MappingEntry."
+    }
   },
   "access_sync.resolve_user_bi_roles": {
     "summary": "Chỉ cấp quyền khi tài khoản đang hoạt động và có vai trò tương ứng. Quản lý cửa hàng phải có cửa hàng cụ thể. Quyền truy vấn SQL còn phụ thuộc vai trò và cấu hình riêng."
@@ -1270,7 +1281,13 @@
     "summary": "Kết hợp phiên bản cấu hình với khóa đối tượng để cùng một biểu đồ trong cùng phiên bản luôn nhận cùng mã."
   },
   "dashboard._place_rows": {
-    "summary": "Bỏ qua hàng trống, lấy lần lượt các biểu đồ cho từng hàng và đặt vào bố cục theo kích thước đã định."
+    "output": "Vị trí bắt đầu cho hàng tiếp theo. Cấu trúc position được cập nhật tại chỗ.",
+    "steps": {
+      "for row_index, row in enumerate(rows):": "Bỏ qua hàng rỗng, cắt đúng số biểu đồ tại vị trí offset rồi tăng vị trí đã dùng.",
+      "if all(chart.viz_type == \"big_number_total\" for chart in items):": "Chọn chiều cao mặc định theo loại thẻ, bảng hoặc biểu đồ trong hàng.",
+      "row_id =": "Cấp mã hàng và liên kết với phần tử cha trong cây bố cục.",
+      "explicit_widths =": "Dùng chiều rộng khai báo nếu cả hàng có đủ thông tin, nếu thiếu thì chia đều lưới 12 cột. Gắn mã, tiêu đề và kích thước của từng biểu đồ."
+    }
   },
   "initialize.main": {
     "summary": "Nâng cấp cơ sở dữ liệu và khởi tạo Superset trước khi thiết lập tài khoản quản trị. Nếu đã có tài khoản thì giữ thông tin đăng nhập cũ."
@@ -1324,7 +1341,13 @@
     "summary": "Chuẩn hóa nhãn cửa hàng và kênh bán khi lập danh sách cột cần đọc từ bảng nguồn."
   },
   "sales.chart_specs": {
-    "summary": "Khai báo nguồn và cách vẽ của từng biểu đồ rồi lấy định dạng hiển thị từ chỉ số tương ứng."
+    "output": "Danh sách định nghĩa biểu đồ của báo cáo bán hàng.",
+    "steps": {
+      "specs = [": "Tạo bốn thẻ tổng. Số đơn và giá trị đặt theo dataset orders, doanh thu thuần và lợi nhuận gộp theo sales.",
+      "key=\"trend\"": "Dùng biểu đồ đường theo tuần ghi nhận rồi so sánh doanh thu theo kênh và điểm bán bằng cột.",
+      "key=\"product\"": "Chuyển sang dataset sản phẩm để xếp hạng theo doanh thu sau giảm giá.",
+      "for spec in specs": "Gắn cột ngày theo dataset và lấy định dạng của thẻ từ từ điển metric."
+    }
   },
   "sql_lab.trino_tls_options": {
     "summary": "Chọn HTTPS và dùng tệp chứng chỉ đã cấu hình để kiểm tra máy chủ Trino."
@@ -1393,7 +1416,12 @@
     "summary": "Lấy tên và phiên bản hiện tại, đồng thời sao chép các thuộc tính để có thể sửa riêng."
   },
   "platform_app.access_admin.polaris.PolarisAccess._reserved_property": {
-    "summary": "Chuẩn hóa chữ hoa và dấu phân cách rồi kiểm tra tên thuộc tính có thuộc nhóm dành riêng hoặc chứa dấu hiệu thông tin bí mật."
+    "output": "True khi thuộc tính phải được bảo vệ, False khi không khớp các điều kiện trên.",
+    "steps": {
+      "key = re.sub(r\"[^a-z0-9]+\", \".\", key.lower()).strip(\".\")": "Chuyển tên về chữ thường, thay nhóm ký tự phân cách bằng dấu chấm để đối chiếu nhất quán.",
+      "reserved =": "Liệt kê thuộc tính định danh, phiên bản và cấu hình hệ thống mà biểu mẫu không được sửa.",
+      "return (": "Kiểm tra cả tên dành riêng, tiền tố hệ thống và dấu hiệu trường nhạy cảm."
+    }
   },
   "platform_app.access_admin.polaris.PolarisAccess._mutation_path": {
     "summary": "Mã hóa tên để dùng trong địa chỉ web rồi chọn đường dẫn Polaris tương ứng với loại tài nguyên."
@@ -1438,7 +1466,13 @@
     "summary": "Đọc nơi lưu nhật ký quản trị từ cấu hình và báo lỗi nếu không thể chuẩn bị nơi ghi."
   },
   "platform_app.access_admin.service.audited": {
-    "summary": "Gắn mã theo dõi và ghi nhận người thao tác trước khi đổi quyền. Ghi lại kết quả thành công, bị từ chối hoặc gặp lỗi để đối chiếu về sau."
+    "output": "Mã thao tác, trạng thái done và các trường do hàm ghi trả về nếu thành công.",
+    "steps": {
+      "operation_id = uuid.uuid4().hex": "Đặt mã thao tác và ghi nhận người thực hiện, hành động, đối tượng đích.",
+      "with audit.lock": "Giữ khóa trong lúc ghi started và gọi thao tác thay đổi.",
+      "except AppError": "Phân biệt yêu cầu bị từ chối với lỗi chưa dự kiến. Ghi rejected hoặc failed trước khi báo lỗi lên phía gọi.",
+      "audit.append({**record, \"status\": \"done\"})": "Ghi done và trả kết quả kèm mã thao tác. Lỗi ghi nhật ký yêu cầu kiểm tra lại hiện trạng."
+    }
   },
   "platform_app.access_admin.service.change_binding.write": {
     "summary": "Đọc lại quyền hiện có và chỉ gửi thay đổi khi trạng thái thực tế khác trạng thái mong muốn."
@@ -1486,7 +1520,11 @@
     "summary": "Gom mã lỗi, thông báo, mã theo dõi yêu cầu và chi tiết bổ sung vào cùng một cấu trúc."
   },
   "platform_app.api.core.handlers.register_exception_handlers": {
-    "summary": "Đăng ký cách trả lời riêng cho lỗi nghiệp vụ, lỗi dữ liệu đầu vào và lỗi hệ thống ngoài dự kiến."
+    "steps": {
+      "async def _handle_app_error(request: Request, exc: AppErro": "Với AppError, giữ mã HTTP, mã nghiệp vụ và chi tiết mà ứng dụng đã phân loại.",
+      "@app.exception_handler(RequestValidationError)": "Lỗi kiểm tra dữ liệu trả 422, chỉ ra trường và thông báo để người dùng sửa.",
+      "@app.exception_handler(Exception)": "Lỗi ngoài dự kiến được ghi log theo request ID và trả lỗi 500 chung, giữ chi tiết kỹ thuật ở phía máy chủ."
+    }
   },
   "platform_app.api.core.handlers.register_exception_handlers._handle_app_error": {
     "summary": "Ghi nhận mã lỗi rồi trả đúng trạng thái, thông báo và chi tiết nghiệp vụ kèm mã theo dõi."
@@ -1534,7 +1572,14 @@
     "summary": "Sinh 32 byte ngẫu nhiên rồi chuyển thành chuỗi an toàn để gửi kèm yêu cầu và kiểm tra nguồn gửi."
   },
   "platform_app.api.db.schema.render_schema": {
-    "summary": "Sắp xếp các bảng theo tên rồi dùng quy tắc PostgreSQL để ghép các câu lệnh tạo cấu trúc thành một tệp SQL."
+    "output": "Chuỗi DDL dùng cho schema.sql. Hàm không chạy SQL trên cơ sở dữ liệu.",
+    "steps": {
+      "dialect = postgresql.dialect()": "Chọn cú pháp PostgreSQL, sắp xếp bảng theo tên và bắt đầu một giao dịch SQL với múi giờ UTC.",
+      "for table in tables:": "Dựng câu tạo bảng với thứ tự ràng buộc ổn định. Tạm tách khóa ngoại vì bảng được trỏ tới có thể chưa tạo.",
+      "for constraint in sorted": "Sau khi đủ bảng, bổ sung khóa ngoại và chỉ mục theo tên.",
+      "statements.append(UPDATED_AT_FUNCTION)": "Thêm hàm trigger. Chỉ gắn trigger cho bảng có updated_at và loại các cột được tính tự động khỏi phép so sánh.",
+      "statements.append(\"COMMIT;\")": "Đóng giao dịch trong văn bản SQL và chuẩn hóa khoảng trắng."
+    }
   },
   "platform_app.api.db.types.GUID.process_bind_param": {
     "summary": "Giữ nguyên giá trị trống hoặc mã UUID đã hợp lệ. Chuyển các giá trị khác sang UUID trước khi ghi."
@@ -1639,7 +1684,13 @@
     "summary": "Mở kết nối và chạy một truy vấn đơn giản. Chỉ báo sẵn sàng khi cơ sở dữ liệu phản hồi."
   },
   "platform_app.credential_export.app.create_app": {
-    "summary": "Chuẩn bị cấu hình và nơi lưu, sau đó đăng ký các đường dẫn kiểm tra dịch vụ và quản lý thông tin đăng nhập."
+    "output": "Ứng dụng FastAPI quản lý trạng thái và cấp phát thông tin xác thực cho workload.",
+    "steps": {
+      "settings = settings or ExportSettings()": "Nhận cấu hình và kho được truyền vào hoặc khởi tạo mặc định. Tạo ứng dụng FastAPI với các trang mô tả API đã tắt.",
+      "@application.exception_handler": "Chuyển lỗi của exporter thành phản hồi JSON và định nghĩa bước xác thực dùng chung.",
+      "@application.get(": "Đăng ký kiểm tra sức khỏe và API đọc trạng thái cấp phát.",
+      "@application.post(": "Nhận JSON, xác thực người thao tác và kiểm tra Assignment trước khi ghi. Cuối cùng trả ứng dụng đã có đầy đủ route."
+    }
   },
   "platform_app.credential_export.app.create_app.export_error": {
     "summary": "Lấy mã HTTP và thông báo của lỗi để trả cho bên gọi dưới dạng JSON."
@@ -1777,7 +1828,10 @@
     "summary": "Tra mã tác vụ trong danh sách cấu hình để lấy tên người dùng thấy trên giao diện."
   },
   "tools.codegraph.build.add": {
-    "summary": "Kiểm tra trùng định danh rồi lưu vị trí, loại đối tượng và mô tả để Atlas có thể mở đúng đoạn mã."
+    "steps": {
+      "if key in nodes": "Kiểm tra trùng định danh rồi lưu vị trí, loại đối tượng và mô tả để Atlas có thể mở đúng đoạn mã.",
+      "if kind in": "Đánh dấu nút bao trọn tệp để phân biệt tổng quan với các định nghĩa bên trong khi chọn và đo độ phủ."
+    }
   },
   "tools.codegraph.build.link": {
     "summary": "Lưu điểm đi, điểm đến, loại quan hệ và số dòng để người đọc lần theo từng liên kết trên sơ đồ."
@@ -1804,13 +1858,20 @@
     "steps": {
       "html =": "Đọc dữ liệu trong trang ngoại tuyến rồi đối chiếu với nội dung hiện tại của các tệp nguồn.",
       "definitions =": "Đếm các lớp và hàm Python để kiểm tra sơ đồ đã ghi nhận đủ định nghĩa.",
-      "purposes =": "Đối chiếu mục đích, đầu vào, đầu ra và vùng mã của từng bước với các hàm đang có.",
+      "purposes =": "Đối chiếu danh sách hàm, nội dung tệp và ghi chú các khối cấu hình với bản HTML.",
+      "for key, node in nodes.items()": "Kiểm tra mục đích, đầu vào, đầu ra và phạm vi từng bước của mọi thành phần. Chỉ tệp đánh dấu gói rỗng mới không có bước đọc.",
       "extract =": "Kiểm tra các trường hợp dễ sai như đoạn đọc bù và những tham số hàm con lấy từ hàm ngoài.",
       "paths =": "Lần theo các luồng mẫu và kiểm tra quan hệ giữa API, tác vụ và bảng dữ liệu."
     }
   },
   "tools.codegraph.explain.inputs": {
-    "summary": "Ghép tên, kiểu dữ liệu và giá trị mặc định với ý nghĩa tham số trong ngữ cảnh của từng hàm."
+    "output": "Danh sách cặp khai báo tham số và ý nghĩa để hiển thị trong mục Đầu vào.",
+    "steps": {
+      "args = fn.args": "Ghép tham số vị trí với mặc định tương ứng, giữ cả tham số chỉ định bằng tên và nhóm đối số mở rộng.",
+      "result =": "Bỏ qua self và cls. Tra từ điển rồi điều chỉnh nghĩa theo ngữ cảnh của mã đọc dữ liệu, dbt, API và Atlas.",
+      "name = ast.unparse": "Khôi phục kiểu khai báo và ký hiệu đối số mở rộng từ cây cú pháp.",
+      "if default is not None": "Hiển thị giá trị mặc định. Nếu tham số do FastAPI tiêm qua Depends thì lấy mục đích của dependency đã biết."
+    }
   },
   "tools.codegraph.explain.expression": {
     "summary": "Với kết quả có nhiều trường, ưu tiên liệt kê tên trường. Nếu biểu thức dài thì rút gọn để dễ đọc."
@@ -1819,10 +1880,16 @@
     "summary": "Tính từ dòng bắt đầu đến ngay trước bước kế tiếp, bỏ dòng trống ở cuối và giữ phần mở nhánh cùng nội dung bên trong."
   },
   "tools.codegraph.explain.block_summary": {
-    "summary": "Nhận diện thao tác quen thuộc như kiểm tra dữ liệu, truy vấn hoặc xử lý từng phần tử rồi diễn đạt tác dụng của nó bằng lời."
+    "output": "Mô tả thao tác. Chuỗi rỗng báo cho bước gom nhóm biết chưa nhận diện được mẫu.",
+    "steps": {
+      "if isinstance(stmt, ast.If):": "Nhận diện nhánh if dẫn đến lỗi và dùng thông báo nghiệp vụ ngắn để diễn giải điều kiện dừng.",
+      "if isinstance(stmt, (ast.For": "Xem vòng lặp có một thao tác nội bộ đã biết hay không để mô tả hành động lặp.",
+      "if isinstance(stmt, (ast.Yield": "Phân biệt việc phát từng phần kết quả với lời gọi hàm, kể cả lời gọi dùng await.",
+      "if isinstance(value, ast.Call)": "Ưu tiên ý nghĩa của hàm đã nhận diện, sau đó đối chiếu với tác dụng có sẵn hoặc dạng truy vấn lấy một hay nhiều dòng."
+    }
   },
   "tools.codegraph.explain.guide_steps": {
-    "summary": "Tìm lần lượt các mốc đã viết trong hướng dẫn. Nếu không tìm thấy mốc thì báo tên hàm để cập nhật lại sau khi mã thay đổi."
+    "summary": "Tìm lần lượt các mốc bên trong vùng định nghĩa. Nếu mốc đã mất thì báo tên thành phần và đoạn cần cập nhật sau khi mã thay đổi."
   },
   "datagen.oltp.fulfilment.shipment_tables": {
     "steps": {
@@ -1936,6 +2003,1816 @@
     "steps": {
       "parsed_id =": "Kiểm tra định dạng mã đánh giá trước khi tìm nội dung cần duyệt.",
       "return run_in_transaction": "Lưu quyết định kiểm duyệt và các thay đổi liên quan trong cùng một giao dịch."
+    }
+  },
+  "platform_app.api.common.money.shipping_fee_vnd": {
+    "summary": "Tra ngưỡng theo cấu hình. Khi tiền hàng trước giảm đạt ngưỡng thì giao miễn phí, còn lại áp dụng phí cố định."
+  },
+  "platform_app.api.core.security.create_access_token": {
+    "steps": {
+      "settings = get_settings()": "Tính iat và exp từ thời gian UTC và số phút sống của token, đặt sub bằng mã công khai của tài khoản.",
+      "return jwt.encode": "Ký payload bằng khóa và thuật toán đã cấu hình để tạo token cho phiên."
+    }
+  },
+  "platform_app.api.core.security.decode_access_token": {
+    "summary": "Yêu cầu thư viện kiểm tra token với khóa và thuật toán của ứng dụng. Lỗi JWT được chuyển thành None để tầng xác thực quyết định có cho phép tiếp tục hay không."
+  },
+  "platform_app.api.db.deps.get_db": {
+    "steps": {
+      "session = SessionLocal()": "Tạo một phiên từ SessionLocal rồi dùng yield chuyển cho handler.",
+      "finally:": "Đóng phiên kể cả khi handler báo lỗi. Việc commit do luồng ghi dữ liệu quyết định."
+    }
+  },
+  "platform_app.api.db.deps.get_optional_customer": {
+    "summary": "Tra cookie nếu có và cho phép nhận None ở endpoint công khai, chẳng hạn khi xem đánh giá."
+  },
+  "platform_app.api.db.deps.get_current_customer": {
+    "summary": "Tra phiên từ cookie. Nếu không tìm được tài khoản hợp lệ thì trả lỗi yêu cầu đăng nhập trước khi gọi handler."
+  },
+  "platform_app.api.db.deps.get_current_admin": {
+    "summary": "Sau khi xác thực tài khoản, chỉ cho role admin đi qua dependency này."
+  },
+  "platform_app.api.db.deps.get_current_staff": {
+    "summary": "Đối chiếu vai trò với STAFF_ROLES. Một số endpoint còn kiểm tra cửa hàng được phân công ở bước sau."
+  },
+  "platform_app.api.db.deps.get_current_marketing_staff": {
+    "summary": "Chỉ admin hoặc marketing_manager được chuyển tiếp tới thao tác quản lý marketing."
+  },
+  "platform_app.api.db.deps.get_current_inventory_staff": {
+    "summary": "Chỉ admin hoặc inventory_manager được tiếp tục tới chức năng kho được bảo vệ."
+  },
+  "platform_app.api.db.deps.verify_csrf": {
+    "steps": {
+      "if request.method in (\"GET\", \"HEAD\", \"OPTIONS\"):": "Bỏ qua GET, HEAD và OPTIONS vì không thuộc nhóm thao tác được kiểm ở đây.",
+      "settings =": "Đọc token từ cookie và X-CSRF-Token. Thiếu một trong hai hoặc giá trị không khớp sẽ bị từ chối với HTTP 403."
+    }
+  },
+  "platform_app.api.db.deps.require_internal_secret": {
+    "summary": "Lấy X-Internal-Secret và đối chiếu với cấu hình dịch vụ. Từ chối yêu cầu thiếu hoặc sai thông tin nội bộ."
+  },
+  "platform_app.api.db.schema.main": {
+    "steps": {
+      "parser = argparse.ArgumentParser(description=__doc__)": "Đọc đường dẫn đích cùng tùy chọn kiểm tra rồi sinh SQL từ ORM.",
+      "if arguments.check": "Nếu chạy kiểm tra thì báo lỗi khi thiếu tệp hoặc có sai khác. Chế độ còn lại ghi SQL đã sinh ra tệp."
+    }
+  },
+  "platform_app.access_admin.router.require_admin": {
+    "steps": {
+      "owner = db.scalar(": "Tra mã tài khoản gắn với email quản trị khởi tạo.",
+      "if customer.role": "Chỉ cấp quyền khi vừa có vai trò admin vừa là đúng tài khoản khởi tạo, tránh dùng tài khoản quản trị nghiệp vụ khác để đổi hạ tầng."
+    }
+  },
+  "platform_app.access_admin.router.login": {
+    "steps": {
+      "customer, email = authenticate(payload.email, payload.password)": "Xác thực mật khẩu rồi đối chiếu vai trò và email quản trị khởi tạo.",
+      "set_auth_cookies": "Thiết lập cookie cho phiên được chấp nhận và chỉ trả thông tin hồ sơ cần cho giao diện."
+    }
+  },
+  "platform_app.access_admin.router.logout": {
+    "summary": "Gỡ các cookie phiên khỏi phản hồi và kết thúc thao tác đăng xuất trên trình duyệt."
+  },
+  "platform_app.access_admin.router.read_audit": {
+    "summary": "Đọc các mục gần nhất từ nhật ký đã cấu hình sau khi dependency xác nhận quyền quản trị."
+  },
+  "platform_app.access_admin.router.read_access": {
+    "summary": "Mở kết nối quản trị Polaris trong ngữ cảnh được đóng tự động, lấy trạng thái hiện tại để Console hiển thị."
+  },
+  "platform_app.access_admin.router.write_access": {
+    "summary": "Giao thay đổi liên kết cho service cùng người thao tác và nơi ghi audit để có thể đối chiếu lại quyền."
+  },
+  "platform_app.access_admin.router.create_access_resource": {
+    "summary": "Chuyển yêu cầu tạo tài nguyên đã kiểm tra đến backend Polaris, giữ thông tin người thực hiện và nhật ký."
+  },
+  "platform_app.access_admin.router.read_principal_credentials": {
+    "steps": {
+      "if not editable_name(name):": "Chặn tên danh tính được bảo vệ và yêu cầu trình duyệt không lưu cache phản hồi.",
+      "with audit.lock": "Ghi trạng thái started cùng tác nhân và tên tài nguyên trước khi đọc.",
+      "with polaris": "Lấy dữ liệu đã lưu, ghi verified và trả về cho người có quyền. Nhật ký lưu thông tin thao tác thay vì nội dung xác thực."
+    }
+  },
+  "platform_app.access_admin.router.mutate_access_resource": {
+    "steps": {
+      "response.headers[\"Cache-Control\"] = \"no-store\"": "Không cho cache phản hồi, mở phiên Polaris rồi chuẩn bị điều kiện kiểm tra trước khi xóa principal.",
+      "return mutate_resource": "Gọi service cùng điều kiện bảo vệ để chặn xóa danh tính vẫn được sử dụng."
+    }
+  },
+  "platform_app.access_admin.router.write_workload_credentials": {
+    "summary": "Gửi thông tin gán workload và người thực hiện đến service, kèm nhật ký kiểm toán."
+  },
+  "platform_app.api.modules.admin.router._require_idempotency_key": {
+    "summary": "Bỏ khoảng trắng và từ chối khóa rỗng hoặc dài quá 64 ký tự trước khi xử lý lệnh quản trị."
+  },
+  "platform_app.api.modules.admin.router.products": {
+    "summary": "Đưa từ khóa của quản trị viên vào truy vấn sản phẩm trong phiên DB của request."
+  },
+  "platform_app.api.modules.admin.router.add_product": {
+    "summary": "Giao dữ liệu sản phẩm cùng các biến thể đã qua schema cho service tạo trong cùng giao dịch."
+  },
+  "platform_app.api.modules.admin.router.patch_product": {
+    "summary": "Tra sản phẩm bằng mã công khai, áp dụng các trường được phép đổi và xác nhận bằng HTTP 204."
+  },
+  "platform_app.api.modules.admin.router.delete_product": {
+    "summary": "Gửi mã người thực hiện, mã sản phẩm và lý do lưu trữ. Thao tác này ngừng bán và giữ lại lịch sử."
+  },
+  "platform_app.api.modules.admin.router.patch_variant": {
+    "summary": "Định vị SKU bằng public_id, chuyển phần thay đổi sang service và phản hồi 204 khi thành công."
+  },
+  "platform_app.api.modules.admin.router.order_detail": {
+    "summary": "Tra chi tiết bằng số đơn sau khi kiểm tra quyền quản trị, không ràng buộc mã người mua vào truy vấn này."
+  },
+  "platform_app.api.modules.admin.router.confirm_admin_order": {
+    "summary": "Yêu cầu khóa chống lặp hợp lệ rồi gọi xác nhận với nguồn admin để lịch sử phân biệt tác nhân."
+  },
+  "platform_app.api.modules.admin.router.cancel_admin_order": {
+    "summary": "Chuyển lý do, danh tính quản trị và khóa chống lặp sang luồng hủy dùng chung. Không buộc quản trị viên phải là chủ đơn."
+  },
+  "platform_app.api.modules.admin.router.dispatch_admin_order": {
+    "steps": {
+      "res = dispatch_order(": "Truyền số đơn, nhân viên giao, ghi chú và khóa thao tác cho service tạo hoặc cập nhật vận đơn.",
+      "db.commit()": "Chốt thay đổi trong phiên trước khi trả trạng thái đơn mới."
+    }
+  },
+  "platform_app.api.modules.admin.router.deliver_admin_order": {
+    "steps": {
+      "res = deliver_order(": "Giao việc cập nhật giao thành công cho service trong phiên DB hiện tại.",
+      "db.commit()": "Ghi thay đổi của vận đơn và đơn rồi trả kết quả chuyển trạng thái."
+    }
+  },
+  "platform_app.api.modules.admin.router.fail_delivery_admin_order": {
+    "steps": {
+      "res = fail_delivery_order(": "Chuyển thông tin giao thất bại và khóa thao tác để service xác định nên thử lại hay kết thúc giao.",
+      "db.commit()": "Xác nhận thay đổi rồi trả kết quả của lần thử."
+    }
+  },
+  "platform_app.api.modules.admin.router.customers": {
+    "summary": "Dùng email tùy chọn để giới hạn danh sách tài khoản mà quản trị viên cần tra."
+  },
+  "platform_app.api.modules.admin.router.patch_customer": {
+    "summary": "Gửi ID của quản trị viên cùng mã khách và trạng thái mới để service kiểm tra trước khi thay đổi."
+  },
+  "platform_app.api.modules.admin.router.reinstate_cod": {
+    "summary": "Chuyển ID người duyệt, mã khách, lý do và số lần thất bại còn tính trong thời gian theo dõi sang nghiệp vụ mở COD."
+  },
+  "platform_app.api.modules.admin.router.list_branch_inventory": {
+    "steps": {
+      "stmt = (": "Ghép số dư theo cửa hàng với thông tin biến thể và sản phẩm để có dòng hiển thị.",
+      "if actor.role": "Ràng buộc quản lý chi nhánh vào store_id được phân công ngay trong truy vấn.",
+      "if store_id": "Kiểm tra thêm quyền khi chọn một cửa hàng cụ thể rồi áp dụng bộ lọc địa bàn nếu có.",
+      "rows =": "Thực thi sau khi ghép đủ điều kiện, chuyển kết quả thành các dòng tồn kho cho API."
+    }
+  },
+  "platform_app.api.modules.admin.router.update_branch_stock": {
+    "summary": "Truyền cả người thực hiện và dữ liệu điều chỉnh để kiểm tra phạm vi cửa hàng trước khi ghi số dư mới."
+  },
+  "platform_app.api.modules.admin.router.refill_inventory": {
+    "summary": "Chuyển yêu cầu bổ sung hàng sang thao tác chuyển từ kho trung tâm, trả 204 khi hoàn thành."
+  },
+  "platform_app.api.modules.auth.router._email_for": {
+    "summary": "Lấy email đã chuẩn hóa từ bảng thông tin xác thực theo khóa khách, không đưa mật khẩu vào hồ sơ trả ra."
+  },
+  "platform_app.api.modules.auth.router._store_name_for": {
+    "summary": "Tài khoản không gắn cửa hàng trả None ngay. Các trường hợp khác tra tên hiển thị bằng mã cửa hàng."
+  },
+  "platform_app.api.modules.auth.router.register": {
+    "steps": {
+      "customer = register_customer(payload.email, payload.passwo": "Gọi service tạo khách và thông tin đăng nhập.",
+      "set_auth_cookies": "Cấp phiên theo mã công khai rồi trả hồ sơ cùng email chuẩn hóa."
+    }
+  },
+  "platform_app.api.modules.auth.router.login": {
+    "steps": {
+      "customer, email_normalized = authenticate(payload.email, payload.password)": "Xác thực email, mật khẩu và trạng thái tài khoản.",
+      "set_auth_cookies": "Gắn cookie cho phiên được chấp nhận và tạo phản hồi hồ sơ người dùng."
+    }
+  },
+  "platform_app.api.modules.auth.router.logout": {
+    "summary": "Yêu cầu trình duyệt xóa cookie đăng nhập và CSRF rồi trả phản hồi kết thúc phiên."
+  },
+  "platform_app.api.modules.auth.router.me": {
+    "summary": "Dùng tài khoản được xác định qua phiên và bổ sung email đã chuẩn hóa vào phản hồi cá nhân."
+  },
+  "platform_app.api.modules.cart.router.read_cart": {
+    "summary": "Tra giỏ theo ID từ phiên đăng nhập, tránh nhận ID người mua từ dữ liệu phía client."
+  },
+  "platform_app.api.modules.cart.router.put_item": {
+    "summary": "Đưa mã biến thể và số lượng đích vào service cùng ID khách để đặt lại số lượng của dòng giỏ."
+  },
+  "platform_app.api.modules.cart.router.delete_item": {
+    "summary": "Xác định đúng chủ giỏ và SKU cần gỡ, trả giỏ sau khi bỏ dòng hàng."
+  },
+  "platform_app.api.modules.catalog.router.get_categories": {
+    "summary": "Dùng phiên DB của yêu cầu để lấy các danh mục có thể hiển thị."
+  },
+  "platform_app.api.modules.catalog.router.get_facets": {
+    "summary": "Lấy các giá trị bộ lọc từ dữ liệu sản phẩm thực tế để giao diện xây lựa chọn."
+  },
+  "platform_app.api.modules.catalog.router.get_products": {
+    "steps": {
+      "search = ProductSearch(": "Gom tham số tìm, lọc và phân trang vào một đối tượng ProductSearch thống nhất.",
+      "return list_products": "Đưa bộ điều kiện cho service lấy đúng trang và các trường hiển thị của từng sản phẩm."
+    }
+  },
+  "platform_app.api.modules.catalog.router.get_product": {
+    "summary": "Dùng slug trên URL để đọc sản phẩm cùng các biến thể có thể hiển thị."
+  },
+  "platform_app.api.modules.checkout.router.quote": {
+    "summary": "Dùng ID khách đăng nhập và điều kiện báo giá để tính thử tiền từ giỏ. Bước này chưa tạo đơn hoặc trừ kho."
+  },
+  "platform_app.api.modules.coupons.router.available_coupons": {
+    "steps": {
+      "cart = get_cart(db, customer.customer_id)": "Đọc giỏ hiện tại của người mua.",
+      "return list_available_coupons": "Dùng giá trị giỏ và định danh khách để lọc những mã có thể áp dụng cho lần mua này."
+    }
+  },
+  "platform_app.api.modules.coupons.router.add_coupon": {
+    "summary": "Đưa chính sách đã qua schema sang service kiểm tra mã trùng và lưu cấu hình mới."
+  },
+  "platform_app.api.modules.coupons.router.patch_coupon": {
+    "steps": {
+      "try:": "Phân tích mã công khai thành UUID. Mã sai định dạng được trả như không tìm thấy.",
+      "set_coupon_active": "Chuyển cờ kích hoạt sang service rồi xác nhận bằng mã 204."
+    }
+  },
+  "platform_app.api.modules.coupons.router.delete_coupon": {
+    "steps": {
+      "try:": "Kiểm tra định dạng mã, dừng nếu không thể tạo UUID.",
+      "archive_coupon": "Gắn lý do và người lưu trữ để giữ dấu vết khi ngừng sử dụng mã."
+    }
+  },
+  "platform_app.api.modules.inbound.router._require_idempotency_key": {
+    "summary": "Chuẩn hóa khóa và giới hạn 1–64 ký tự để phiếu nhập gửi lại có định danh ổn định."
+  },
+  "platform_app.api.modules.inbound.router.create_receipt": {
+    "steps": {
+      "validated_key = _require_idempotency_key(idempotency_key)": "Yêu cầu khóa chống lặp hợp lệ trước khi ghi bất kỳ thay đổi tồn nào.",
+      "return create_inbound_receipt": "Giao payload, người tạo và khóa đã kiểm tra cho luồng lập phiếu."
+    }
+  },
+  "platform_app.api.modules.inbound.router.get_receipt": {
+    "summary": "Sau khi kiểm tra quyền kho, tìm phiếu theo mã và trả cả chi tiết các dòng nhập."
+  },
+  "platform_app.api.modules.location.router.get_cities": {
+    "summary": "Lấy danh sách thành phố hoạt động để người mua chọn địa bàn."
+  },
+  "platform_app.api.modules.location.router.get_stores": {
+    "summary": "Lọc các chi nhánh theo mã thành phố do người dùng chọn."
+  },
+  "platform_app.api.modules.location.router.get_availability": {
+    "summary": "Kết hợp slug sản phẩm và mã thành phố để tra khả năng đáp ứng ở từng vị trí."
+  },
+  "platform_app.api.modules.logistics.router.get_staff_list": {
+    "summary": "Lấy các hồ sơ giao hàng rồi chuẩn hóa mã công khai, thông tin liên hệ và trạng thái để trả đúng schema."
+  },
+  "platform_app.api.modules.logistics.router.add_staff": {
+    "steps": {
+      "staff = create_delivery_staff(db, payload)": "Tạo nhân viên giao, commit và đọc lại giá trị do DB cấp.",
+      "return DeliveryStaffResponse": "Chọn các trường cho phản hồi tạo thành công và định dạng mã công khai."
+    }
+  },
+  "platform_app.api.modules.logistics.router.patch_staff": {
+    "summary": "Chuyển mã nhân viên và các trường cần sửa sang service, commit trước khi trả HTTP 204."
+  },
+  "platform_app.api.modules.orders.router._require_idempotency_key": {
+    "summary": "Chuẩn hóa khóa chuyển trạng thái và yêu cầu từ 1 đến 64 ký tự để nhận biết lần gửi lại."
+  },
+  "platform_app.api.modules.orders.router.get_orders": {
+    "summary": "Truy vấn theo ID chủ đơn và cursor để lấy trang đơn tiếp theo của người đang đăng nhập."
+  },
+  "platform_app.api.modules.orders.router.get_order": {
+    "summary": "Tra đồng thời ID khách và số đơn để không mở chi tiết đơn của tài khoản khác."
+  },
+  "platform_app.api.modules.orders.router.cancel_customer_order": {
+    "summary": "Đặt cả người thao tác và chủ đơn là khách đăng nhập, chuyển lý do, khóa chống lặp và nguồn customer cho service hủy."
+  },
+  "platform_app.api.modules.orders.router.complete_customer_order": {
+    "summary": "Xác định chủ đơn từ phiên và kiểm tra khóa trước khi ghi nhận khách đã hoàn tất đơn."
+  },
+  "platform_app.api.modules.orders.router.confirm": {
+    "summary": "Yêu cầu thông tin xác thực nội bộ, chuyển khóa hợp lệ sang luồng xác nhận và ghi nguồn internal_endpoint."
+  },
+  "platform_app.api.modules.pos.router._ensure_store_access": {
+    "summary": "Cho phép admin và system_admin chọn cửa hàng. Nhân viên khác phải có đúng store_id được phân công."
+  },
+  "platform_app.api.modules.pos.router.list_products": {
+    "summary": "Kiểm tra quyền cửa hàng trước khi tra SKU theo từ khóa và số dư tại chính điểm bán đó."
+  },
+  "platform_app.api.modules.pos.router.create_transaction": {
+    "summary": "Xác nhận quyền bán tại cửa hàng yêu cầu, rồi dùng ID của nhân viên trong phiên làm người bán cho giao dịch."
+  },
+  "platform_app.api.modules.returns.router._require_idempotency_key": {
+    "summary": "Dùng khóa không rỗng dài tối đa 64 ký tự để nhận diện thao tác đổi trả khi client gửi lại."
+  },
+  "platform_app.api.modules.returns.router.create_return_request": {
+    "summary": "Chuyển khách đăng nhập, đơn và các dòng cần trả cùng khóa chống lặp vào service để xác minh quyền sở hữu và số lượng."
+  },
+  "platform_app.api.modules.returns.router.list_returns": {
+    "summary": "Dùng ID phiên làm điều kiện lấy danh sách yêu cầu của chính khách hiện tại."
+  },
+  "platform_app.api.modules.returns.router.get_return_detail": {
+    "summary": "Tra mã trả hàng trong phạm vi khách đăng nhập, tránh dùng mã trả hàng như bằng chứng sở hữu."
+  },
+  "platform_app.api.modules.returns.router.cancel_return_request": {
+    "summary": "Đưa mã yêu cầu và chủ tài khoản sang service để kiểm tra trạng thái cho phép hủy."
+  },
+  "platform_app.api.modules.returns.router.admin_return_detail": {
+    "summary": "Tra hồ sơ theo mã trả với quyền quản trị, phục vụ xem xét các dòng đề nghị."
+  },
+  "platform_app.api.modules.returns.router.admin_review_return": {
+    "summary": "Gửi quyết định và ghi chú của quản trị viên sang bước xét duyệt."
+  },
+  "platform_app.api.modules.returns.router.admin_receive_return": {
+    "summary": "Đánh dấu hàng đã tới nơi tiếp nhận để chuyển từ xét duyệt sang kiểm định."
+  },
+  "platform_app.api.modules.returns.router.admin_inspect_and_resolve_return": {
+    "summary": "Giao kết quả kiểm từng dòng và khóa đã kiểm tra cho service xử lý tồn kho, đổi hoặc hoàn tiền."
+  },
+  "platform_app.api.modules.reviews.router.product_reviews": {
+    "summary": "Tra đánh giá đã duyệt theo slug. Dependency tài khoản ở đây là tùy chọn nên khách chưa đăng nhập cũng xem được."
+  },
+  "platform_app.api.modules.reviews.router.add_review": {
+    "summary": "Gửi ID khách, số đơn và mã dòng hàng cùng nội dung đánh giá để xác minh giao dịch đã mua."
+  },
+  "platform_app.api.modules.reviews.router.patch_review": {
+    "summary": "Dùng danh tính người kiểm duyệt đã qua kiểm tra vai trò để ghi quyết định cho mã đánh giá."
+  },
+  "platform_app.api.modules.store.router._resolve_store_id": {
+    "steps": {
+      "if actor.role == \"store_manager\":": "Khóa quản lý cửa hàng vào chi nhánh được gán, từ chối khi chưa gán hoặc chọn khác nơi.",
+      "if actor.role == \"admin\"": "Cho quản trị viên chọn mã cụ thể, nếu thiếu thì tìm cửa hàng hoạt động có ID đầu tiên.",
+      "raise forbidden(\"Chỉ quản lý": "Từ chối vai trò ngoài hai nhóm được phép."
+    }
+  },
+  "platform_app.api.modules.store.router.store_order_detail": {
+    "summary": "Xác định chi nhánh được phép thao tác rồi kiểm tra đơn thuộc chi nhánh trước khi trả chi tiết."
+  },
+  "platform_app.api.modules.store.router.store_confirm_order": {
+    "steps": {
+      "resolved_store_id = _resolve_store_id(db, actor, store_id)": "Xác nhận phạm vi cửa hàng và kiểm tra đơn tương ứng.",
+      "if not idempotency_key": "Yêu cầu khóa chống lặp trước khi chuyển sang xác nhận theo luồng quản trị."
+    }
+  },
+  "platform_app.api.modules.store.router.store_cancel_order": {
+    "steps": {
+      "resolved_store_id = _resolve_store_id(db, actor, store_id)": "Kiểm tra quyền và đơn theo chi nhánh, yêu cầu khóa chống lặp.",
+      "return cancel_order": "Truyền ID người thao tác cùng lý do, dùng nguồn admin vì đây là thay đổi từ cửa hàng."
+    }
+  },
+  "platform_app.api.modules.wishlist.router.read_wishlist": {
+    "summary": "Lấy danh sách sản phẩm quan tâm theo tài khoản trong phiên hiện tại."
+  },
+  "platform_app.api.modules.wishlist.router.add_product": {
+    "summary": "Gắn mã sản phẩm với khách đăng nhập và yêu cầu trạng thái có mặt trong danh sách yêu thích."
+  },
+  "platform_app.api.modules.wishlist.router.remove_product": {
+    "summary": "Yêu cầu service chuyển sản phẩm về trạng thái không còn trong danh sách quan tâm của khách."
+  },
+  "platform_app.api.modules.admin.branch_inventory_service.check_store_inventory_permission": {
+    "summary": "Cho admin thao tác chung, chỉ cho quản lý cửa hàng thay đổi đúng địa điểm được gán. Các vai trò khác bị từ chối."
+  },
+  "platform_app.api.modules.admin.branch_inventory_service.adjust_branch_stock": {
+    "steps": {
+      "def work(db):": "Chuẩn bị thao tác tính chênh lệch và ghi sổ.",
+      "run_in_transaction(work)": "Xác nhận điều chỉnh cùng biến động kho trong một giao dịch, tránh số dư mới mà không có lịch sử."
+    }
+  },
+  "platform_app.api.modules.admin.branch_inventory_service.transfer_to_store": {
+    "steps": {
+      "def work(db):": "Chuẩn bị thao tác kiểm tra kho nguồn và chi nhánh đích.",
+      "run_in_transaction(work)": "Dùng một giao dịch cho cả hai số dư và hai dòng chuyển kho, lỗi ở một phía sẽ hủy toàn bộ."
+    }
+  },
+  "platform_app.api.modules.admin.schemas.CreateProductRequest.validate_unique_variants": {
+    "steps": {
+      "skus = [variant.sku.upper() for variant in self.variants]": "Chuẩn hóa SKU và tạo danh sách cặp màu, cỡ.",
+      "if len(skus)": "So số phần tử với tập duy nhất. Chặn SKU trùng và cả hai SKU khác nhau nhưng cùng tổ hợp thuộc tính."
+    }
+  },
+  "platform_app.api.modules.admin.schemas.UpdateVariantRequest.require_change": {
+    "summary": "Kiểm tra những trường thực sự được gửi. Từ chối yêu cầu rỗng để không cập nhật SKU vô ích."
+  },
+  "platform_app.api.modules.admin.service.create_product": {
+    "steps": {
+      "def _work(db: Session) -> None:": "Xây dựng dữ liệu sản phẩm, SKU và tồn khởi đầu.",
+      "run_in_transaction(_work)": "Chỉ commit khi ghi đủ các dòng. Chuyển vi phạm ràng buộc thành lỗi nghiệp vụ.",
+      "db = SessionLocal": "Mở phiên đọc mới, tìm sản phẩm theo slug và trả bản ghi quản trị đã có các biến thể. Luôn đóng phiên đọc."
+    }
+  },
+  "platform_app.api.modules.admin.service.create_product._work": {
+    "steps": {
+      "category = db.execute(": "Tra danh mục được yêu cầu và dừng nếu không hợp lệ.",
+      "product = Product": "Tạo đầu sản phẩm rồi flush để lấy khóa mà các SKU cần tham chiếu.",
+      "for item in payload.variants": "Tạo từng biến thể dưới cùng sản phẩm. Sau mỗi lần có ID mới, tạo số dư kho gắn với SKU đó."
+    }
+  },
+  "platform_app.api.modules.admin.service.update_product": {
+    "steps": {
+      "parsed_id = _parse_public_id(public_id, \"sản phẩm\")": "Kiểm tra mã công khai trước khi mở giao dịch.",
+      "run_in_transaction(_work)": "Ghi toàn bộ thay đổi đã kiểm tra hoặc hoàn tác khi có lỗi."
+    }
+  },
+  "platform_app.api.modules.admin.service.update_product._work": {
+    "steps": {
+      "product = db.execute(": "Tra sản phẩm theo mã và báo không tìm thấy nếu thiếu.",
+      "fields =": "Phân biệt trường bị bỏ qua với trường được gửi để xóa giá trị. Nếu đổi danh mục thì xác nhận danh mục mới.",
+      "if \"name\"": "Áp dụng lần lượt tên, mô tả và hình ảnh có trong yêu cầu.",
+      "if \"is_active\"": "Chặn kích hoạt lại sản phẩm đã lưu trữ, cập nhật thời gian và đẩy thay đổi tới DB."
+    }
+  },
+  "platform_app.api.modules.admin.service.archive_product": {
+    "steps": {
+      "parsed_id = _parse_public_id(public_id, \"sản phẩm\")": "Đổi mã công khai thành định danh dùng để tra sản phẩm.",
+      "run_in_transaction(_work)": "Lưu dấu vết quản trị và cờ ngừng bán trong cùng một giao dịch."
+    }
+  },
+  "platform_app.api.modules.admin.service.archive_product._work": {
+    "steps": {
+      "product = db.execute(": "Tìm sản phẩm và trả sớm nếu đã lưu trữ để giữ nguyên người và thời điểm thao tác lần đầu.",
+      "now =": "Tắt hoạt động, ghi lý do, người lưu trữ và mốc cập nhật thay vì gỡ dòng khỏi lịch sử đơn."
+    }
+  },
+  "platform_app.api.modules.admin.service.update_variant": {
+    "steps": {
+      "parsed_id = _parse_public_id(public_id, \"biến thể\")": "Xác thực định dạng mã SKU công khai.",
+      "run_in_transaction(_work)": "Lưu các trường thay đổi trong cùng giao dịch."
+    }
+  },
+  "platform_app.api.modules.admin.service.update_variant._work": {
+    "steps": {
+      "variant = db.execute(": "Tra biến thể cần sửa, dừng nếu mã không tồn tại.",
+      "if payload.price_vnd": "Chỉ cập nhật giá và trạng thái được cung cấp rồi đánh dấu thời điểm thay đổi."
+    }
+  },
+  "platform_app.api.modules.admin.service.get_admin_order_detail": {
+    "summary": "Kiểm tra số đơn tồn tại rồi dùng lại hàm dựng chi tiết với chủ đơn để trống cho luồng quản trị."
+  },
+  "platform_app.api.modules.admin.service.list_customers": {
+    "steps": {
+      "rows = db.execute(": "Ghép thông tin tài khoản với email. Bộ lọc giúp quản trị viên tìm khách cần xử lý.",
+      "return [": "Chiếu hồ sơ và thông tin theo dõi COD vào phản hồi quản trị, tránh đưa thông tin xác thực vào kết quả."
+    }
+  },
+  "platform_app.api.modules.admin.service.update_customer_status": {
+    "steps": {
+      "parsed_id = _parse_public_id(public_id, \"khách hàng\")": "Xác thực mã công khai của tài khoản cần đổi.",
+      "run_in_transaction(_work)": "Chỉ lưu thay đổi khi vượt qua điều kiện bảo vệ tài khoản quản trị."
+    }
+  },
+  "platform_app.api.modules.admin.service.update_customer_status._work": {
+    "steps": {
+      "customer = db.execute(": "Tra tài khoản theo ID, dừng nếu không tồn tại.",
+      "if customer.customer_id": "Không cho vô hiệu hóa chính mình hoặc tài khoản có vai trò admin.",
+      "customer.status =": "Đổi trạng thái và mốc cập nhật rồi flush trong giao dịch."
+    }
+  },
+  "platform_app.api.modules.admin.service.reinstate_customer_cod": {
+    "steps": {
+      "def _work(db: Session) -> ReinstateCodResponse:": "Chuẩn bị thao tác mở chặn COD gắn với quản trị viên.",
+      "return run_in_transaction": "Chốt thay đổi và trả kết quả có thể đối chiếu với lý do mở lại."
+    }
+  },
+  "platform_app.api.modules.admin.service.reinstate_customer_cod._work": {
+    "steps": {
+      "now = datetime.now(UTC)": "Khóa tài khoản cần mở lại, cho phép tìm bằng mã nội bộ hoặc UUID, báo lỗi nếu mã sai.",
+      "customer = db.execute": "Dừng khi không có khách để tránh ghi thay đổi cho sai tài khoản.",
+      "customer.is_cod_blocked": "Gỡ chặn và hạ số lần không nhận hàng xuống tối đa bằng ngưỡng theo dõi. Ghi người duyệt, lý do và thời điểm.",
+      "return ReinstateCodResponse": "Đưa trạng thái mới và thông tin mở lại vào phản hồi."
+    }
+  },
+  "platform_app.api.modules.auth.cookies.set_auth_cookies": {
+    "steps": {
+      "settings = get_settings()": "Tạo token truy cập, mã CSRF riêng và quy đổi hạn phiên sang giây.",
+      "response.set_cookie": "Cookie đăng nhập có HttpOnly để JavaScript không đọc trực tiếp token.",
+      "key=settings.csrf_cookie_name": "Cookie CSRF cho phép client đọc mã để gửi kèm header trong yêu cầu thay đổi dữ liệu."
+    }
+  },
+  "platform_app.api.modules.auth.cookies.clear_auth_cookies": {
+    "summary": "Gỡ cả cookie xác thực và CSRF theo cùng phạm vi cấu hình khi kết thúc phiên."
+  },
+  "platform_app.api.modules.auth.service.register_customer": {
+    "steps": {
+      "email_normalized = normalize_email(email)": "Chuẩn hóa email, băm mật khẩu và cấp ID công khai trước khi ghi.",
+      "return run_in_transaction": "Tạo hồ sơ và thông tin đăng nhập cùng giao dịch. Xử lý xung đột khi DB từ chối ràng buộc duy nhất."
+    }
+  },
+  "platform_app.api.modules.auth.service.register_customer._work": {
+    "steps": {
+      "customer = Customer(": "Tạo khách đang hoạt động, nguồn manual, chuẩn hóa tên rồi flush để có ID nội bộ.",
+      "CustomerCredential(": "Gắn email và mật khẩu đã băm vào bảng xác thực riêng. Đọc lại hồ sơ trước khi trả."
+    }
+  },
+  "platform_app.api.modules.auth.service._validate_credentials": {
+    "steps": {
+      "if not verify_password(credential.password_hash, password):": "Kiểm tra mật khẩu trước. Nếu không khớp thì báo thông tin đăng nhập sai.",
+      "if not credential.is_enabled": "Ngay cả khi đúng mật khẩu, từ chối nếu thông tin đăng nhập đã bị vô hiệu hóa hoặc tài khoản không hoạt động."
+    }
+  },
+  "platform_app.api.modules.auth.service.authenticate": {
+    "steps": {
+      "email_normalized = normalize_email(email)": "Chuẩn hóa email để khớp cách lưu khi đăng ký.",
+      "customer, _ =": "Chạy kiểm tra trong giao dịch rồi chỉ đưa khách và email chuẩn hóa ra bên ngoài."
+    }
+  },
+  "platform_app.api.modules.auth.service.authenticate._work": {
+    "steps": {
+      "row = db.execute(": "Tra cặp hồ sơ và thông tin xác thực theo email, trả lỗi đăng nhập nếu không khớp.",
+      "customer, credential =": "Kiểm tra mật khẩu và trạng thái. Khi chuẩn băm thay đổi thì cập nhật lại sau xác thực thành công.",
+      "db.expunge": "Tách khách khỏi phiên để dùng tiếp sau khi kết thúc giao dịch."
+    }
+  },
+  "platform_app.api.modules.cart.service._empty_cart": {
+    "summary": "Trả danh sách rỗng với số tiền bằng 0 và ngưỡng miễn phí từ cấu hình, không phải tạo một bản ghi giỏ mới."
+  },
+  "platform_app.api.modules.cart.service._lock_active_customer": {
+    "summary": "Khóa dòng khách trước khi sửa giỏ. Tài khoản không tồn tại hoặc đã ngừng hoạt động phải xác thực lại."
+  },
+  "platform_app.api.modules.cart.service._load_cart_response": {
+    "steps": {
+      "settings = get_settings()": "Nối các dòng còn trong giỏ với SKU, sản phẩm, danh mục và lượng tồn. Giữ cả dòng chưa có số dư kho.",
+      "for r in rows": "Nhân đơn giá với số lượng từng dòng và ghi nhận thông tin hiển thị của biến thể.",
+      "in_stock=(": "Chỉ báo đủ hàng khi biến thể, sản phẩm, danh mục đều hoạt động và tồn đáp ứng số lượng yêu cầu.",
+      "amounts =": "Tính lại tiền hàng và phí giao trên tập dòng hiện tại rồi tạo phản hồi giỏ."
+    }
+  },
+  "platform_app.api.modules.cart.service.get_cart": {
+    "summary": "Tìm giỏ đang hoạt động của đúng khách. Không có thì trả phản hồi rỗng, nếu có thì tập hợp giá trị từng dòng."
+  },
+  "platform_app.api.modules.cart.service._get_or_create_active_cart": {
+    "steps": {
+      "cart = db.execute(": "Tra và khóa giỏ đang mở trước. Dùng ngay giỏ này nếu đã có.",
+      "with db.begin_nested": "Đặt lần tạo giỏ vào giao dịch lồng để có thể xử lý xung đột cục bộ.",
+      "except IntegrityError": "Nếu yêu cầu khác vừa tạo giỏ thì truy vấn lại giỏ đó thay vì tạo thêm."
+    }
+  },
+  "platform_app.api.modules.cart.service._resolve_sellable_variant": {
+    "summary": "Nối SKU với sản phẩm và danh mục, chỉ chọn bản ghi còn được bán. Không đạt điều kiện thì báo không khả dụng."
+  },
+  "platform_app.api.modules.cart.service.remove_item": {
+    "steps": {
+      "vpid = _parse_public_id(variant_public_id)": "Xác thực mã công khai của biến thể người mua muốn gỡ.",
+      "return run_in_transaction": "Trả giỏ đã tính lại sau khi lưu thay đổi thành công."
+    }
+  },
+  "platform_app.api.modules.cart.service.remove_item._work": {
+    "steps": {
+      "_lock_active_customer(db, customer_id)": "Khóa khách và giỏ hiện hành, báo lỗi khi không có giỏ để sửa.",
+      "variant =": "Xác minh SKU rồi tìm dòng thuộc đúng giỏ và biến thể.",
+      "now =": "Nếu còn trong giỏ, đặt is_present=False cùng removed_at. Gỡ lặp một dòng đã ẩn không ghi thêm biến động.",
+      "db.refresh": "Đọc lại giỏ, dựng danh sách và tổng tiền sau khi gỡ."
+    }
+  },
+  "platform_app.api.modules.catalog.service.list_categories": {
+    "steps": {
+      "parent = Category.__table__.alias(\"parent\")": "Dùng bí danh parent để lấy thông tin danh mục cha trong cùng truy vấn với danh mục con.",
+      "return [": "Chuyển dữ liệu đã lọc thành các lựa chọn danh mục trả về cho người mua."
+    }
+  },
+  "platform_app.api.modules.catalog.service.get_catalog_facets": {
+    "steps": {
+      "base_conditions = (": "Tạo bộ điều kiện và quan hệ dùng chung để các bộ lọc chỉ phản ánh sản phẩm có thể hiển thị.",
+      "sizes =": "Lấy danh sách cỡ và màu phân biệt để tránh nhiều SKU tạo lựa chọn trùng.",
+      "price_range =": "Tìm biên giá và trả cùng các lựa chọn lọc trong một phản hồi."
+    }
+  },
+  "platform_app.api.modules.catalog.service.get_product_detail": {
+    "steps": {
+      "row = db.execute(": "Tra sản phẩm và danh mục theo slug, dừng khi không có kết quả.",
+      "variant_rows =": "Tìm các biến thể và lượng có sẵn của sản phẩm.",
+      "variants =": "Ghép thông tin giá, màu, cỡ và trạng thái tồn cho từng SKU.",
+      "return ProductDetailResponse": "Đưa dữ liệu sản phẩm và tập biến thể vào cùng chi tiết trả về."
+    }
+  },
+  "platform_app.api.modules.coupons.schemas.CreateCouponRequest.validate_coupon": {
+    "summary": "Giới hạn mức giảm phần trăm ở 100 và buộc thời điểm kết thúc sau thời điểm bắt đầu."
+  },
+  "platform_app.api.modules.coupons.service.resolve_coupon": {
+    "steps": {
+      "stmt = select(Coupon).where(Coupon.code_normalized == norm": "Tra mã chuẩn hóa. Nhánh dùng thật có thể khóa bản ghi để kiểm tra hạn mức khi có nhiều giao dịch đồng thời.",
+      "if coupon is None": "Từ chối mã chưa kích hoạt, ngoài khoảng hiệu lực hoặc không đạt giá trị giỏ tối thiểu. Mốc kết thúc không được tính.",
+      "if coupon.total_usage_limit": "Kiểm tra tổng lượt đã dùng và đếm lượt của riêng khách nếu có giới hạn cá nhân.",
+      "discount =": "Tính số tiền được giảm theo chính sách. Chỉ trả CouponUse khi số giảm dương."
+    }
+  },
+  "platform_app.api.modules.coupons.service.list_available_coupons": {
+    "steps": {
+      "if subtotal_vnd <= 0:": "Giỏ không có giá trị trả ngay danh sách rỗng.",
+      "effective_now =": "Chốt thời điểm và đếm lượt dùng theo mã của khách một lần để tra nhanh.",
+      "coupons =": "Lọc ở DB theo trạng thái, thời gian, giá trị tối thiểu và hạn mức.",
+      "for coupon in coupons": "Loại mã đã hết lượt cá nhân hoặc cho giá trị giảm bằng 0.",
+      "remaining_uses =": "Tính số lượt còn lại nếu có giới hạn và ghép từng lựa chọn với số tiền được giảm."
+    }
+  },
+  "platform_app.api.modules.coupons.service.create_coupon": {
+    "steps": {
+      "def _work(db: Session) -> CouponResponse:": "Chuẩn bị dữ liệu của một mã khuyến mãi mới.",
+      "return run_in_transaction": "Ghi mã trong giao dịch và chuyển lỗi ràng buộc do tạo trùng đồng thời thành thông báo xung đột."
+    }
+  },
+  "platform_app.api.modules.coupons.service.create_coupon._work": {
+    "steps": {
+      "code = normalize_coupon_code(payload.code)": "Chuẩn hóa mã và kiểm tra đã tồn tại trước khi tạo.",
+      "coupon = Coupon": "Ghi loại giảm, điều kiện áp dụng, thời gian và giới hạn lượt.",
+      "db.add": "Đẩy xuống DB rồi đọc lại để trả thông tin đã được cấp ID."
+    }
+  },
+  "platform_app.api.modules.coupons.service.set_coupon_active": {
+    "steps": {
+      "def _work(db: Session) -> None:": "Chuẩn bị kiểm tra trạng thái lưu trữ của mã.",
+      "run_in_transaction(_work)": "Chỉ commit thay đổi khi mã còn được phép điều chỉnh."
+    }
+  },
+  "platform_app.api.modules.coupons.service.set_coupon_active._work": {
+    "steps": {
+      "coupon = db.execute(": "Tra coupon theo mã công khai. Chặn việc bật lại mã đã được lưu trữ.",
+      "coupon.is_active =": "Ghi cờ hoạt động và cập nhật mốc thời gian."
+    }
+  },
+  "platform_app.api.modules.coupons.service.archive_coupon": {
+    "steps": {
+      "def _work(db: Session) -> None:": "Chuẩn bị lưu vết lần ngừng sử dụng coupon.",
+      "run_in_transaction(_work)": "Hoàn tất việc tắt mã cùng thông tin người lưu trữ trong một lần commit."
+    }
+  },
+  "platform_app.api.modules.coupons.service.archive_coupon._work": {
+    "steps": {
+      "coupon = db.execute(": "Kiểm tra mã tồn tại và bỏ qua lần gửi lại nếu đã lưu trữ.",
+      "now =": "Tắt mã, ghi quản trị viên, lý do và mốc thay đổi mà vẫn giữ lại dữ liệu lịch sử."
+    }
+  },
+  "platform_app.api.modules.inbound.schemas.CreateInboundReceiptPayload.validate_unique_variants": {
+    "summary": "So danh sách mã SKU với tập không trùng. Từ chối hai dòng cùng biến thể để tránh cộng tồn hoặc tính vốn hai lần."
+  },
+  "platform_app.api.modules.inbound.service._generate_receipt_code": {
+    "summary": "Ghép tiền tố INB, ngày và phần nhận diện rút từ khóa chống lặp. Trả riêng phần nhận diện để tìm lại yêu cầu."
+  },
+  "platform_app.api.modules.inbound.service.get_inbound_receipt_detail": {
+    "steps": {
+      "row = db.execute(": "Tìm đầu phiếu theo mã, trả lỗi khi không có phiếu tương ứng.",
+      "item_rows =": "Ghép từng dòng nhập với màu, cỡ, SKU và tên sản phẩm để biết hàng nào được nhập.",
+      "items =": "Giữ số lượng, giá nhập và giá vốn thay đổi trên từng dòng.",
+      "return InboundReceiptDetailResponse": "Ghép chi tiết đã dựng với thông tin chung và tổng của phiếu."
+    }
+  },
+  "platform_app.api.modules.location.service.list_active_cities": {
+    "steps": {
+      "store_count = (": "Đếm cửa hàng theo địa bàn trước khi nối vào danh sách thành phố.",
+      "rows =": "Lọc thành phố đang hoạt động và chuyển kết quả cùng số cửa hàng sang phản hồi."
+    }
+  },
+  "platform_app.api.modules.location.service.list_stores_by_city": {
+    "steps": {
+      "city = db.execute(": "Dừng nếu không tra được thành phố hợp lệ.",
+      "rows =": "Liệt kê chi nhánh thuộc địa bàn và trả thông tin phục vụ chọn cửa hàng."
+    }
+  },
+  "platform_app.api.modules.location.service.get_product_availability": {
+    "steps": {
+      "city = db.execute(": "Xác minh địa bàn và sản phẩm theo mã thành phố và slug.",
+      "city_store_ids =": "Thu thập chi nhánh của thành phố và các biến thể phục vụ tra cứu.",
+      "for v in variants": "Duyệt từng SKU, chỉ lấy cửa hàng còn hàng. Nếu địa bàn không có chi nhánh thì danh sách rỗng.",
+      "stocks = [": "Chuyển từng kết quả thành thông tin địa điểm, màu cỡ, giá và số dư.",
+      "total_on_hand =": "Cộng tồn từng SKU qua các chi nhánh trong vùng, trả cả tổng và phân bố theo nơi."
+    }
+  },
+  "platform_app.api.modules.logistics.service.list_delivery_staff": {
+    "summary": "Đọc các hồ sơ và sắp theo ID nhân viên để danh sách có thứ tự ổn định."
+  },
+  "platform_app.api.modules.logistics.service.create_delivery_staff": {
+    "summary": "Khởi tạo hồ sơ từ dữ liệu người giao, thêm vào session và flush để có ID. Router chịu trách nhiệm commit."
+  },
+  "platform_app.api.modules.logistics.service.update_delivery_staff": {
+    "steps": {
+      "staff = db.execute(select(DeliveryStaff).where(DeliverySta": "Tra nhân viên theo mã, dừng khi không có hồ sơ.",
+      "if payload.full_name": "Chỉ sửa các trường được cung cấp. Flush để kiểm tra ghi trước khi router commit."
+    }
+  },
+  "platform_app.api.modules.orders.service._latest_return": {
+    "steps": {
+      "query = select(ReturnRequest).where(ReturnRequest.order_id == order_id)": "Sắp theo thời điểm và ID giảm dần rồi ưu tiên yêu cầu đang chờ duyệt, đã duyệt hoặc đã nhận hàng.",
+      "if active_return": "Nếu không có hồ sơ đang xử lý thì đọc hồ sơ gần nhất bất kể trạng thái."
+    }
+  },
+  "platform_app.api.modules.orders.service._latest_shipment": {
+    "steps": {
+      "row = db.execute(": "Lấy vận đơn có ID lớn nhất của đơn. Nối trái để vẫn đọc được khi chưa phân công nhân viên.",
+      "if not row": "Trả None nếu đơn chưa có vận đơn.",
+      "return ShipmentResponse": "Chiếu mốc giao, thu hộ và thông tin tài xế nếu có vào phản hồi."
+    }
+  },
+  "platform_app.api.modules.orders.service._transition_order": {
+    "steps": {
+      "def _work(db: Session) -> OrderTransitionResponse:": "Xác định chuyển trạng thái theo quyền của người thao tác.",
+      "return run_in_transaction": "Chỉ chốt khi cả đầu đơn và dòng lịch sử chuyển trạng thái đều ghi được."
+    }
+  },
+  "platform_app.api.modules.orders.service.confirm_order": {
+    "summary": "Dùng quy tắc chuyển paid sang confirmed cùng khóa chống lặp và nguồn tác động. Việc khóa dòng và kiểm tra trạng thái nằm trong _transition_order."
+  },
+  "platform_app.api.modules.orders.service.complete_order": {
+    "summary": "Chỉ yêu cầu chuyển từ delivered sang completed và truyền ID chủ đơn để chặn người khác thao tác."
+  },
+  "platform_app.api.modules.orders.service.cancel_order": {
+    "steps": {
+      "def _work(db: Session) -> OrderTransitionResponse:": "Chuẩn bị kiểm tra đơn và ghi nhận hủy trong một lần thao tác.",
+      "return run_in_transaction": "Ràng buộc chuyển trạng thái, hoàn tồn và các thay đổi liên quan trong cùng giao dịch. Lỗi ở bất kỳ bước nào sẽ ngăn commit."
+    }
+  },
+  "platform_app.api.modules.orders.service._make_transition_key": {
+    "summary": "Khi có khóa từ client thì dẫn xuất theo hành động để nhận diện lần thử lại. Nếu thiếu thì ghép thông tin đơn với UUID mới, nên lần gọi sau không tái dùng cùng khóa."
+  },
+  "platform_app.api.modules.pos.schemas.POSTransactionRequest.validate_unique_variants": {
+    "summary": "Đếm mã SKU phân biệt và so với số dòng gửi lên. Mỗi biến thể phải gộp số lượng vào một dòng duy nhất."
+  },
+  "platform_app.api.modules.pos.service.search_products": {
+    "steps": {
+      "q = query.strip()": "Chuẩn hóa từ khóa rồi nối SKU với sản phẩm, tồn kho tổng và tồn tại đúng cửa hàng.",
+      ".where(ProductVariant.is_active": "Chỉ tìm SKU và sản phẩm còn hoạt động theo tiền tố mã hoặc một phần tên.",
+      ".order_by(": "Ưu tiên SKU khớp chính xác, sắp theo mã và giới hạn tám gợi ý cho nhân viên chọn."
+    }
+  },
+  "platform_app.api.modules.pos.service.create_pos_transaction": {
+    "steps": {
+      "def _work(db: Session) -> dict:": "Gom dữ liệu bán tại quầy và định danh nhân viên.",
+      "return run_in_transaction": "Chốt đơn, thanh toán và thay đổi kho cùng lúc để không có giao dịch bán dở dang."
+    }
+  },
+  "platform_app.api.modules.returns.service._build_detail_response": {
+    "steps": {
+      "items = db.execute(": "Đọc các dòng đơn gốc và lập bảng tra theo order_item_id.",
+      "for item in return_req.items": "Gắn thông tin sản phẩm đã mua vào mỗi dòng trả, giữ lượng đề nghị và kiểm định riêng.",
+      "order = db.execute": "Tra thêm thông tin đơn và hồ sơ liên quan.",
+      "return ReturnRequestDetailResponse": "Đóng gói trạng thái, thời gian, nội dung yêu cầu và chi tiết các dòng để trả cho người xem."
+    }
+  },
+  "platform_app.api.modules.returns.service._lock_order": {
+    "summary": "Khóa đơn cần xử lý. Trả cùng lỗi không tìm thấy cho cả đơn không tồn tại và đơn của khách khác."
+  },
+  "platform_app.api.modules.returns.service.list_customer_returns": {
+    "steps": {
+      "requests = db.execute(": "Lấy các yêu cầu của một khách.",
+      "order_numbers =": "Gom mã đơn cần tra một lượt để không phải truy vấn riêng cho từng yêu cầu.",
+      "summaries =": "Tạo nội dung rút gọn và đếm tổng số hồ sơ trả cho client."
+    }
+  },
+  "platform_app.api.modules.returns.service.get_customer_return": {
+    "steps": {
+      "return_req = db.execute(": "Đối chiếu chủ yêu cầu với người đang đăng nhập trước khi đọc thông tin đơn.",
+      "order_number =": "Tra số đơn và gọi hàm tổng hợp chi tiết dùng chung."
+    }
+  },
+  "platform_app.api.modules.returns.service.cancel_customer_return_request": {
+    "steps": {
+      "return_req = db.execute(": "Xác minh chủ sở hữu và giới hạn việc hủy vào pending_review. Yêu cầu đã duyệt phải theo quy trình khác.",
+      "return_req.status = \"cancelled\"": "Gắn trạng thái hủy và thời điểm kết thúc, commit rồi dựng phản hồi từ hồ sơ đã cập nhật."
+    }
+  },
+  "platform_app.api.modules.returns.service._get_admin_return": {
+    "steps": {
+      "stmt = select(ReturnRequest).where(ReturnRequest.return_code == return_code)": "Tạo truy vấn theo mã trả, dùng FOR UPDATE khi cần đổi trạng thái.",
+      "return_req = db.execute": "Báo lỗi nếu không có yêu cầu, nếu có thì tìm số đơn gốc và trả cả hai cho nơi gọi."
+    }
+  },
+  "platform_app.api.modules.returns.service.get_admin_return_detail": {
+    "summary": "Dùng luồng tra cứu dành cho quản trị rồi chuyển hồ sơ và mã đơn vào bộ dựng phản hồi chi tiết."
+  },
+  "platform_app.api.modules.returns.service.review_admin_return": {
+    "steps": {
+      "return_req, order_number = _get_admin_return(db, return_co": "Khóa hồ sơ và chỉ chấp nhận quyết định khi yêu cầu đang chờ duyệt.",
+      "return_req.status = action": "Lưu quyết định, thời điểm cùng ghi chú nếu có rồi commit, đọc lại trạng thái đã xác nhận."
+    }
+  },
+  "platform_app.api.modules.returns.service.receive_admin_return": {
+    "steps": {
+      "return_req, order_number = _get_admin_return(db, return_co": "Khóa yêu cầu và bắt buộc nó đã được duyệt để tránh nhận nhầm hàng.",
+      "return_req.status = \"goods_received\"": "Chuyển sang goods_received rồi ghi và đọc lại hồ sơ. Tiền hoàn còn phụ thuộc bước kiểm định."
+    }
+  },
+  "platform_app.api.modules.reviews.schemas.ModerateReviewRequest.require_rejection_reason": {
+    "summary": "Khi quyết định là rejected thì lý do không được để trống, giúp người đọc biết nguyên nhân bị từ chối."
+  },
+  "platform_app.api.modules.reviews.service.list_approved_reviews": {
+    "steps": {
+      "product = db.execute(": "Tìm sản phẩm theo slug và trả lỗi nếu không tồn tại.",
+      "rows = db.execute": "Chỉ lấy đánh giá đã duyệt và thông tin người viết phục vụ hiển thị.",
+      "ratings =": "Tính thống kê từ đúng tập đánh giá được phép hiển thị rồi tạo kết quả cho trang sản phẩm."
+    }
+  },
+  "platform_app.api.modules.reviews.service.create_review._work": {
+    "steps": {
+      "order = db.execute(": "Khóa đầu đơn, xác minh người mua và chỉ cho đánh giá đơn completed.",
+      "row = db.execute": "Khóa dòng đơn theo public_id trong chính đơn đã xác minh. Lấy product_id từ biến thể đã mua.",
+      "existing =": "Từ chối nếu dòng hàng này đã được đánh giá.",
+      "review = ProductReview": "Ghi điểm và nội dung của khách, flush rồi đọc lại các thuộc tính để trả phản hồi."
+    }
+  },
+  "platform_app.api.modules.reviews.service.moderate_review._work": {
+    "steps": {
+      "review = db.execute(": "Tra bản ghi cần duyệt, dừng khi không tồn tại.",
+      "if review.status": "Trả ngay nếu yêu cầu lặp lại trạng thái hiện tại, không ghi đè thông tin duyệt trước đó.",
+      "now =": "Cập nhật trạng thái và lý do theo quyết định, ghi người và mốc duyệt. Đọc lại trước khi trả."
+    }
+  },
+  "platform_app.api.modules.store.service.get_store_order_detail": {
+    "summary": "Kết hợp số đơn với store_id được phép. Chỉ khi khớp mới dựng chi tiết với thông tin chủ đơn tương ứng."
+  },
+  "platform_app.api.modules.wishlist.service._lock_active_customer": {
+    "summary": "Khóa bản ghi người dùng để đồng bộ thay đổi và dừng nếu tài khoản không còn hoạt động."
+  },
+  "platform_app.api.modules.wishlist.service.set_product_presence": {
+    "steps": {
+      "parsed_id = _parse_product_public_id(product_public_id)": "Kiểm tra định dạng mã sản phẩm trước khi thay đổi.",
+      "run_in_transaction(_work)": "Chốt thao tác thêm, gỡ hoặc khôi phục mục yêu thích trong một giao dịch."
+    }
+  },
+  "platform_app.api.modules.wishlist.service.set_product_presence._work": {
+    "steps": {
+      "_lock_active_customer(db, customer_id)": "Khóa tài khoản rồi tra sản phẩm và danh mục. Chỉ bắt buộc đang hoạt động khi khách muốn thêm vào danh sách.",
+      "item = db.execute": "Khóa dòng theo cặp khách và sản phẩm để hai yêu cầu không cùng thay đổi một mục.",
+      "if item is None": "Chỉ tạo bản ghi khi khách muốn thêm. Gỡ một mục chưa tồn tại được bỏ qua.",
+      "elif present": "Nếu thêm lại, giữ ngày thêm đầu tiên và cập nhật ngày thêm gần nhất. Nếu gỡ, ghi thời điểm bỏ và giữ lịch sử."
+    }
+  },
+  "datagen.oltp.engagement.cart_tables": {
+    "steps": {
+      "policy = preset.policies.carts": "Chọn đơn online và gắn ngày đăng ký để tạo giỏ đã chốt trước lúc mua.",
+      "checked_carts =": "Tạo giỏ và dòng tương ứng với sản phẩm khách thực sự mua, giữ liên kết về order_id.",
+      "draws_cart =": "Chọn một phần khách còn hoạt động để sinh giỏ mở. Tách nhóm giỏ cũ và giỏ vừa cập nhật.",
+      "picks =": "Lấy sản phẩm rồi chọn biến thể theo từng cặp giỏ và sản phẩm, tránh tạo các dòng không liên quan danh mục.",
+      "carts = pl.concat": "Ghép giỏ mở với giỏ đã chốt, cấp ID dòng và ép schema. Trả thêm quan hệ order_id với cart_id."
+    }
+  },
+  "datagen.oltp.engagement.wishlist_table": {
+    "steps": {
+      "policy = preset.policies.wishlist": "Lấy mẫu người dùng có danh sách yêu thích và quy mô danh sách theo chính sách.",
+      "first_bought = (": "Xác định lần mua đầu để chọn một phần sản phẩm đã mua làm đối tượng quan tâm.",
+      "taken =": "Đếm phần đã chọn, lấy thêm sản phẩm khác để bù số mục còn trống.",
+      "anchor =": "Tạo thời điểm thêm và thêm lại cho nhóm đã mua và nhóm còn lại.",
+      "rows = pl.concat": "Gộp hai nguồn, giới hạn thời điểm sau đăng ký và trước mốc chốt.",
+      "removed =": "Mô phỏng việc gỡ sản phẩm và lưu hai trạng thái có mặt, đã gỡ theo schema wishlist_items."
+    }
+  },
+  "datagen.oltp.fulfilment.return_tables": {
+    "steps": {
+      "requests = lifecycle.filter(pl.col(\"return_action\").is_not": "Chọn đơn có hành động trả, cấp ID và mã yêu cầu.",
+      "ranked =": "Đánh số dòng theo SKU, ghép với chỉ số chọn trước để mô phỏng trả một đơn vị của một dòng hàng.",
+      "is_exchange =": "Với đổi hàng, chọn biến thể thay thế và đặt tiền hoàn bằng 0. Nếu hoàn thì không vượt quá giá một đơn vị hoặc tổng đơn.",
+      "return_requests =": "Tách đầu yêu cầu và chi tiết đã xử lý vào hai bảng đúng hợp đồng.",
+      "refunded =": "Chỉ tạo giao dịch hoàn tiền cho những trường hợp không đổi SKU.",
+      "ledger_rows =": "Ghi nhận biến động nhập hàng trả và xuất hàng đổi nếu có. Cấp ID rồi trả cả nhóm bảng liên quan."
+    }
+  },
+  "datagen.oltp.fulfilment._exchange_variants": {
+    "steps": {
+      "options = (": "Liệt kê các SKU có thể thay cho mặt hàng gốc.",
+      "options = options.with_columns": "Lấy mẫu từ các lựa chọn theo từng yêu cầu rồi đưa mã đã chọn về cùng thứ tự dòng trả."
+    }
+  },
+  "datagen.oltp.fulfilment.cancellation_refunds": {
+    "steps": {
+      "cancelled = lifecycle.filter(": "Chọn đơn online VietQR đã hủy trong mô phỏng. Đơn COD hủy chưa thu tiền nên không tạo hoàn.",
+      "return _refunds": "Hoàn cả giá trị đơn vào lúc hủy, gắn payment_id và để trống return_id vì người mua chưa trả hàng."
+    }
+  },
+  "datagen.oltp.fulfilment._refunds": {
+    "summary": "Cấp mã hoàn và khóa chống lặp theo ID. Mô phỏng khoản hoàn thành công với thời gian tạo, hoàn tất và cập nhật trùng nhau rồi ép schema."
+  },
+  "datagen.oltp.fulfilment.review_table": {
+    "steps": {
+      "reviewed = lifecycle.filter(pl.col(\"review_at\").is_not_nul": "Chọn đơn đã có mốc đánh giá rồi lấy mẫu vị trí một dòng hàng thực trong từng đơn.",
+      "ranked =": "Nối vị trí với dòng mua và sản phẩm để không sinh đánh giá cho hàng chưa mua.",
+      "rejected =": "Chọn nội dung theo điểm sao. Bản ghi bị từ chối có thêm lý do, người duyệt và mốc cập nhật theo lúc duyệt."
+    }
+  },
+  "assets.report.arch.render.inline_images": {
+    "output": "Tệp SVG được cập nhật tại chỗ.",
+    "steps": {
+      "path = OUT / f\"{name}.svg\"": "Mở đúng tệp SVG vừa dựng và chuẩn bị hàm thay thế cho từng đường dẫn ảnh PNG cục bộ.",
+      "path.write_text": "Thay các thuộc tính href trỏ tới PNG bằng nội dung ảnh mã hóa Base64 để mở sơ đồ trên máy khác vẫn có biểu tượng."
+    }
+  },
+  "assets.report.arch.render.overview": {
+    "steps": {
+      "with diagram(\"architecture-overview\", \"\", direction=\"TB\") as view:": "Tạo sơ đồ từ trên xuống và đặt các thành phần nguồn, xử lý, truy vấn và lưu trữ.",
+      "for nodes in": "Gom các nút cùng hàng để người đọc phân biệt từng nhóm thành phần.",
+      "engineer >>": "Nối đường giao dịch tới PostgreSQL, đường nạp qua Airflow và đường đọc BI qua Superset, Trino. Cạnh Polaris chỉ vai trò catalog.",
+      "inline_images(": "Nhúng biểu tượng để sơ đồ có thể dùng độc lập."
+    }
+  },
+  "assets.report.arch.render.source_app": {
+    "steps": {
+      "with diagram(\"architecture-web\", \"Kiến trúc ứng dụng nguồn (platform-app)\"):": "Đặt Console và các dịch vụ thuộc platform-app trong một cụm, tách PostgreSQL, Polaris và bộ xuất thông tin xác thực ra ngoài.",
+      "engineer >>": "Theo ba nhánh từ Console đến nghiệp vụ bán hàng, vận hành nguồn và quản lý quyền. Nhánh quản lý quyền dùng hai dịch vụ khác nhau.",
+      "inline_images(": "Đóng sơ đồ rồi nhúng ảnh vào SVG."
+    }
+  },
+  "assets.report.arch.render.lakehouse": {
+    "steps": {
+      "with diagram(\"lakehouse\", \"Kiến trúc nền tảng Lakehouse\"):": "Chia vùng Airflow, lưu trữ trên MinIO, hai ngữ cảnh truy vấn Trino và nhóm quản trị metadata.",
+      "source >>": "Vẽ đường đọc nguồn qua PyIceberg, từ Staging tới Gold. dbt gửi SQL qua Trino và Superset chỉ dùng nhánh đọc.",
+      "pyiceberg >> Edge": "Vẽ riêng quan hệ với catalog và quyền truy cập tạm tới MinIO rồi nhúng biểu tượng."
+    }
+  },
+  "database.seeds.seed_catalog._seed_admin": {
+    "summary": "Đọc email, mật khẩu và tên hiển thị từ cấu hình bootstrap rồi chuyển cho hàm tạo quản trị viên dùng chung."
+  },
+  "database.seeds.seed_catalog.seed_admin_account": {
+    "steps": {
+      "email = email.strip().lower()": "Chuẩn hóa email và tìm thông tin đăng nhập không phân biệt hoa thường.",
+      "if existing": "Giữ nguyên tài khoản admin đã có. Báo lỗi nếu thông tin đăng nhập không trỏ đến một admin hợp lệ.",
+      "customer = Customer(": "Tạo hồ sơ admin hoạt động với nguồn manual rồi flush để lấy mã khách ngay trong giao dịch.",
+      "CustomerCredential(": "Lưu thông tin đăng nhập kèm mật khẩu đã băm. Hàm gọi bên ngoài quyết định commit."
+    }
+  },
+  "database.seeds.seed_catalog._seed_coupons": {
+    "steps": {
+      "existing = session.execute(": "Kiểm tra xem WELCOME10 đã có chưa để chạy seed nhiều lần không thêm bản sao.",
+      "session.add(": "Thêm mã giảm 10% từ 100.000 đồng, giới hạn tổng lượt và mỗi khách một lần."
+    }
+  },
+  "datagen.cli._reset": {
+    "steps": {
+      "try:": "Gọi reset trên kết nối hiện hành. Khi gặp ResetRefused, báo lý do và trả mã lỗi 1.",
+      "print(": "Chỉ báo số bảng đã xóa sau khi reset thành công và trả về 0."
+    }
+  },
+  "datagen.oltp.inventory.demand_of": {
+    "output": "Bảng theo SKU, cửa hàng và tháng gồm outbound và net.",
+    "steps": {
+      "return (": "Đổi ngày lập bút toán sang tháng nghiệp vụ, gom theo biến thể, cửa hàng và tháng.",
+      ".agg(": "Đổi dấu phần âm để tính tổng xuất. Cộng cả âm lẫn dương để có biến động ròng."
+    }
+  },
+  "datagen.oltp.inventory._month_start": {
+    "summary": "Tách năm và tháng từ số YYYYMM. Dựng ngày đầu tháng ở múi giờ kinh doanh rồi chuyển mốc đó sang micro giây UTC."
+  },
+  "datagen.oltp.lifecycle._pickup_midnight": {
+    "steps": {
+      "local = utc_series(\"dispatched_at\", dispatched).dt.convert": "Đổi thời điểm gửi hàng về giờ địa phương, tính số phút đã qua từ đầu ngày.",
+      "midnight =": "Tìm mốc 0 giờ của ngày gửi. Đơn gửi đúng hoặc sau giờ chốt được chuyển sang ngày lấy hàng kế tiếp."
+    }
+  },
+  "datagen.oltp.order_tables._orders_table": {
+    "steps": {
+      "has_coupon = pl.col(\"coupon_id\").is_not_null()": "Từ vòng đời đã sinh, chọn định danh, khách hàng và tiền hàng phù hợp với cấu trúc orders.",
+      "pl.col(\"coupon_code\").alias(\"coupon_code_snapshot\"),": "Chụp thông tin coupon tại lúc đặt, ghi các khoản giảm, phí, tổng tiền và địa chỉ giao.",
+      "pl.lit(\"synthetic\").alias(\"data_origin\"),": "Đánh dấu nguồn synthetic, gắn mã lần sinh và mốc trạng thái. Giỏ hàng chưa được nối ở bước này."
+    }
+  },
+  "datagen.oltp.order_tables._history_table": {
+    "steps": {
+      "is_cod = pl.col(\"payment_method\") == \"cod\"": "Đơn tại quầy có đúng một bước chuyển thẳng sang completed lúc tạo.",
+      "for to_status": "Duyệt quy tắc của từng phương thức thanh toán online. Chỉ tạo bước có thời điểm thực sự phát sinh và ghi lý do khi hủy.",
+      "history = pl.concat": "Ghép các bước, sắp theo đơn và thời gian rồi cấp ID để dựng được lại trình tự sự kiện.",
+      "return conform": "Tạo khóa chống lặp riêng cho mỗi lần chuyển và gắn nguồn generator."
+    }
+  },
+  "datagen.oltp.order_tables._redemptions_table": {
+    "steps": {
+      "used = lifecycle.filter(pl.col(\"coupon_id\").is_not_null())": "Lọc các đơn dùng mã, xác định đơn đã hủy và cấp mã lượt sử dụng.",
+      "pl.when(released).then(pl.lit(\"released\")).otherwise(pl.lit(\"redeemed\"": "Đơn đã hủy được đánh dấu released và có mốc trả lượt. Đơn còn lại giữ trạng thái redeemed từ khi tạo."
+    }
+  },
+  "datagen.oltp.orders.draw_order_items": {
+    "steps": {
+      "slots = _distinct_products(preset, reference, rng, order_c": "Chọn sản phẩm khác nhau trong từng đơn, gắn số thứ tự và rút số biến thể mong muốn cho từng sản phẩm.",
+      "options = slots": "Liệt kê các SKU thực có, xáo thứ tự rồi lấy tối đa số đã chọn trong mỗi nhóm.",
+      "quantity =": "Lấy mẫu số lượng theo cấu hình rồi xuất dòng hàng theo chỉ số đơn và biến thể."
+    }
+  },
+  "datagen.oltp.plan.sale_event_dates": {
+    "steps": {
+      "zone = ZoneInfo(preset.business_timezone)": "Tìm các năm cần xét sau khi chuyển hai đầu khoảng lịch sử về múi giờ nghiệp vụ.",
+      "for year": "Với từng năm, dùng ngày cố định hoặc tìm thứ trong tuần theo vị trí của tháng.",
+      "events[day": "Áp dụng số ngày dịch chuyển và ánh xạ ngày kết quả sang tên sự kiện."
+    }
+  },
+  "datagen.oltp.pos.pos_order_counts": {
+    "steps": {
+      "total = round(online_order_count * preset.pos.orders_per_online_order)": "Tính quy mô POS từ số đơn online. Chia thị phần mỗi thành phố đều cho các cửa hàng trong thành phố đó.",
+      "months =": "Cộng trọng số ngày thành trọng số của từng tháng.",
+      "cells = stores": "Kết hợp cửa hàng và tháng, dùng tích hai trọng số để chia số đơn nguyên và giữ tổng đã tính."
+    }
+  },
+  "datagen.oltp.pos.draw_pos_lifecycle": {
+    "steps": {
+      "pos = preset.pos": "Chọn ngày bán theo trọng số của tháng, lấy giờ trong khoảng mở cửa rồi sắp thời điểm mua.",
+      "walk_in =": "Chọn khách vãng lai hoặc thành viên tại địa phương. Nếu thành phố chưa có thành viên thì mọi đơn đều là vãng lai.",
+      "staff =": "Lấy đúng nhân viên của cửa hàng, chuẩn bị trọng số thanh toán và danh sách đơn.",
+      "items =": "Sinh dòng hàng rồi áp dụng quy tắc tính giá cho kênh POS.",
+      "null_time =": "Gắn cửa hàng, nhân viên và phương thức thanh toán, bỏ trống các mốc giao nhận không phát sinh.",
+      "status=pl.lit(\"completed\"),": "Đặt trạng thái hoàn tất, đồng nhất thời điểm tạo, thanh toán, xác nhận và hoàn thành. Trả kèm dòng hàng."
+    }
+  },
+  "datagen.oltp.reference._stores": {
+    "steps": {
+      "per_city = split_by_shares(preset.scale.stores, cities[\"share\"].to_list())": "Phân số cửa hàng theo thị phần từng thành phố. Trải các số thứ tự thành từng dòng và bỏ thành phố được phân 0 cửa hàng.",
+      "store_ids =": "Cấp khóa, ghép mã thành phố với số thứ tự rồi tạo tên, địa chỉ và số điện thoại mẫu."
+    }
+  },
+  "datagen.oltp.reference._staff_customers": {
+    "steps": {
+      "per_store = preset.pos.staff_per_store": "Tạo số nhân viên quy định cho mỗi cửa hàng, giữ mã địa điểm để liên kết.",
+      "customer_ids =": "Dành ID đầu cho nhân viên văn phòng, gán phần còn lại cho các nhân viên cửa hàng.",
+      "rows = pl.concat": "Gộp hai nhóm thành hồ sơ khách có vai trò nội bộ.",
+      "rows = rows.with_columns": "Gắn định danh công khai và trả thêm bảng phân công cùng ID nhân viên văn phòng."
+    }
+  },
+  "datagen.oltp.run._load": {
+    "steps": {
+      "started = time.monotonic()": "Đo thời gian nạp qua COPY. Đổi lỗi PostgreSQL thành LoadFailed có tên lô để xác định nơi dừng.",
+      "for table, rows": "Cộng số dòng của lô thành công vào từng bảng rồi ghi tổng số dòng và thời gian."
+    }
+  },
+  "datagen.oltp.run._rebuild": {
+    "steps": {
+      "for kind, group in groupby(rebuilds, key=lambda item: item.kind):": "Duyệt các nhóm lệnh khôi phục đã sắp thứ tự, bắt đầu bộ đếm mới theo loại đối tượng.",
+      "for item in group": "Dựng lại từng đối tượng. Khi lỗi, đưa tên và loại vào LoadFailed để truy ra ràng buộc hoặc chỉ mục có vấn đề.",
+      "log(": "Ghi số lượng và thời gian hoàn thành của nhóm."
+    }
+  },
+  "datagen.postgres.check_schema": {
+    "steps": {
+      "with connection.cursor() as cursor:": "Đọc metadata cột của cơ sở dữ liệu hiện tại trước khi ghi bất kỳ lô nào.",
+      "live =": "Tách các cột có thật và tập con bắt buộc do PostgreSQL không tự điền được.",
+      "declared =": "Chuyển khai báo trong SCHEMAS thành cùng dạng cặp bảng và cột.",
+      "problems =": "Tìm cả cột khai báo dư và cột bắt buộc còn thiếu. Gộp các sai lệch vào một lỗi SchemaMismatch."
+    }
+  },
+  "datagen.postgres.has_manual_orders": {
+    "summary": "Kiểm tra sự tồn tại của ít nhất một dòng orders có data_origin là manual trước khi sinh lịch sử."
+  },
+  "datagen.postgres.begin_bulk_load": {
+    "steps": {
+      "names = [f\"public.{table}\" for table in tables]": "Chỉ xét các bảng public được chọn, đặt giới hạn chờ khóa và bộ nhớ bảo trì trong giao dịch.",
+      "cursor.execute(_DROPPABLE, {\"tables\": names, \"foreign_key\": FOREIGN_KE": "Đọc từ catalog cả lệnh gỡ và lệnh dựng lại, sau đó gỡ các đối tượng đã chọn để giảm chi phí ghi.",
+      "rebuilds =": "Giữ lệnh khôi phục và xếp khóa ngoại sau cùng vì cần khóa được tham chiếu đã tồn tại. Rollback có thể hoàn tác việc gỡ."
+    }
+  },
+  "datagen.postgres.copy_tables": {
+    "steps": {
+      "counts = {}": "Duyệt thứ tự nạp để bảng được tham chiếu đi trước và bỏ qua lô thiếu hoặc rỗng.",
+      "columns =": "Dùng thứ tự cột của DataFrame để COPY từ luồng CSV. Lưu số dòng cho mỗi bảng trong giao dịch của bên gọi."
+    }
+  },
+  "datagen.verify.rules.expectations": {
+    "output": "Từ điển ánh xạ mã phép kiểm sang giá trị kỳ vọng.",
+    "steps": {
+      "theta = log_series_theta(preset.customers.purchase_frequen": "Suy ra tham số về số lần mua và độ dài lịch sử từ preset.",
+      "return {": "Tính giá trị kỳ vọng về tần suất mua, khoảng cách giữa hai đơn, độ tập trung sản phẩm và tác động của ngày khuyến mãi.",
+      "\"outcome.cod_share\": outcomes.cod_rate,": "Lấy các tỷ lệ kết quả đơn và coupon, chuẩn hóa trọng số đánh giá và thanh toán trước khi so với số đo."
+    }
+  },
+  "datagen.verify.rules.checks": {
+    "steps": {
+      "parameters = {": "Tạo tham số truy vấn từ mốc chốt, múi giờ, ngày khuyến mãi, ngưỡng coupon và thời gian giao.",
+      "expected =": "Với mỗi quy tắc, lấy số đo thực tế từ SQL và đưa cùng kỳ vọng vào check để kết luận theo ngưỡng."
+    }
+  },
+  "access_sync.sync_rls_rules": {
+    "steps": {
+      "from superset.connectors.sqla.models import RowLevelSecurityFilter": "Tìm các dataset cửa hàng cần lọc theo dòng. Ghi nhận tên các quy tắc còn hiệu lực trong lần đồng bộ này.",
+      "if tables:": "Tạo quy tắc Base với điều kiện luôn sai. Admin, bi_admin và vai trò có phạm vi cửa hàng nằm trong danh sách ngoại lệ.",
+      "for store_id, role": "Mỗi vai trò cửa hàng nhận một quy tắc Regular lọc đúng store_key, cùng nhóm store_scope.",
+      "for rule in session": "Gỡ các quy tắc do dự án quản lý đã mất phạm vi để quyền cũ không còn hiệu lực."
+    }
+  },
+  "access_sync.find_retail_dashboard": {
+    "steps": {
+      "from superset.models.dashboard import Dashboard": "Tra dashboard theo UUID ổn định của khóa dự án.",
+      "if dashboard is None": "Riêng sales có thể đã được tạo bằng UUID phiên bản cũ, nên tra thêm khóa cũ khi lần đầu không tìm thấy."
+    }
+  },
+  "access_sync.sync_dashboard_roles": {
+    "steps": {
+      "retired_dashboard = find_retail_dashboard(session, \"city\")": "Ẩn dashboard city đã ngừng dùng và bỏ danh sách vai trò của nó.",
+      "for key, required_roles": "Tra từng dashboard còn hoạt động rồi thay danh sách quyền xem bằng vai trò đã khai báo nếu dashboard tồn tại."
+    }
+  },
+  "access_sync.sync_access_controls": {
+    "output": "Số tài khoản theo từng kết quả, danh sách cửa hàng được quản lý và thời điểm đồng bộ.",
+    "steps": {
+      "entries = load_access_mapping()": "Đọc ánh xạ tài khoản BI, loại trường hợp trùng admin khởi tạo rồi tra danh tính nguồn và khả năng dùng SQL Lab.",
+      "target_by_username:": "Tính tập quyền đích cho mỗi tài khoản dựa trên vai trò nguồn và phạm vi cửa hàng. Quyền SQL Lab cần cả cấu hình lẫn quyền tương ứng.",
+      "business_roles =": "Tập hợp các vai trò cần thiết, tạo vai trò còn thiếu rồi cấp đúng danh sách quyền nghiệp vụ.",
+      "analyst_role =": "Tách quyền truy vấn SQL Lab. Yêu cầu Superset đã có vai trò Admin để cấu hình ngoại lệ cho bộ lọc dòng.",
+      "all_users =": "Xét cả tài khoản từng được quản lý để thu hồi quyền nếu đã bị gỡ khỏi ánh xạ. Bỏ qua admin khởi tạo.",
+      "for username in sorted": "So quyền hiện tại với đích, phân loại tài khoản thiếu, giữ nguyên, cấp, đổi hoặc thu hồi quyền.",
+      "sync_rls_rules(": "Cập nhật bộ lọc dòng và quyền dashboard, dọn vai trò cũ rồi flush. Giao dịch do hàm gọi xác nhận."
+    }
+  },
+  "access_sync.main": {
+    "steps": {
+      "from superset.app import create_app": "Mở app context của Superset để có phiên metadata và trình quản lý bảo mật.",
+      "result =": "Đồng bộ rồi commit trước khi trả báo cáo.",
+      "except BaseException": "Nếu một thao tác lỗi, rollback phiên và truyền lỗi cho tiến trình chạy đồng bộ."
+    }
+  },
+  "dashboard.layout": {
+    "output": "Cấu trúc position mô tả các thành phần và quan hệ cha con trên dashboard.",
+    "steps": {
+      "position = {": "Tạo cây bố cục v2 gồm gốc, lưới và tiêu đề.",
+      "position[\"GRID_ID\"][\"children\"].append(\"ROW-SCOPE\")": "Đặt khối Markdown giải thích phạm vi số liệu phía trên các biểu đồ.",
+      "if tabs:": "Nếu có tab, đặt hàng chung trước rồi tạo khung chứa các tab.",
+      "for tab_index": "Duyệt từng tab và đặt các hàng bên trong, giữ thứ tự biểu đồ xuyên suốt.",
+      "rows = rows if rows is not None else (charts[:4], charts[4:5], charts[": "Khi không chia tab, dùng hàng đã cấu hình hoặc chia danh sách biểu đồ theo bố cục mặc định."
+    }
+  },
+  "retail.within_history": {
+    "summary": "Bọc SQL hiện tại bằng truy vấn ngoài có điều kiện ngày theo cột thời gian của dataset. replace tạo bản định nghĩa mới và giữ các thuộc tính khác."
+  },
+  "retail.gold_publication_chart": {
+    "summary": "Lấy một dòng từ gold_publication để người đọc thấy ngày nghiệp vụ, lúc xác minh và trạng thái kỳ đang phục vụ BI."
+  },
+  "retail.bar": {
+    "summary": "Đặt loại biểu đồ cột, nhóm theo chiều được truyền và dùng chỉ số đã chọn để so sánh các nhóm."
+  },
+  "retail.trend": {
+    "summary": "Khi cần xếp chồng thì chọn cột, các trường hợp còn lại dùng đường. Chuyển danh sách chỉ số và tùy chọn xuống hàm cấu hình chung."
+  },
+  "retail.kpi": {
+    "summary": "Chọn thẻ big_number_total, chuyển chỉ số tổng hợp và dòng chú thích vào cấu hình biểu đồ."
+  },
+  "retail.kpi_trend": {
+    "summary": "Dùng thẻ big_number để biểu diễn chỉ số theo thời gian. Cách so với kỳ trước phụ thuộc các tùy chọn truyền vào."
+  },
+  "retail.heatmap": {
+    "summary": "Đặt hai chiều lên trục X và Y. Giá trị của metric quyết định màu tại từng giao điểm."
+  },
+  "retail.backlog_chart": {
+    "steps": {
+      "return trend(": "Xếp chồng ba nhóm tuổi đơn đang chờ từ dataset backlog.",
+      "filters=[{\"col\": \"stage\", \"op\": \"==\", \"val\": stage}, *full_weeks(\"back": "Lọc đúng công đoạn và tuần đầy đủ rồi tổng hợp theo tuần để tránh so sánh một tuần dở dang."
+    }
+  },
+  "sales.fingerprint": {
+    "steps": {
+      "definition = dict(tables=TABLES, columns=COLUMNS, metrics=": "Gộp bảng, cột, chỉ số và định nghĩa biểu đồ thành một cấu hình có thể so sánh.",
+      "return hashlib": "Sắp khóa khi chuyển sang JSON rồi lấy một phần SHA-256 làm dấu phiên bản của bộ tài nguyên."
+    }
+  },
+  "sql_lab.configure_trino_tls": {
+    "steps": {
+      "extra = json.loads(database.extra or \"{}\")": "Đọc cấu hình bổ sung của database trong Superset. Chỉ tạo các nhánh engine_params và connect_args khi chúng chưa có.",
+      "connect_args.update": "Ghép tùy chọn TLS của Trino và ghi lại JSON, giữ các thiết lập khác."
+    }
+  },
+  "sql_lab.sql_lab_permissions": {
+    "steps": {
+      "password = os.environ.get(\"TRINO_SQL_LAB_PASSWORD\")": "Kiểm tra cấu hình mật khẩu đọc riêng. Khi chưa thiết lập, trả danh sách rỗng để không cấp quyền SQL Lab.",
+      "database = session": "Tìm hoặc tạo bản ghi kết nối Trino trong Superset, dùng danh tính sql_lab_reader và schema Gold.",
+      "database.set_sqlalchemy_uri": "Bật SQL Lab và tắt các khả năng ghi, tải tệp lên hay mạo danh trong cấu hình kết nối. Áp dụng TLS trước khi flush.",
+      "permissions =": "Tìm cả quyền thao tác SQL Lab lẫn quyền truy cập đúng database. Thiếu bất kỳ quyền bắt buộc nào sẽ làm quá trình đồng bộ dừng lại."
+    }
+  },
+  "sync_dashboard.check_datasets": {
+    "steps": {
+      "connection = trino_connection()": "Mở một kết nối Trino và chạy SQL từng dataset với LIMIT 1 để phát hiện truy vấn không thực thi được.",
+      "finally:": "Luôn đóng kết nối. Kiểm tra này không yêu cầu phải có dòng kết quả và không đối soát số liệu."
+    }
+  },
+  "sync_dashboard.dashboard_filters": {
+    "steps": {
+      "filters = getattr(spec, \"filters\", ())": "Đọc bộ lọc của dashboard. Nếu chưa khai báo thì dùng bộ lọc ngày mặc định.",
+      "result =": "Tạo ID ổn định cho từng bộ lọc. Bỏ qua bộ chọn giá trị nếu không có dataset nguồn.",
+      "excluded =": "Ghép từng biểu đồ với định nghĩa, loại các biểu đồ ngoài phạm vi và gom cột ngày theo từng dataset.",
+      "if is_time_filter:": "Chỉ dựng bộ lọc thời gian khi có đích hợp lệ. Mỗi dataset được thêm đúng một lần.",
+      "cascade_parent_ids =": "Gắn quan hệ phụ thuộc nếu có bộ lọc cha rồi tạo bộ chọn theo cột và danh sách biểu đồ bị loại."
+    }
+  },
+  "sync_dashboard._is_repo_dataset": {
+    "summary": "Tách tên và phiên bản từ tên bảng. Chỉ nhận là dataset của dự án khi UUID tính lại từ hai thành phần này trùng UUID đang lưu."
+  },
+  "sync_dashboard._is_repo_chart": {
+    "summary": "Đọc phiên bản từ tên nguồn dữ liệu. So UUID của biểu đồ với các UUID có thể tạo từ phiên bản đó và khóa biểu đồ đã biết."
+  },
+  "sync_dashboard.cleanup_stale_assets": {
+    "steps": {
+      "from superset.connectors.sqla.models import RowLevelSecuri": "Liệt kê toàn bộ dashboard và bảo vệ các biểu đồ còn được bất kỳ dashboard nào tham chiếu.",
+      "protected_dataset_ids =": "Thu thập khóa biểu đồ hiện tại và lịch sử để phân biệt tài nguyên của dự án với biểu đồ người dùng tạo.",
+      "removed_charts =": "Chỉ xóa biểu đồ đã nhận diện thuộc dự án và không còn trong danh sách được bảo vệ.",
+      "for chart in session.query(Slice).all():": "Sau flush, giữ lại các dataset vẫn được biểu đồ hoặc bộ lọc trực tiếp sử dụng.",
+      "stale_tables =": "Chọn bảng cũ theo cả điều kiện hết tham chiếu và UUID khớp định nghĩa của dự án.",
+      "stale_table_ids =": "Gỡ liên kết bộ lọc dòng khỏi dataset cũ trước khi xóa dataset và trả số lượng đã dọn."
+    }
+  },
+  "platform_app.access_admin.audit.Audit.lock": {
+    "steps": {
+      "self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)": "Tạo thư mục chỉ chủ sở hữu được truy cập, mở tệp khóa cùng nhật ký.",
+      "fcntl.flock(handle, fcntl.LOCK_EX)": "Giữ khóa độc quyền trong suốt phần việc ở yield, luôn nhả khóa khi thoát để hai thao tác không ghi đè trạng thái nhau."
+    }
+  },
+  "platform_app.access_admin.polaris.PolarisAccess.assigned": {
+    "steps": {
+      "collections = {": "Ánh xạ mỗi loại liên kết sang nhóm đối tượng nguồn, trường lưu quan hệ và tập đích hợp lệ.",
+      "source, field, targets": "Tra đối tượng trong ảnh trạng thái. Với quyền cụ thể, chọn danh sách quyền theo cấp catalog, namespace hay bảng.",
+      "if item is None": "Từ chối nguồn hoặc đích không tồn tại. Với phạm vi nhỏ hơn catalog, kiểm tra thêm tài nguyên thực ở Polaris.",
+      "expected = self.grant": "So cả quyền và phạm vi với từng grant. Với liên kết vai trò, kiểm tra trực tiếp tên đích có trong danh sách hay chưa."
+    }
+  },
+  "platform_app.access_admin.polaris.PolarisAccess.validate_create": {
+    "steps": {
+      "if change.kind not in {\"principal\", \"principal_role\", \"cat": "Giới hạn loại tài nguyên được tạo và bảo vệ tên của danh tính quản trị.",
+      "if change.kind == \"catalog\" and change.name != self.settings.polaris_c": "Chỉ chấp nhận catalog trùng cấu hình nền tảng. Muốn tạo catalog role thì catalog phải tồn tại trước."
+    }
+  },
+  "platform_app.access_admin.polaris.PolarisAccess.create": {
+    "steps": {
+      "if change.kind == \"principal\":": "Với principal, chuẩn bị thư mục riêng và thử ghi đồng bộ để phát hiện lỗi lưu trữ trước khi gọi hệ thống bên ngoài.",
+      "response = self.client.call": "Yêu cầu Polaris tạo principal, kiểm tra đủ hai trường xác thực rồi lưu vào tệp riêng trước khi trả kết quả.",
+      "if change.kind in": "Với vai trò, chọn endpoint và tên trường tương ứng với principal role hoặc catalog role.",
+      "self.client.call(": "Với catalog, thiết lập kiểu INTERNAL, vị trí warehouse, phạm vi bucket và endpoint S3, STS trỏ tới MinIO."
+    }
+  },
+  "platform_app.access_admin.polaris.PolarisAccess._mutation_item": {
+    "summary": "Catalog dùng bản chi tiết nếu tồn tại. Với principal hoặc role, chọn đúng bộ sưu tập rồi tra tài nguyên theo tên."
+  },
+  "platform_app.access_admin.polaris.PolarisAccess.validate_mutation": {
+    "steps": {
+      "self._validated = self._deleted_principal = None": "Xóa kết quả kiểm tra cũ, sao chép yêu cầu rồi kiểm tra loại thao tác, tên và giới hạn quản trị.",
+      "if any(self._reserved_property": "Từ chối chỉnh thuộc tính dành riêng. Đọc phiên bản hiện tại và báo lỗi nếu tài nguyên đã biến mất.",
+      "if change.operation == \"delete\"": "Trước khi xóa, xác nhận không còn phụ thuộc và lưu dấu yêu cầu đã qua kiểm tra, không tạo phần thân cập nhật.",
+      "version = item.get": "Cập nhật cần entityVersion là số nguyên hợp lệ để nhận biết phiên bản đã thay đổi.",
+      "properties =": "Giữ thuộc tính hệ thống, ghép các giá trị người dùng gửi và lưu một bản đối chiếu để kiểm lại trước khi ghi."
+    }
+  },
+  "platform_app.access_admin.polaris.PolarisAccess._validate_delete_dependencies": {
+    "steps": {
+      "path = self._mutation_path(change)": "Xác định đường dẫn tài nguyên và dùng cùng một điều kiện dừng khi còn bất kỳ phụ thuộc nào.",
+      "if change.kind == \"principal\":": "Principal phải hết vai trò. Với principal role, kiểm tra cả principal đang gắn lẫn các catalog role ở từng catalog.",
+      "elif change.kind == \"catalog_role\":": "Catalog role phải được gỡ khỏi các principal role và không còn grant.",
+      "namespaces =": "Catalog phải rỗng, kể cả trường hợp còn trang kết quả namespace chưa xem.",
+      "for role in roles": "Chỉ bỏ qua vai trò quản trị mặc định, liên kết service_admin và hai quyền mặc định đã liệt kê. Các quyền bổ sung vẫn chặn xóa."
+    }
+  },
+  "platform_app.access_admin.polaris.PolarisAccess._validate_delete_dependencies.require_empty": {
+    "summary": "Nếu còn dữ liệu, quyền, liên kết hoặc dấu hiệu có trang tiếp theo thì trả lỗi 409 để người vận hành gỡ phụ thuộc trước."
+  },
+  "platform_app.access_admin.polaris.PolarisAccess.mutate": {
+    "steps": {
+      "validated, self._validated = self._validated, None": "Lấy kết quả kiểm tra đúng một lần rồi xóa khỏi phiên. Yêu cầu chưa được xác thực bị từ chối.",
+      "expected, issued, body": "Đối chiếu yêu cầu, đối tượng payload, nội dung và kiểu phiên bản với bản đã kiểm để tránh ghi một thay đổi khác.",
+      "path = self._mutation_path": "Gửi PUT cho cập nhật hoặc DELETE cho xóa. Ghi nhớ principal vừa xóa để xác minh trước khi dọn tệp liên quan."
+    }
+  },
+  "platform_app.access_admin.polaris.PolarisAccess.saved_credentials": {
+    "steps": {
+      "if not editable_name(name) or name == self.settings.polaris_client_id:": "Từ chối tên được bảo vệ. Tra tệp đã lưu và dừng nếu thiếu thay vì tạo lại danh tính.",
+      "principal = self.client": "So client ID trong tệp với principal hiện tại. Thử lấy token thành công rồi mới cho dùng thông tin đó."
+    }
+  },
+  "platform_app.access_admin.service.polaris": {
+    "steps": {
+      "try:": "Khởi tạo backend bằng cấu hình quản trị. Khi không mở được phiên, chuyển lỗi sang thông báo ở mức ứng dụng.",
+      "yield backend": "Cho phép dùng cùng backend trong khối with và luôn đóng kết nối ở finally."
+    }
+  },
+  "platform_app.access_admin.service.change_binding": {
+    "steps": {
+      "def write():": "Trong thao tác được ghi nhật ký, đọc trạng thái mới nhất rồi chỉ gọi thay đổi khi quyền hiện tại khác yêu cầu.",
+      "return audited": "Chọn hành động grant hoặc revoke và để audited quản lý việc ghi nhận kết quả."
+    }
+  },
+  "platform_app.access_admin.service.create_resource": {
+    "steps": {
+      "def write():": "Chuẩn bị thao tác đọc lại hiện trạng, kiểm tra trùng rồi tạo tài nguyên.",
+      "return audited": "Chuyển hàm write vào audited để gắn kết quả với người thực hiện và mã thao tác."
+    }
+  },
+  "platform_app.access_admin.service.create_resource.write": {
+    "steps": {
+      "state = snapshot(backend)": "Lấy trạng thái và kiểm tra điều kiện tạo theo từng loại tài nguyên.",
+      "if backend.exists": "Từ chối ghi đè nếu tên đã có. Chỉ gửi lệnh tạo sau khi vượt qua kiểm tra này."
+    }
+  },
+  "platform_app.access_admin.service.mutate_resource": {
+    "steps": {
+      "def write():": "Gói bước xác thực, kiểm tra phụ thuộc và thực thi thay đổi trong hàm write.",
+      "return audited": "Ghi nhận đúng thao tác update hoặc delete cùng danh tính người thực hiện."
+    }
+  },
+  "platform_app.access_admin.service.mutate_resource.write": {
+    "steps": {
+      "payload = backend.validate_mutation(change, snapshot(backend))": "Dùng trạng thái mới để xác thực thay đổi. Chạy kiểm tra bổ sung nếu bên gọi có cung cấp.",
+      "backend.mutate": "Sau khi gửi thay đổi, riêng thao tác xóa principal cần đọc lại trạng thái và xác nhận hoàn tất trước khi báo thành công."
+    }
+  },
+  "platform_app.access_admin.workloads.ExporterClient.snapshot": {
+    "summary": "Gửi GET tới dịch vụ xuất thông tin xác thực với danh tính người thao tác để đọc trạng thái hiện hành của các workload."
+  },
+  "platform_app.access_admin.workloads.ExporterClient.apply": {
+    "summary": "Gửi POST kèm nội dung thay đổi và người thực hiện tới cùng endpoint quản lý workload."
+  },
+  "platform_app.access_admin.workloads.assign_workload": {
+    "steps": {
+      "exporter = exporter or ExporterClient()": "Chọn client, tạo mã thao tác và phần nhật ký gồm người thực hiện, hành động cùng đối tượng đích.",
+      "with audit.lock": "Khóa nhật ký. Khi gán principal, xác thực tệp đã lưu và gửi dấu nhận diện để bên xuất phát hiện nguồn đã đổi.",
+      "audit.append({**record, \"status\": \"started\"})": "Ghi trạng thái bắt đầu, gửi yêu cầu rồi chỉ nhận kết quả verified hoặc noop là đã rõ kết quả.",
+      "except AppError": "Phân biệt yêu cầu bị từ chối với thao tác chưa xác minh được. Ghi kết quả tương ứng và truyền lỗi lên.",
+      "audit.append({**record, \"status\": result[\"status\"]})": "Trả mã thao tác khi đã ghi kết quả. Nếu không ghi được nhật ký, yêu cầu kiểm tra lại trạng thái trước khi tiếp tục."
+    }
+  },
+  "platform_app.access_admin.workloads.guard_principal_delete": {
+    "steps": {
+      "state = (exporter or ExporterClient()).snapshot(actor)": "Lấy trạng thái các workload và xét cả tệp đang tồn tại nhưng chưa được cấu hình đầy đủ.",
+      "if bound:": "Chặn xóa nếu có workload đang trỏ tới tên principal. Không còn tệp nào thì kết thúc kiểm tra.",
+      "if any(not row": "Nếu còn tệp chưa xác định được client ID thì không đủ căn cứ cho phép xóa.",
+      "if backend is None": "Tra client ID hiện tại từ Polaris. Từ chối khi chưa xác minh được hoặc khi ID vẫn còn xuất hiện trong một tệp đang dùng."
+    }
+  },
+  "platform_app.credential_export.app.create_app.authorized": {
+    "steps": {
+      "try:": "Kiểm tra định dạng Bearer và xác thực token với phương thức, đường dẫn cùng nội dung yêu cầu.",
+      "except Exception": "Trả lỗi 401 chung khi xác thực thất bại để tránh lộ chi tiết nội bộ."
+    }
+  },
+  "platform_app.credential_export.app.create_app.snapshot": {
+    "summary": "Xác thực người gọi trước khi lấy trạng thái và mã phiên bản từ kho cấp phát."
+  },
+  "platform_app.credential_export.app.create_app.apply": {
+    "steps": {
+      "try:": "Đọc JSON. Dữ liệu không phân tích được sẽ dừng ở lỗi 400.",
+      "actor = await": "Xác thực người thao tác với chính payload này, sau đó kiểm tra các trường theo Assignment. Sai cấu trúc trả lỗi 422.",
+      "return store.apply": "Chỉ chuyển yêu cầu đã hợp lệ và người thực hiện xuống tầng lưu trữ."
+    }
+  },
+  "platform_app.credential_export.storage.ExportStore._preflight": {
+    "steps": {
+      "for path in [self.settings.sources_dir, self.settings.outp": "Kiểm tra đường dẫn của thư mục nguồn, đầu ra, trạng thái, manifest và nhật ký.",
+      "for name in self.workloads": "Duyệt từng dịch vụ để kiểm tra cả thư mục riêng lẫn tệp clients.env trước khi đọc hoặc ghi."
+    }
+  },
+  "platform_app.credential_export.storage.ExportStore._source": {
+    "steps": {
+      "if not editable_name(name):": "Giới hạn tên được phép dùng và kiểm tra nguồn là tệp thông thường có quyền 0600.",
+      "value = read_json": "Đọc JSON dạng đối tượng. Kiểm tra cả hai trường xác thực là chuỗi in được, có nội dung và trong giới hạn độ dài."
+    }
+  },
+  "platform_app.credential_export.storage.ExportStore._snapshot": {
+    "output": "Mã phiên bản và danh sách trạng thái workload, không trả client secret.",
+    "steps": {
+      "self._preflight()": "Kiểm tra nơi lưu, đọc manifest và tạo vùng dữ liệu nội bộ dùng để tính phiên bản.",
+      "for name, spec": "Đọc metadata từng tệp cùng thư mục và tính dấu nhận diện nội dung. Nếu không đọc được các biến, giữ thông tin tệp để người dùng biết nó tồn tại.",
+      "client_id = values": "Chỉ nhận nguồn là Console khi nội dung, client ID và thông tin principal khớp manifest.",
+      "elif metadata and client_id": "Với tệp bên ngoài, thử đối chiếu với các nguồn hợp lệ để nhận diện principal nếu đủ thông tin.",
+      "permission_ok =": "Kiểm tra loại tệp, quyền, UID và GID rồi chỉ đưa các thuộc tính trạng thái cần hiển thị vào kết quả.",
+      "return {'revision'": "Tính revision từ phần nội bộ để phát hiện thay đổi giữa lúc xem và lúc ghi."
+    }
+  },
+  "platform_app.credential_export.storage.ExportStore.snapshot": {
+    "steps": {
+      "try:": "Kiểm tra đường dẫn và giữ khóa nhật ký trong suốt lúc đọc trạng thái.",
+      "except Exception": "Khi trạng thái không thể đọc tin cậy, trả lỗi dịch vụ 503."
+    }
+  },
+  "platform_app.credential_export.storage.ExportStore.apply": {
+    "steps": {
+      "record = dict(operation_id=uuid.uuid4().hex, actor=str(act": "Tạo mã thao tác cho nhật ký, kiểm tra đường dẫn và khóa trước khi so sánh phiên bản người dùng đã thấy.",
+      "if before[": "Từ chối nếu trạng thái vừa thay đổi. Xác định đường dẫn đích, cấu hình dịch vụ và manifest hiện tại.",
+      "if assignment.action == 'assign':": "Khi gán, đối chiếu dấu nhận diện nguồn với yêu cầu rồi dựng đúng tên biến của dịch vụ đích.",
+      "same_credentials =": "Kiểm tra nội dung hiện tại có thể giữ nguyên hay không. Nếu phải thay tệp đã có, yêu cầu xác nhận rõ ràng.",
+      "self.audit.append({**record, 'status': 'started'})": "Ghi mốc bắt đầu rồi tạo thư mục và thay tệp khi cần. Đặt đúng chủ sở hữu và quyền cho cả tệp và thư mục.",
+      "with path.open('rb') as handle:": "Đồng bộ tệp xuống đĩa và lưu quan hệ principal, client ID, dấu nhận diện vào manifest.",
+      "noop = not path.exists() and assignment.workload not in manifest": "Khi thu hồi, bỏ tệp và mục tương ứng. Nếu cả hai đều đã vắng mặt thì đánh dấu noop.",
+      "atomic_private(self.manifest": "Ghi manifest rồi đọc lại để kiểm tra nội dung và quyền khi gán, hoặc xác nhận cả dấu vết lẫn tệp đã được gỡ khi thu hồi.",
+      "status = 'noop'": "Ghi kết quả xác minh, trả trạng thái mới và nhắc tải lại dịch vụ. Các lỗi từ chối có mã cụ thể được giữ nguyên.",
+      "if started:": "Nếu lỗi bất ngờ sau khi bắt đầu ghi, cố ghi trạng thái unknown và yêu cầu kiểm tra thực tế trước khi thử lại."
+    }
+  },
+  "platform_app.provisioning.admin.initialize_source": {
+    "steps": {
+      "url = make_url(database_url)": "Xác nhận URL PostgreSQL rồi mở kết nối điều phối và engine cho ORM.",
+      "with connection.cursor": "Lấy advisory lock để các lần bootstrap không cùng tạo schema. Chỉ chạy DDL khi chưa có bảng, dừng nếu schema cũ thiếu bảng.",
+      "factory =": "Trong một giao dịch, chuẩn bị tài khoản khởi tạo và tài khoản riêng cho kịch bản nếu có cấu hình.",
+      "finally:": "Đóng kết nối giữ khóa và giải phóng engine kể cả khi khởi tạo thất bại."
+    }
+  },
+  "platform_app.provisioning.admin.seed_scenario_admin": {
+    "steps": {
+      "if not settings.admin_email or not settings.admin_password:": "Bỏ qua khi thiếu cấu hình kịch bản. Từ chối email trùng với quản trị viên khởi tạo.",
+      "seed_admin_account(": "Dùng lại hàm seed để giữ nguyên tài khoản quản trị đã tồn tại."
+    }
+  },
+  "platform_app.provisioning.admin.prepare_storage": {
+    "steps": {
+      "uid, gid = int(os.environ.get(\"PLATFORM_APP_UID\", \"1000\"))": "Đọc UID, GID của tiến trình đích và từ chối chạy ứng dụng với UID root.",
+      "for path in": "Kiểm tra đường dẫn, tạo thư mục riêng và đặt đúng chủ sở hữu.",
+      "key_file =": "Chỉ sinh khóa ký mới khi chưa có tệp. Dừng nếu khóa đang có không hợp lệ để tránh tự ý thay đổi khóa.",
+      "os.setgroups": "Bỏ các nhóm bổ sung rồi chuyển GID và UID trước khi chạy phần khởi tạo còn lại."
+    }
+  },
+  "platform_app.provisioning.admin.main": {
+    "steps": {
+      "prepare_storage()": "Chuẩn bị nơi lưu rồi xác định đường dẫn database/schema.sql từ vị trí module.",
+      "if schema_path is None": "Dừng khi thiếu DDL. Nếu có, khởi tạo nguồn với cấu hình hiện tại và giữ tài khoản sẵn có."
+    }
+  },
+  "platform_app.provisioning.state.atomic_private": {
+    "steps": {
+      "path = Path(path)": "Từ chối đích là liên kết tượng trưng và chuẩn bị thư mục riêng.",
+      "with tempfile.NamedTemporaryFile": "Ghi nội dung vào tệp tạm cùng thư mục, flush, đồng bộ và đặt quyền 0600 cùng chủ sở hữu nếu chỉ định.",
+      "os.replace": "Thay tệp đích bằng thao tác nguyên tử rồi đồng bộ thư mục để ghi nhận tên tệp mới.",
+      "if temporary and": "Luôn dọn tệp tạm còn sót sau lỗi."
+    }
+  },
+  "platform_app.provisioning.state.save_json": {
+    "summary": "Tuần tự hóa dữ liệu với thứ tự khóa ổn định, giao việc thay tệp và đặt quyền cho atomic_private."
+  },
+  "platform_app.provisioning.state.export_credentials": {
+    "steps": {
+      "directory = private_directory(output[\"directory\"])": "Xác định đích clients.env và ánh xạ tên biến theo dịch vụ sử dụng.",
+      "if path.exists": "Kiểm tra thông tin đã lưu, dừng khi khác nguồn. Nếu khớp, sửa lại quyền và chủ sở hữu.",
+      "content =": "Với tệp chưa có, đặt giá trị trong cú pháp shell an toàn rồi ghi nguyên tử. Đặt chủ sở hữu cho thư mục."
+    }
+  },
+  "platform_app.provisioning.trino.main": {
+    "steps": {
+      "lines = []": "Khai báo các danh tính Trino riêng cho đọc BI, dbt và bảo trì.",
+      "if sql_lab_password": "Chỉ thêm danh tính SQL Lab khi có cấu hình riêng, từ chối mật khẩu trùng với dịch vụ khác.",
+      "for user, variable": "Yêu cầu mật khẩu có giá trị và tạo từng dòng thông tin xác thực với salt ngẫu nhiên.",
+      "atomic_private(": "Ghi kho xác thực với quyền riêng, chuẩn bị chứng chỉ và đặt chủ sở hữu cho tiến trình Trino."
+    }
+  },
+  "platform_app.ui.access_client.AccessSession.login": {
+    "summary": "Đăng nhập qua client của phiên hiện tại, giữ tên cookie CSRF do máy chủ trả về để các lệnh ghi sau đó lấy đúng token."
+  },
+  "platform_app.ui.access_client.clear_session": {
+    "steps": {
+      "session = st.session_state.pop(SESSION, None)": "Lấy phiên ra khỏi bộ nhớ Streamlit, đóng kết nối nếu có.",
+      "for key in SESSION_KEYS": "Dọn trạng thái gắn với người đăng nhập cũ để lần đăng nhập sau không dùng lại dữ liệu đã tải."
+    }
+  },
+  "platform_app.ui.scenarios.flows.delivered": {
+    "summary": "Mua một đơn thanh toán khi nhận hàng rồi chuyển mã đơn vừa tạo sang chuỗi bàn giao, giao thành công và xác nhận đã nhận."
+  },
+  "platform_app.ui.scenarios.flows.failed_delivery": {
+    "steps": {
+      "order_number = buy(ctx, \"cod\")[\"order_number\"]": "Tạo đơn COD, điều phối giao và chuẩn bị lý do thất bại.",
+      "for attempt": "Gửi ba lần báo giao không thành công với khóa riêng. Hai lần đầu đơn vẫn shipping, lần thứ ba phải chuyển sang failed_delivery."
+    }
+  },
+  "platform_app.ui.scenarios.flows.cancelled": {
+    "summary": "Đặt đơn VietQR rồi gửi yêu cầu hủy từ phiên khách với khóa chống lặp. Kiểm tra API trả trạng thái cancelled."
+  },
+  "platform_app.ui.scenarios.flows.review": {
+    "steps": {
+      "order = buy(ctx, \"cod\")": "Hoàn tất đơn COD trước khi lấy mã công khai của dòng hàng đầu tiên.",
+      "path =": "Gửi đánh giá 3–5 sao cho đúng dòng hàng và kiểm tra trạng thái approved."
+    }
+  },
+  "platform_app.ui.scenarios.flows.return_refund": {
+    "steps": {
+      "order = buy(ctx, \"cod\")": "Mua và nhận đơn COD. Chọn toàn bộ số lượng ở dòng đầu để tạo yêu cầu trả hàng kèm thông tin hoàn tiền mô phỏng.",
+      "path =": "Gửi yêu cầu từ phiên khách, kiểm tra trạng thái chờ duyệt và lưu mã yêu cầu để truy vết.",
+      "admin_path =": "Đổi sang phiên quản trị để duyệt và xác nhận đã nhận lại hàng.",
+      "inspect =": "Đánh dấu từng dòng đã kiểm đạt, yêu cầu xử lý và kiểm tra trạng thái completed. Bước này xác nhận phản hồi API."
+    }
+  },
+  "platform_app.ui.scenarios.flows.coupon": {
+    "steps": {
+      "if \"coupon_code\" not in ctx.run_state:": "Nếu lần chạy chưa có mã thì dùng phiên quản trị tạo mã giảm 10% đang hiệu lực, lưu lại để dùng cho các lượt tiếp theo.",
+      "ctx.checkpoint": "Ghi mã vào tiến độ và mua một đơn COD có áp dụng mã đó."
+    }
+  },
+  "platform_app.ui.scenarios.flows.store_stock": {
+    "steps": {
+      "for store in stores:": "Duyệt từng cửa hàng, dùng API POS tìm theo SKU.",
+      "for item in": "Trả ngay cửa hàng và dòng hàng đầu tiên khớp SKU và đủ số lượng. Không tìm thấy thì trả None."
+    }
+  },
+  "platform_app.ui.scenarios.flows.pos": {
+    "steps": {
+      "quantity = ctx.config.quantity": "Lấy danh sách cửa hàng từ các thành phố có điểm bán và xáo thứ tự.",
+      "for _ in range": "Thử tối đa ba lần chọn biến thể và tra tồn tại cửa hàng. Nếu thiếu thì dừng trước khi tạo giao dịch.",
+      "store, item =": "Lưu SKU và tính tiền mặt nhận từ khách theo giá ở đúng cửa hàng và số lượng.",
+      "sale =": "Tạo giao dịch POS, yêu cầu trạng thái completed rồi lưu mã đơn và tổng tiền thực tế."
+    }
+  },
+  "platform_app.ui.scenarios.steps.Attempt.call": {
+    "summary": "Lưu đường dẫn hiện tại làm mốc tiến độ rồi gửi yêu cầu bằng phiên khách, kèm khóa chống lặp nếu có và tên cookie CSRF."
+  },
+  "platform_app.ui.scenarios.steps.Attempt.admin_call": {
+    "summary": "Gắn nhãn admin trong mốc tiến độ và gửi bằng phiên quản trị riêng để kịch bản có thể đổi vai mà giữ nguyên phiên khách."
+  },
+  "platform_app.ui.scenarios.steps.admin_login": {
+    "summary": "Gửi yêu cầu đăng nhập cho admin mô phỏng. Nếu phản hồi không cấp cookie CSRF thì dừng trước khi gọi các thao tác ghi."
+  },
+  "platform_app.ui.scenarios.steps.register_and_login": {
+    "steps": {
+      "password = secrets.token_urlsafe(32)": "Tạo mật khẩu ngẫu nhiên cho email của lượt mô phỏng, đăng ký rồi đăng nhập bằng cùng thông tin.",
+      "if not ctx.customer": "Dừng nếu thiếu cookie CSRF vì các yêu cầu thay đổi giỏ hàng và đơn hàng cần cookie này."
+    }
+  },
+  "platform_app.ui.scenarios.steps.pick_variant": {
+    "steps": {
+      "slugs, cursor = [], None": "Duyệt tối đa 20 trang sản phẩm còn hàng theo con trỏ, dừng sớm nếu hết trang.",
+      "ctx.rng.shuffle": "Xáo danh sách sản phẩm và tải chi tiết từng sản phẩm để kiểm tra ở cấp biến thể.",
+      "for variant in": "Chỉ chọn ngẫu nhiên trong các SKU đang còn hàng và đủ lượng mua. Nếu không có ứng viên hợp lệ thì báo lỗi kịch bản."
+    }
+  },
+  "platform_app.ui.scenarios.steps.dispatch": {
+    "steps": {
+      "staff = []": "Lọc nhân viên giao đang hoạt động qua phiên quản trị và dừng nếu danh sách rỗng.",
+      "path =": "Chọn một nhân viên, gửi lệnh bàn giao với khóa riêng và xác nhận đơn chuyển sang shipping."
+    }
+  },
+  "platform_app.ui.scenarios.steps.deliver": {
+    "steps": {
+      "dispatch(ctx, order_number)": "Bàn giao đơn cho nhân viên rồi dùng quyền quản trị xác nhận giao.",
+      "expect(ctx.call(\"POST\", f\"/orders/{order}/complete\", key=ctx.key(\"cmpl": "Chuyển về phiên khách để xác nhận nhận hàng và kiểm tra trạng thái completed."
+    }
+  },
+  "platform_app.ui.scenarios.store.ScenarioStore.lock": {
+    "steps": {
+      "self.root.mkdir(parents=True, exist_ok=True)": "Mở tệp khóa riêng cho thực thi hoặc cho trạng thái. Khóa thực thi báo bận ngay, khóa trạng thái chờ đến lượt.",
+      "try:": "Giữ khóa khi bên gọi xử lý công việc và nhả trong finally kể cả khi có ngoại lệ."
+    }
+  },
+  "platform_app.ui.scenarios.store.ScenarioStore.read": {
+    "summary": "Nạp JSON theo mã chạy và kiểm tra mã trong bản ghi trùng với tên đích để tránh xử lý nhầm kịch bản."
+  },
+  "platform_app.ui.scenarios.store.ScenarioStore.write": {
+    "summary": "Chọn đường dẫn từ run_id của bản ghi rồi dùng hàm ghi JSON chung để lưu tiến độ."
+  },
+  "platform_app.ui.scenarios.store.ScenarioStore.reconcile": {
+    "steps": {
+      "with self.lock():": "Giữ khóa và dò các lượt đang hoạt động nhưng không còn tìm thấy đúng tiến trình thực thi.",
+      "record.update(": "Đánh dấu unknown cho lần chạy và lượt đang dở vì chưa biết yêu cầu giao dịch đã thành công hay chưa, sau đó lưu lại."
+    }
+  },
+  "platform_app.ui.scenarios.store.ScenarioStore.start": {
+    "steps": {
+      "if config.scenario in ADMIN_SCENARIOS and not (settings.ad": "Kiểm tra cấu hình đăng nhập của những kịch bản cần quyền quản trị.",
+      "self.reconcile": "Đối chiếu tiến trình cũ rồi kiểm tra dưới khóa để chỉ cho một lần chạy hoạt động.",
+      "record = dict": "Cấp run_id, chụp cấu hình và lưu bản ghi queued trước khi gọi tiến trình bên ngoài.",
+      "record[\"pid\"] = int(self.launcher(self.root, record[\"run_id\"]))": "Khởi chạy worker và kiểm tra PID. Nếu khởi động lỗi thì lưu trạng thái failed cùng thời gian kết thúc.",
+      "self.write(record)": "Ghi lại PID để đúng tiến trình có thể nhận lần chạy và trả bản ghi cho giao diện."
+    }
+  },
+  "platform_app.ui.scenarios.store.ScenarioStore.claim": {
+    "steps": {
+      "with self.lock():": "Khóa kho và đọc lại bản ghi. Chỉ tiến trình có đúng PID mới được nhận một lần chạy đang chờ.",
+      "record.update": "Chuyển sang running, ghi giờ bắt đầu và lưu trước khi xử lý giao dịch."
+    }
+  },
+  "platform_app.ui.scenarios.store.ScenarioStore.update": {
+    "steps": {
+      "with self.lock():": "Kiểm tra lần chạy còn running và thuộc đúng tiến trình hiện tại trong lúc giữ khóa.",
+      "change(record)": "Áp dụng hàm thay đổi lên bản mới nhất, lưu và trả tiến độ mới."
+    }
+  },
+  "platform_app.ui.scenarios.store.ScenarioStore.stop": {
+    "summary": "Khi lần chạy còn hoạt động, bật cờ stop_requested. Worker đọc cờ giữa các lượt để tránh cắt ngang một giao dịch."
+  },
+  "platform_app.ui.scenarios.worker.run": {
+    "output": "Mã thoát 0 khi toàn bộ lượt thành công, 1 cho các kết quả còn lại.",
+    "steps": {
+      "store = ScenarioStore(root)": "Giữ khóa thực thi và nhận đúng lần chạy. Nạp cấu hình, chọn kịch bản và chuẩn bị trạng thái chung.",
+      "factory =": "Tạo client HTTP theo đích và thời gian chờ của lần chạy. Các kịch bản cần admin phải đăng nhập trước, lỗi thì đánh dấu thất bại.",
+      "for index in range": "Kiểm tra cờ dừng ở đầu mỗi lượt, tạo khóa chống lặp theo run_id và số lượt, lưu mốc bắt đầu.",
+      "with factory() as client": "Chạy kịch bản trong phiên khách riêng. Phân biệt lỗi có kết luận với giao dịch chưa rõ kết quả.",
+      "checkpoint(finished_at": "Kết thúc lượt và đọc lại trạng thái. Dừng nếu kết quả chưa rõ, còn lại chờ khoảng nghỉ có kiểm tra cờ dừng.",
+      "finally:": "Đóng phiên admin và tổng hợp kết quả theo ưu tiên chưa rõ, dừng, thành công, thành công một phần hoặc thất bại.",
+      "except Exception:": "Nếu worker gặp lỗi sau khi nhận việc, cố đánh dấu unknown để người vận hành kiểm tra trước khi chạy lại."
+    }
+  },
+  "platform_app.ui.scenarios.worker.run.mark_unknown": {
+    "steps": {
+      "row.update(": "Ghi nhận thời điểm dừng bất thường và yêu cầu kiểm tra lại kết quả.",
+      "if row[": "Nếu lượt cuối vẫn đang chạy thì cũng đánh dấu unknown, giữ nguyên các lượt đã có kết quả trước đó."
+    }
+  },
+  "platform_app.ui.views.access._login": {
+    "steps": {
+      "session = None": "Mở phiên quản trị riêng, đăng nhập và chỉ thay phiên cũ sau khi lấy được danh tính mới.",
+      "except AccessUIError": "Đóng phiên vừa tạo khi gặp lỗi, hiển thị lỗi xác thực hoặc thông báo cấu hình tương ứng.",
+      "finally:": "Xóa mật khẩu khỏi trạng thái biểu mẫu sau mọi lần gửi."
+    }
+  },
+  "platform_app.ui.views.access._apply": {
+    "steps": {
+      "try:": "Gửi thay đổi liên kết vai trò tới API và lưu trạng thái cùng mã thao tác cho lần vẽ giao diện tiếp theo.",
+      "except AccessUIError": "Lưu thông báo lỗi. Xóa phiên khi bị từ chối do xác thực hoặc quyền truy cập.",
+      "st.session_state.pop(\"access_polaris\", None)": "Bỏ ảnh trạng thái cũ và chạy lại giao diện để tra quyền hiện tại."
+    }
+  },
+  "platform_app.ui.views.access_create.submit": {
+    "steps": {
+      "try:": "Gửi yêu cầu tạo, lưu mã thao tác và giữ thông tin cấp lần đầu trong phiên nếu kết quả có trả về.",
+      "except AccessUIError": "Hiện lỗi và xóa phiên không còn quyền. Luôn bỏ trạng thái Polaris đã lưu để lần đọc tiếp lấy dữ liệu mới."
+    }
+  },
+  "platform_app.ui.views.access_create._create_polaris": {
+    "summary": "Lấy loại và tên đối tượng từ biểu mẫu. Chỉ gửi thêm bucket khi tạo catalog rồi chuyển payload cho submit."
+  },
+  "platform_app.ui.views.access_create.polaris": {
+    "steps": {
+      "if section in {\"all\", \"create\"}:": "Hiện biểu mẫu tạo tài nguyên theo mục người dùng đã chọn.",
+      "if section == \"create\"": "Dừng khi chỉ hiển thị phần tạo. Nếu có principal và đang mở phần phù hợp, cho phép yêu cầu lấy lại thông tin đã lưu.",
+      "if credential :=": "Khi phiên có kết quả, hiển thị client ID, che trường bí mật và cho tải xuống hoặc xóa khỏi bộ nhớ phiên."
+    }
+  },
+  "platform_app.ui.views.access_manage.overview": {
+    "steps": {
+      "groups = resources(state)": "Đếm tài nguyên từng loại và hiển thị dưới dạng các chỉ số tổng quan.",
+      "for kind, rows in groups": "Dựng bảng chi tiết đã định dạng quyền của catalog role, xử lý nhóm chưa có dữ liệu.",
+      "st.caption": "Nhắc người đọc đây là quyền gán trực tiếp. Cần xét thêm các vai trò để biết quyền kế thừa."
+    }
+  },
+  "platform_app.ui.views.access_manage._send": {
+    "steps": {
+      "try:": "Gửi PATCH và lưu thông báo kèm mã thao tác. Dọn thông tin liên quan đến tài nguyên vừa xóa.",
+      "except AccessUIError": "Giữ lỗi cho giao diện và xóa phiên khi gặp 401 hoặc 403.",
+      "finally:": "Bỏ ảnh trạng thái cũ và tải lại giao diện sau khi gửi."
+    }
+  },
+  "platform_app.ui.views.access_manage.editor": {
+    "steps": {
+      "st.write(\"**Sửa đối tượng**\" if operation == \"update\" else": "Chọn loại và liệt kê đối tượng có thể thao tác. Dừng sớm nếu không có ứng viên.",
+      "name = st.selectbox": "Hiện chi tiết và các liên kết vai trò để người dùng xem phụ thuộc trước khi thay đổi.",
+      "payload =": "Gắn định danh đã chọn vào yêu cầu. Khi xóa, buộc nhập lại tên để xác nhận.",
+      "st.caption(\"Sửa properties mô tả; tên định danh không đổi. Không nhập ": "Với cập nhật, chỉ đưa thuộc tính cho phép sửa vào bảng và dựng lại từ điển từ các dòng có khóa.",
+      "if st.form_submit_button": "Kiểm tra ResourceMutation ngay trên giao diện trước khi gửi. Nếu dữ liệu sai thì giữ lại biểu mẫu để sửa."
+    }
+  },
+  "platform_app.ui.views.access_workloads.submit": {
+    "steps": {
+      "try:": "Tạo yêu cầu kèm revision của trạng thái đang xem để backend nhận biết dữ liệu cũ, gửi thay đổi và lưu thông báo.",
+      "except ValueError": "Hướng dẫn sửa dữ liệu đầu vào. Khi API từ chối xác thực hay phân quyền, dọn phiên hiện tại.",
+      "st.session_state.pop(\"access_workload_state\", None)": "Xóa trạng thái workload đã lưu và tải lại để hiển thị kết quả mới."
+    }
+  },
+  "platform_app.ui.views.access_workloads.render": {
+    "steps": {
+      "st.write(\"**Cấp credential Polaris cho workload**\")": "Lấy trạng thái workload khi chưa có dữ liệu hoặc khi bấm tải lại, dừng nếu API báo lỗi.",
+      "workloads =": "Tạo bảng trạng thái dễ đọc và giữ ánh xạ từ mã workload sang cấu hình để biểu mẫu gửi đúng mã.",
+      "selected =": "Hiện cách nạp lại dịch vụ đích và nhắc rằng việc có thông tin xác thực chưa bảo đảm đã được cấp quyền dữ liệu.",
+      "principals =": "Chọn principal hiện có và yêu cầu xác nhận khi thay thế thông tin đang dùng.",
+      "with st.expander": "Tách thao tác gỡ vào biểu mẫu riêng, cảnh báo ảnh hưởng và yêu cầu xác nhận trước khi gửi."
+    }
+  },
+  "tools.codegraph.build.PythonIndex.__init__": {
+    "summary": "Lấy tên module làm phạm vi ban đầu. Khởi tạo bảng bí danh, tiền tố router và ánh xạ lệnh riêng cho từng tệp để tránh trộn tên giữa các module."
+  },
+  "tools.codegraph.build.PythonIndex.definition": {
+    "steps": {
+      "old, owner = self.scope, self.owner": "Ghi nhớ phạm vi bên ngoài, tạo khóa đầy đủ và lưu cây cú pháp nếu đang khai báo lớp.",
+      "start = min": "Chọn dòng đầu kể cả decorator để vùng tô sáng không bỏ sót khai báo route và bộ kiểm tra.",
+      "if kind == \"Hàm\"": "Lưu tham số, kiểu trả về và tìm các decorator HTTP để phân biệt API với hàm thông thường.",
+      "self.generic_visit": "Duyệt cả nội dung lồng bên trong rồi phục hồi phạm vi và lớp bao ngoài cho định nghĩa tiếp theo."
+    }
+  },
+  "tools.codegraph.build.PythonIndex.visit_Assign": {
+    "steps": {
+      "if self.root == \"datagen.cli\" and ast.unparse(node.targets": "Đọc bảng lệnh của datagen để xác định hàm thực sự được gọi khi người dùng chọn một lệnh.",
+      "if ast.unparse(node.targets[0]) == \"__tablename__\" and literal(node.va": "Tạo quan hệ từ lớp ORM tới bảng PostgreSQL khi tìm được tên bảng cố định.",
+      "if isinstance(node.value, ast.Call) and ast.unparse(node.value.func) =": "Ghi nhận tiền tố của APIRouter, sau đó tiếp tục duyệt biểu thức bên trong phép gán."
+    }
+  },
+  "tools.codegraph.build.resolve_calls": {
+    "steps": {
+      "for origin, target, line in imports:": "Nối các câu import tới module đã biết và bỏ qua tham chiếu về chính nó.",
+      "for index, scope": "Phân giải tên gọi trong phạm vi khai báo. Chỉ thêm cạnh khi đích là định nghĩa nội bộ phù hợp, giữ lời gọi chưa rõ ở danh sách riêng.",
+      "for key, (router": "Ghép phương thức với tiền tố và đường dẫn thành tuyến đầy đủ rồi đối chiếu với yêu cầu HTTP từ kịch bản."
+    }
+  },
+  "tools.codegraph.build.index_sql": {
+    "steps": {
+      "name = Path(path).stem": "Dùng vị trí tệp để phân biệt SQL thông thường, model Silver và Gold hoặc seed. Tạo một nút cho toàn tệp.",
+      "for match in re.finditer(r\"{%-?\\s*macro\\s+(\\w+).*?{%-?\\s*endmacro\\s*-?": "Tách mỗi khối macro Jinja thành một vùng có dòng đầu và cuối riêng.",
+      "for match in re.finditer(r\"^CREATE TABLE (\\w+)\\s*\\(.*?;\", source, re.M": "Tách từng CREATE TABLE trong schema để liên kết được từ lớp ORM hay nguồn của đường nạp."
+    }
+  },
+  "tools.codegraph.build.lineage": {
+    "steps": {
+      "for key, item in list(nodes.items()):": "Duyệt các nút SQL. Với tệp macro, chỉ xét từng macro để tránh ghi nhận cùng một tham chiếu hai lần.",
+      "for number, line": "Giới hạn vào vùng đang đọc, bỏ phần chú thích cuối dòng rồi nhận diện ref và live với tên đích cố định.",
+      "for table in re.findall": "Nối khai báo nguồn Bronze với đúng bảng. Các lời gọi macro được nối riêng để có thể mở định nghĩa."
+    }
+  },
+  "tools.codegraph.build.airflow_tables": {
+    "steps": {
+      "for item in ast.walk(tree):": "Tìm lời gọi TableSpec trong cây cú pháp và đọc tên, cột thời gian, khóa chính cùng chế độ nạp.",
+      "add(\"bronze.\" + name, path, \"Bronze\", name, item.lineno, item.end_line": "Tạo hai điểm đọc Staging và Bronze trỏ cùng đặc tả. Lưu vị trí danh sách cột, cột được chọn và cột bị loại.",
+      "link(\"staging.\" + name, \"postgres.\" + name, \"Nguồn OLTP\", item.lineno)": "Gắn quan hệ nguồn để có thể lần từ Bronze qua Staging về PostgreSQL."
+    }
+  },
+  "tools.codegraph.build.airflow_flows": {
+    "steps": {
+      "titles = dict(init=\"Khởi tạo\", incremental_daily=\"Nạp tăng": "Đặt tên các lộ trình DAG và lấy danh sách model Gold tham chiếu từ mã điều phối.",
+      "for slug, title": "Tìm phạm vi từng nhóm qua cây cú pháp rồi lần theo các lệnh tạo task, nhóm dbt hoặc macro dọn dữ liệu.",
+      "gold = match": "Gắn nút Silver hoặc Gold với đoạn định nghĩa trong DAG và liên kết hàm điều phối Gold.",
+      "for name, model": "Khởi tạo chọn cả hai nhóm. full_daily chọn bảng tham chiếu, incremental_daily và sync chọn phần giao dịch. Gắn publish vào các nhóm Gold có công bố.",
+      "if slug == \"incremental_daily\"": "Thêm quan hệ chờ DAG danh mục trước Gold, sau đó lưu các bước đọc của từng DAG."
+    }
+  },
+  "tools.codegraph.build.build": {
+    "output": "Tệp artifacts/codegraph.html và thống kê của lần dựng.",
+    "steps": {
+      "for name in sorted(discover()):": "Đọc cùng danh sách nguồn cho mọi bước. Tách ô mã notebook, lập chỉ mục Python, TableSpec, SQL và các tệp cấu hình.",
+      "resolve_calls()": "Khi đã biết mọi định nghĩa, nối lời gọi, quan hệ dbt và nhóm Airflow rồi thêm lộ trình học xuyên thành phần.",
+      "for key in nodes:": "Với mỗi kịch bản, đưa các hàm được gọi và tuyến HTTP đã nhận diện vào lộ trình riêng.",
+      "edges.sort": "Kiểm tra đích, số dòng và khóa lộ trình để dừng sớm khi có liên kết hỏng.",
+      "explain(functions": "Ghép diễn giải hàm trước, đọc catalog rồi tạo hướng dẫn cho lớp, bảng và toàn tệp.",
+      "payload =": "Đóng gói dữ liệu, tránh để mã nhúng kết thúc thẻ script rồi chèn cả hai script giao diện vào một HTML ngoại tuyến."
+    }
+  },
+  "tools.codegraph.catalog.discover": {
+    "output": "Lần lượt các đường dẫn tương đối dùng chung cho build.py và check.py.",
+    "steps": {
+      "for folder, dirs, names in os.walk(ROOT):": "Duyệt từ gốc dự án, lọc thư mục trước khi đi sâu. Giữ dbt/tests vì đó là phép kiểm dữ liệu thuộc pipeline.",
+      "for name in sorted": "Bỏ liên kết tượng trưng. Giữ các tệp cấu hình đã chọn đích danh, bỏ tệp ẩn khác và các tệp kiểm thử local.",
+      "path.suffix": "Chỉ lấy nhóm định dạng mã, cấu hình, tập lệnh và seed phù hợp."
+    }
+  },
+  "tools.codegraph.catalog.metadata": {
+    "steps": {
+      "content = HERE / \"content\"": "Đối chiếu mã cấu hình Superset với dấu nhận diện đã lưu lúc xuất metadata BI.",
+      "ddl =": "Đọc câu lệnh tạo bảng và khóa ngoại để lập danh mục PostgreSQL.",
+      "for path in models": "Suy cột của model từ SELECT, xác định mức chi tiết từ unique_key hoặc các vị trí trong GROUP BY khi có thể.",
+      "tests =": "Đọc các phép kiểm Gold theo cột, bổ sung thông tin khóa từ kiểm tra unique khi chưa tìm được khóa.",
+      "silver =": "Gắn phép đối chiếu matches_bronze với đúng model Silver, khóa và dòng YAML khai báo.",
+      "baseline =": "So mã của mỗi tệp, hàm và API với dấu nhận diện đã lưu để chỉ ra phần cần duyệt lại.",
+      "terms =": "Ghép từ điển tham số và cột rồi trả dữ liệu cho trình đọc, các trang khám phá và báo cáo sức khỏe."
+    }
+  },
+  "tools.codegraph.explain.body_nodes": {
+    "summary": "Duyệt từng câu lệnh bằng ngăn xếp. Bỏ qua hàm, lớp và lambda lồng bên trong để không nhầm return của chúng là kết quả của hàm đang đọc."
+  },
+  "tools.codegraph.explain.output": {
+    "output": "Lời giải thích ngắn về kết quả của hàm hoặc việc hàm chỉ thay đổi trạng thái tại chỗ.",
+    "steps": {
+      "returns = [item for item in body if isinstance(item, ast.Return)]": "Phân loại return và yield trong thân hàm, nhận diện riêng context manager và luồng phát nhiều giá trị.",
+      "if not any": "Nếu hàm không trả dữ liệu thì phân biệt kết thúc bằng ngoại lệ với tác dụng tại chỗ trả None.",
+      "values =": "Loại biểu thức trả về trùng và diễn giải riêng mã thoát CLI, đối tượng hiện tại hoặc dữ liệu đã xác thực.",
+      "if fn.returns": "Ưu tiên kiểu trả về có mô tả sẵn. Với kiểu khác thì thêm biểu thức khi đủ ngắn hoặc tóm tắt các nhánh nếu thiếu kiểu."
+    }
+  },
+  "tools.codegraph.explain.automatic_steps": {
+    "steps": {
+      "first = fn.body[1] if ast.get_docstring(fn) is not None an": "Tìm câu lệnh đầu sau chuỗi mô tả và khởi tạo mốc đã xử lý.",
+      "for stmt in body": "Chỉ xét câu lệnh hoặc yield chưa nằm trong phần đã có diễn giải. Hỏi block_summary về tác dụng của thao tác.",
+      "covered = stmt.end_lineno": "Đánh dấu phạm vi vừa nhận diện. Với if chỉ tính tới đầu nhánh để không bỏ qua các thao tác bên trong.",
+      "if steps and steps": "Bỏ mô tả trùng liên tiếp và gộp bước tra bản ghi với bước kiểm tra kết quả.",
+      "if not steps": "Khi chưa suy ra được bước nào, dùng mục đích làm gợi ý. Nếu có, đưa mốc đầu về đầu phần thực thi."
+    }
+  },
+  "tools.codegraph.explain.explain": {
+    "steps": {
+      "calls = {}": "Tạo gợi ý theo từng dòng từ quan hệ gọi hàm và truyền hàm, xử lý riêng lời gọi giao dịch.",
+      "for key in sorted": "Xử lý hàm lồng trước, điền mục đích và ý nghĩa tham số theo ngữ cảnh.",
+      "outer =": "Tìm tham số từ hàm bao ngoài mà hàm con thực sự sử dụng rồi đưa vào danh sách đầu vào.",
+      "lines = files": "Tìm mốc trong hướng dẫn đã viết. Chỉ suy ra bước từ cú pháp nếu chưa có diễn giải riêng.",
+      "for nested in": "Ghép các bước của work hoặc _work vào hàm bao giao dịch rồi tính vùng dòng cho từng bước."
+    }
+  },
+  "tools.codegraph.walkthroughs.apply_guide": {
+    "summary": "Chuyển các mốc bắt đầu thành vùng mã không chồng lấn, lưu cùng mục đích, đầu vào và đầu ra trên nút đang xét."
+  },
+  "tools.codegraph.walkthroughs.table_guide": {
+    "steps": {
+      "name, kind = item[\"name\"], item[\"kind\"]": "Tra mô tả nghiệp vụ theo tên bảng. Với DDL, lấy khóa chính, khóa ngoại và vị trí các ràng buộc để giải thích khi ghi vào PostgreSQL.",
+      "spec = nodes": "Đọc TableSpec. Với Silver, phân biệt model dựng lại toàn bảng với model dùng khóa để MERGE.",
+      "if any(\"from_hex": "Bổ sung chuyển đổi UUID khi có trong SQL và giải thích điều kiện _ingested_at riêng cho nhánh tăng dần.",
+      "staging = kind": "Dùng chung đặc tả nhưng giải thích riêng cách Staging trích từ nguồn và cách Bronze tiếp nhận dữ liệu.",
+      "projection =": "Đếm cột được trích, chỉ ra cột bị loại và gắn nội dung vào dòng khai báo cột. Gộp khi TableSpec chỉ có một dòng."
+    }
+  },
+  "tools.codegraph.walkthroughs.dbt_group": {
+    "steps": {
+      "gold = item[\"name\"] == \"Gold\"": "Lấy cạnh Chọn từ DAG để liệt kê đúng model và seed thuộc nhóm.",
+      "if gold:": "Phân biệt Gold tham chiếu, khởi tạo và giao dịch. Chỉ ra nhóm có bước đối soát, công bố và phát Asset.",
+      "text = (": "Với Silver, định vị lệnh Bash trong TaskGroup và nêu khi nào dbt chạy full refresh.",
+      "apply_guide(": "Gắn số đầu vào cùng kết quả của nhóm vào vùng mã điều phối."
+    }
+  },
+  "tools.codegraph.walkthroughs.field_description": {
+    "steps": {
+      "name = ast.unparse(stmt.target)": "Đọc tên, kiểu và mô tả nghiệp vụ của trường từ cây cú pháp và từ điển.",
+      "if isinstance(value, ast.Call)": "Với Field của Pydantic, kiểm tra mặc định, độ dài và các giới hạn rồi diễn giải tùy chọn khai báo.",
+      "elif isinstance(value, ast.Constant)": "Lấy giá trị mặc định đơn giản và trả tên, diễn giải cùng dấu hiệu trường bắt buộc."
+    }
+  },
+  "tools.codegraph.walkthroughs.class_guide": {
+    "steps": {
+      "name = item[\"name\"]": "Tra quan hệ ORM và các lớp cha. Nếu lớp gắn với bảng thì dùng mô tả nghiệp vụ của bảng đó.",
+      "if name not in SUBJECTS": "Ghép trách nhiệm theo lớp và phân biệt kết quả của Pydantic, ngoại lệ, dataclass hoặc lớp thông thường.",
+      "steps =": "Đưa trường có chú thích kiểu vào đầu vào. Xác định trường Pydantic bắt buộc và giải thích khai báo cột với ORM.",
+      "for stmt in tree.body:": "Dẫn tới phương thức con tại đúng dòng bắt đầu, đọc tham số khởi tạo khi phù hợp và phân biệt ràng buộc cấp bảng."
+    }
+  },
+  "tools.codegraph.walkthroughs.module_guide": {
+    "steps": {
+      "if key not in SUBJECTS[\"modules\"]:": "Nhận diện tệp đánh dấu gói rỗng hoặc chỉ có chuỗi mô tả. Tệp có mã thực cần ghi chú nghiệp vụ tương ứng.",
+      "purpose, source, output": "Duyệt định nghĩa theo thứ tự khai báo, dùng mục đích lớp và hàm làm hướng dẫn đi sâu.",
+      "elif isinstance(stmt, (ast.Assign": "Tách các khối hằng số và cấu hình đã có ghi chú. Nhận diện lệnh chạy khi tệp là chương trình chính.",
+      "if not steps or": "Thêm phần mở đầu về phụ thuộc của module và chuyển mốc sang các vùng có thể bấm để đọc."
+    }
+  },
+  "tools.codegraph.walkthroughs.explain_sources": {
+    "steps": {
+      "lines = {name: text.splitlines() or [\"\"] for name, text in files.items()}": "Chuẩn bị dòng mã theo tệp và quan hệ đi ra từ từng thành phần.",
+      "for key, item in nodes.items": "Ưu tiên hướng dẫn đã biên soạn cho tệp hoặc macro. Ghép thêm đầu vào phát hiện được qua ref và live.",
+      "elif kind in": "Với bảng, nhóm dbt và lớp Python, kết hợp cấu trúc hiện tại với mô tả nghiệp vụ dùng chung.",
+      "if item[\"kind\"] == \"Module\" and key not in LESSONS:": "Cuối cùng tạo tổng quan module từ các lớp và hàm đã được giải thích."
     }
   }
 }

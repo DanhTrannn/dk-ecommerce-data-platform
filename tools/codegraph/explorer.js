@@ -1358,23 +1358,34 @@ function mountKpi(){
 }
 function health(){
   const fn=ids.filter(k=>['API','Hàm'].includes(nodes[k].kind));
+  const fileIds=ids.filter(k=>nodes[k].fileGuide);
+  const empty=fileIds.filter(k=>!files[nodes[k].path].trim());
+  const complete=k=>nodes[k].purpose&&Array.isArray(nodes[k].inputs)&&nodes[k].steps?.length&&nodes[k].output;
+  const missingGuides=ids.filter(k=>!complete(k)&&!empty.includes(k));
+  const coverage=items=>items.filter(complete).length+' / '+items.length;
   const linked=new Set(edges.filter(e=>dataKinds.has(e[2])).map(e=>e[0]));
   const missing=keys.filter(k=>nodes[k].kind!=='PostgreSQL'&&!linked.has(k));
   const broken=edges.filter(([a,b])=>!nodes[a]||!nodes[b]);
   const stats=[
     ['Tệp nhúng / đã chọn',Object.keys(files).length+' / '+graph.atlas.discovered],
-    ['Hàm có giải thích',fn.filter(k=>nodes[k].purpose&&nodes[k].steps?.length).length+' / '+fn.length],
-    ['Hướng dẫn biên soạn',fn.filter(k=>nodes[k].authored).length+' / '+fn.length],
+    ['Tệp có nội dung được giải thích',coverage(fileIds.filter(k=>!empty.includes(k)))],
+    ['Tệp đánh dấu gói rỗng',empty.length],
+    ['Hàm và API có giải thích',coverage(fn)],
+    ['Hàm và API có hướng dẫn biên soạn',fn.filter(k=>nodes[k].authored).length+' / '+fn.length],
+    ['Lớp có giải thích',coverage(ids.filter(k=>nodes[k].kind==='Lớp'))],
+    ['Tệp SQL có giải thích',coverage(fileIds.filter(k=>nodes[k].path.endsWith('.sql')))],
+    ['Macro có giải thích',coverage(ids.filter(k=>nodes[k].kind==='Macro'))],
     ['Lời gọi ngoài hoặc chưa phân giải',ids.reduce((s,k)=>s+(nodes[k].other?.length||0),0)],
     ['Dashboard trong cấu hình',Object.keys(bi.dashboards).length],
     ['Vị trí biểu đồ kể cả thẻ kỳ BI',Object.values(bi.dashboards).reduce((n,board)=>n+board[1].length,0)],
     ['Cạnh hỏng trong bản dựng',broken.length],
     ['Model chưa thấy nguồn đầu vào',missing.length],
-    ['Hàm thay đổi hoặc thiếu mốc',stale.length],
+    ['Tệp hoặc hàm thay đổi, thiếu mốc',stale.length],
     ['Cấu hình Superset đã đổi',outdated.length]
   ];
   return paragraph('Đo trên bản HTML tại lúc dựng. Chạy build.py rồi check.py để đối chiếu workspace. Mốc mã chỉ phát hiện thay đổi, chưa chứng nhận độ đúng của lời giải thích.')+
     '<div class="grid">'+stats.map(([name,n])=>card('<small>'+name+'</small><h2>'+n+'</h2>')).join('')+'</div>'+
+    fold('Thiếu giải thích · '+missingGuides.length,missingGuides.map(k=>source(k,nodes[k].path+' · '+title(k))).join(' · '))+
     fold('Cần duyệt lại',stale.map(k=>source(k)).join(' · ')+esc(outdated.join(', ')))+
     fold('Thiếu đầu vào tĩnh',missing.map(k=>source(k)).join(' · '))+
     fold('Nguồn quan hệ',table(['Quan hệ','Bằng chứng','Số cạnh'],[...new Set(edges.map(e=>e[2]))].map(type=>[type,originOf(type),edges.filter(e=>e[2]===type).length])));

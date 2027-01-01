@@ -119,7 +119,7 @@
   "frame": "bảng dữ liệu",
   "from_status": "trạng thái được phép chuyển đi",
   "full": "bật để nạp toàn bộ",
-  "full_load": "True chọn bảng tham chiếu, False chọn bảng giao dịch, None chọn tất cả",
+  "full_load": "True chọn bảng tham chiếu, False chọn bảng giao dịch",
   "full_refresh": "bật để xây dựng lại toàn bộ",
   "functions": "định nghĩa hàm theo tên đầy đủ",
   "gid": "mã nhóm hệ điều hành",
@@ -339,6 +339,14 @@
   "year": "năm",
   "yearmonth": "tháng dạng năm và tháng",
   "starts": "vị trí bắt đầu và lời giải thích từng bước",
-  "purpose": "mục đích của hàm",
-  "guide": "các bước đã được diễn giải theo nghiệp vụ"
+  "purpose": "mục đích của thành phần đang giải thích",
+  "guide": "các bước đã được diễn giải theo nghiệp vụ",
+  "last_line": "dòng cuối của vùng mã đang đọc",
+  "links": "danh sách thành phần đích và quan hệ với mục đang xem",
+  "inputs": "các đầu vào kèm ý nghĩa",
+  "terms": "nghĩa tiếng Việt theo tên trường",
+  "atlas": "metadata đã trích từ schema, mô hình và từ điển dữ liệu",
+  "cursor_field": "cột thời gian dùng làm mốc trích xuất",
+  "pk": "khóa chính dùng để đối chiếu từng dòng",
+  "shipping_city_code": "mã thành phố nhận hàng"
 }

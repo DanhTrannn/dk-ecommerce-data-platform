@@ -69,6 +69,12 @@ def inputs(key, fn):
         if arg.arg in ("self", "cls"):
             continue
         hint = PARAMETERS.get(arg.arg, "")
+        if key == "tasks.oltp.maintain" and arg.arg == "full_load":
+            hint += ", None chọn tất cả"
+        if key.startswith("tools.codegraph.") and arg.arg == "lines":
+            hint = "các dòng mã nguồn của tệp"
+        if key == "tools.codegraph.walkthroughs.apply_guide" and arg.arg == "output":
+            hint = "mô tả kết quả của thành phần đang đọc"
         if arg.arg == "table":
             hint = "tên bảng" if key.startswith("tasks.oltp.") else "bảng cần xử lý"
         if key.endswith("postgres.source_query") and arg.arg == "keys":
@@ -153,7 +159,7 @@ def output(key, fn, body):
     return " hoặc ".join(values[:4]) + ("… (xem các nhánh trả về)" if len(values) > 4 else "")
 
 
-def step_ranges(fn, lines, starts):
+def step_ranges(last_line, lines, starts):
     """Extend each step to the next boundary without selecting blank separator lines."""
     boundaries = []
     for start, text in starts:
@@ -164,7 +170,7 @@ def step_ranges(fn, lines, starts):
         boundaries.append((start, text))
     steps = []
     for index, (start, text) in enumerate(boundaries):
-        end = boundaries[index + 1][0] - 1 if index + 1 < len(boundaries) else fn.end_lineno
+        end = boundaries[index + 1][0] - 1 if index + 1 < len(boundaries) else last_line
         while end > start and (not lines[end - 1].strip() or lines[end - 1].lstrip().startswith("#")):
             end -= 1
         steps.append([start, end, text.rstrip(".") + "."])
@@ -244,18 +250,15 @@ def automatic_steps(fn, body, calls, purpose):
     return steps
 
 
-def guide_steps(fn, lines, guide, key):
-    """Find authored steps in order, starting at the first executable statement."""
+def guide_steps(start, last_line, lines, guide, key):
+    """Find authored step markers in order inside the selected source range."""
     starts = []
-    start = fn.body[0].lineno
-    if ast.get_docstring(fn) is not None and len(fn.body) > 1:
-        start = fn.body[1].lineno
     if "summary" in guide:
         return [(start, guide["summary"])]
     for marker, text in guide["steps"].items():
-        line = next((i for i in range(start, fn.end_lineno + 1) if marker in lines[i-1]), None)
+        line = next((i for i in range(start, last_line + 1) if marker in lines[i-1]), None)
         if not line:
-            raise ValueError(f"Update content/guides.json for {key}: {marker}")
+            raise ValueError(f"Missing source marker for {key}: {marker}")
         starts.append((line if starts else start, text))
         start = line + 1
     return starts
@@ -288,7 +291,8 @@ def explain(functions, nodes, edges, files):
         lines = files[item["path"]].splitlines()
         guide = GUIDES.get(key)
         if guide:
-            starts = guide_steps(fn, lines, guide, key)
+            first = fn.body[1] if ast.get_docstring(fn) is not None and len(fn.body) > 1 else fn.body[0]
+            starts = guide_steps(first.lineno, fn.end_lineno, lines, guide, key)
             item["authored"] = True
             item["output"] = guide.get("output") or output(key, fn, list(body_nodes(fn)))
         else:
@@ -303,4 +307,4 @@ def explain(functions, nodes, edges, files):
             for index, (line, _, text) in enumerate(child["steps"]):
                 starts.append((line if index else nested.lineno, text))
             starts.sort()
-        item["steps"] = step_ranges(fn, lines, starts)
+        item["steps"] = step_ranges(fn.end_lineno, lines, starts)

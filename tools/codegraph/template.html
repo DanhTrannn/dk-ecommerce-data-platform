@@ -75,12 +75,21 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}code,pre{font:13p
 #reader{padding-top:26px}
 #reader h1{font-size:29px;margin:5px 0 0;letter-spacing:-.8px}
 #reader .label{color:#08776d}
+#reader #focus .label{color:#70e7d0}
 #reader a{color:#007568;text-decoration:none;font-weight:600}
 #reader a:hover{text-decoration:underline}
 .reader-head{padding:14px 18px;display:flex;flex-direction:column;gap:6px}
 .reader-head h2{font-size:19px;margin:0;font-family:ui-monospace,Consolas,monospace;color:#0f2438;overflow-wrap:anywhere}
 .reader-head #where{margin-top:0}
 .reader-head .row{gap:8px}
+.file-picker{display:grid;grid-template-columns:minmax(150px,1fr) minmax(220px,2fr) minmax(190px,1.45fr);gap:12px}
+.file-picker label{min-width:0}
+.file-picker select{width:100%;display:block;text-overflow:ellipsis;margin-top:4px}
+.file-picker select:disabled{cursor:default}
+.step-child{margin:5px 0 4px 10px;overflow-wrap:anywhere}
+#stepNav{display:flex;gap:8px;align-items:center;margin-left:auto}
+#stepNav button:disabled{color:#94a3b8;cursor:default}
+@media(max-width:990px){.file-picker{grid-template-columns:1fr;gap:6px}}
 .reader-split{display:flex;flex-direction:column;gap:12px;margin:12px 0}
 .reader-split #detail,.reader-code{margin:0}
 .reader-code{position:static}
@@ -353,7 +362,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}code,pre{font:13p
 <small id="stats"></small>
 <nav id="menu"></nav>
 <div id="codeNav"><button id="home" class="link">← Khám phá Atlas</button>
-<input id="search" type="search" placeholder="Tìm hàm, API, tệp…   /" aria-label="Tìm kiếm">
+<input id="search" type="search" placeholder="Tìm mã, tệp, giải thích…   /" aria-label="Tìm kiếm">
 <div class="row"><select id="kind" aria-label="Loại"></select><select id="area" aria-label="Khu vực"></select></div>
 <label style="margin:10px 0"><input id="full" type="checkbox" style="width:auto;margin:0"> Tìm cả trong mã nguồn</label>
 <small id="count"></small><div id="list"></div>
@@ -364,6 +373,11 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}code,pre{font:13p
 <main id="study"></main>
 <main id="reader">
 <header><div><span class="label">Công cụ</span><h1>Bản đồ mã nguồn</h1></div><div class="row"><button class="btn" id="back">← Quay lại</button><button class="btn" id="save">Xuất JSON</button></div></header>
+<div class="box file-picker">
+<label><span class="label">Khu vực</span><select id="sourceGroup"></select></label>
+<label><span class="label">Đọc theo tệp</span><select id="sourceFile"></select></label>
+<label><span class="label">Trong tệp</span><select id="sourceSymbol"></select></label>
+</div>
 <div class="box">
 <div class="row"><span class="label">Lộ trình đọc</span><select id="flow" style="max-width:100%" aria-label="Lộ trình"></select><small id="guide"></small></div>
 <div id="track"></div><div id="order" class="mute"></div>
@@ -377,7 +391,9 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}code,pre{font:13p
 <div class="mute">Mũi tên đi từ nơi gọi đến hàm hoặc tài nguyên được dùng. Chọn một nút để mở rộng. Dòng L là vị trí tham chiếu tại nơi gọi.</div>
 <div class="reader-split">
 <div class="box" id="detail"></div>
-<div class="box reader-code"><div class="row"><h2>Mã nguồn</h2><button class="btn" id="toggle">Toàn tệp</button><small id="range"></small></div><div id="selection" aria-live="polite"></div><pre id="source"></pre></div>
+<div class="box reader-code"><div class="row"><h2>Mã nguồn</h2><button class="btn" id="toggle">Toàn tệp</button><small id="range"></small>
+<div id="stepNav"><button class="btn" id="prevStep">← Trước</button><small id="stepIndex"></small><button class="btn" id="nextStep">Tiếp →</button></div>
+</div><div id="selection" aria-live="polite"></div><pre id="source"></pre></div>
 </div>
 </main>
 <script>
@@ -391,6 +407,41 @@ for(const key of ids){
   (byPath[nodes[key].path]??=[]).push(key);
 }
 for(const edge of edges){outgoing[edge[0]].push(edge);incoming[edge[1]].push(edge)}
+const fileGroups={
+  'airflow/':'Pipeline Python', 'dbt/models/silver/':'Silver', 'dbt/models/oltp/':'Gold',
+  'dbt/':'dbt · Macro, kiểm tra và cấu hình', 'database/':'PostgreSQL', 'generator/':'Sinh dữ liệu',
+  'services/platform-app/src/platform_app/api/':'API bán lẻ', 'services/platform-app/src/platform_app/ui/':'Console',
+  'services/platform-app/':'Ứng dụng và phân quyền', 'infrastructure/superset/':'Superset',
+  'infrastructure/':'Hạ tầng', 'assets/report/':'Mã dựng hình', 'tools/codegraph/':'Code Atlas', '':'Điều hành dự án'
+};
+const groupOfFile=path=>Object.keys(fileGroups).find(prefix=>path.startsWith(prefix));
+const pathsByGroup=new Map();
+for(const path of Object.keys(files).sort()){
+  const group=groupOfFile(path);
+  if(!pathsByGroup.has(group))pathsByGroup.set(group,[]);
+  pathsByGroup.get(group).push(path)
+}
+for(const [prefix,name] of Object.entries(fileGroups)){
+  if(pathsByGroup.has(prefix))$('sourceGroup').add(new Option(name+' · '+pathsByGroup.get(prefix).length,prefix))
+}
+function filePicker(n){
+  const group=groupOfFile(n.path),symbols=byPath[n.path];
+  $('sourceGroup').value=group;
+  $('sourceFile').replaceChildren(...pathsByGroup.get(group).map(p=>new Option(p.slice(group.length),p)));
+  $('sourceFile').value=n.path;
+  $('sourceSymbol').replaceChildren(...symbols.map((k,i)=>new Option(
+    i?nodes[k].kind+' · '+title(k)+' · L'+nodes[k].start:'Tổng quan tệp',k
+  )));
+  $('sourceSymbol').value=current;
+  $('sourceSymbol').disabled=symbols.length===1
+}
+$('sourceGroup').onchange=e=>{
+  const paths=pathsByGroup.get(e.target.value);
+  const path=paths.find(p=>!p.endsWith('__init__.py'))||paths[0];
+  go(byPath[path][0])
+};
+$('sourceFile').onchange=e=>go(byPath[e.target.value][0]);
+$('sourceSymbol').onchange=e=>go(e.target.value);
 let current,flow=0,selectedLine,selectedEnd,whole=false,expanded=new Set(),anchor;
 const title=k=>nodes[k].route||nodes[k].name.replace('lakehouse_oltp_','').replace(/\.py$/,'');
 const label=k=>nodes[k].kind+' · '+nodes[k].path.split('/').slice(-2).join('/');
@@ -403,16 +454,29 @@ function options(id,all,values){
 options('kind','Mọi loại',ids.map(k=>nodes[k].kind));
 options('area','Toàn repo',Object.keys(files).map(p=>p.split('/')[0]));
 $('stats').textContent=Object.keys(files).length+' tệp · '+ids.length+' nút · '+edges.length+' liên kết';
-$('flow').innerHTML=flows.map(([name],i)=>'<option value="'+i+'">'+esc(name)+'</option>').join('');
+$('flow').innerHTML='<option value="" disabled>Chọn lộ trình…</option>'+flows.map(([name],i)=>'<option value="'+i+'">'+esc(name)+'</option>').join('');
 function search(){
   const q=$('search').value.trim().toLowerCase(),kind=$('kind').value,area=$('area').value;
+  const path=nodes[current].path,group=groupOfFile(path);
   let hits=[];
   for(const k of ids){
     const n=nodes[k];
     if(kind&&kind!==n.kind||area&&area!==n.path.split('/')[0])continue;
+    if(!q){
+      let rank=4;
+      if(k===current)rank=0;
+      else if(n.path===path)rank=1;
+      else if(n.fileGuide&&n.name!=='__init__.py')rank=groupOfFile(n.path)===group?2:3;
+      hits.push({k,line:0,rank});
+      continue
+    }
     let line=0;
     const t=title(k).toLowerCase();
     let rank=t===q?0:t.startsWith(q)?1:t.includes(q)?2:(k+' '+n.path+' '+n.doc+' '+(n.purpose||'')).toLowerCase().includes(q)?3:4;
+    if(rank===4){
+      const step=n.steps?.find(([,,text])=>text.toLowerCase().includes(q));
+      if(step){line=step[0];rank=3}
+    }
     if(rank===4){
       if(!$('full').checked)continue;
       for(let i=n.start;i<=n.end;i++)if(src[n.path][i-1].toLowerCase().includes(q)){line=i;break}
@@ -420,9 +484,10 @@ function search(){
     }
     hits.push({k,line,rank})
   }
-  hits.sort((a,b)=>a.rank-b.rank||title(a.k).localeCompare(title(b.k)));
+  hits.sort((a,b)=>a.rank-b.rank||(!q&&a.rank===1?nodes[a.k].start-nodes[b.k].start:title(a.k).localeCompare(title(b.k))));
   $('count').textContent=hits.length+' kết quả';
   $('list').innerHTML=hits.map(({k,line})=>btn(k,'<strong>'+esc(title(k))+'</strong><small><bdi>'+esc(label(k))+(line?' · L'+line:'')+'</bdi></small>',k===current?'on':'',line)).join('')||'<small>Thử bỏ bộ lọc hoặc tìm trong mã nguồn.</small>';
+  if(!q)$('list').scrollTop=0
 }
 function go(k,line=0,f=flow){
   const hash='#'+encodeURIComponent(JSON.stringify([f,k,line]));
@@ -489,7 +554,15 @@ function lineLabel(start,end){
   return 'L'+start+(end>start?'–'+end:'')
 }
 function selectSource(line){
-  const step=nodes[current].steps?.find(([start,end])=>start<=line&&line<=end);
+  const steps=nodes[current].steps||[];
+  const index=steps.findIndex(([start,end])=>start<=line&&line<=end);
+  const step=steps[index];
+  $('stepNav').hidden=steps.length<2;
+  $('stepIndex').textContent=step?'Bước '+(index+1)+' / '+steps.length:'';
+  $('prevStep').disabled=index<=0;
+  $('nextStep').disabled=index===steps.length-1;
+  $('prevStep').onclick=()=>selectSource(steps[index-1][0]);
+  $('nextStep').onclick=()=>selectSource(steps[index+1][0]);
   selectedLine=step?.[0]??line;
   selectedEnd=step?.[1]??line;
   $('selection').textContent=step?lineLabel(selectedLine,selectedEnd)+' · '+step[2]:'';
@@ -508,20 +581,37 @@ function code(focusLine=selectedLine){
   $('source').scrollLeft=0;
   $('source').scrollTop=hit?hit.getBoundingClientRect().top-$('source').getBoundingClientRect().top+$('source').scrollTop-70:0
 }
-function functionGuide(n){
+function sourceGuide(n){
+  const callable=['Hàm','API','Macro'].includes(n.kind);
   const args=n.inputs.map(([name,meaning])=>
     '<li><code>'+esc(name)+'</code>'+(meaning?' — '+esc(meaning):'')+'</li>'
   ).join('');
-  const steps=n.steps.map(([line,end,text],i)=>
-    '<li><button class="explain-step" data-jump="'+line+'"><span class="step-idx">'+(i+1)+'</span><span class="pill">'+lineLabel(line,end)+'</span><span class="step-text">'+esc(text)+'</span></button></li>'
-  );
-  let html='<section class="explain"><div class="explain-head"><h2>'+esc(n.name)+'()</h2><span class="explain-badge">'+
-    (n.authored?'Diễn giải theo nghiệp vụ':'Suy ra từ mã nguồn')+'</span></div>';
+  const steps=n.steps.map(([line,end,text],i)=>{
+    const children=(n.fileGuide||n.kind==='Lớp')?byPath[n.path].filter(k=>nodes[k]!==n&&!nodes[k].fileGuide&&nodes[k].start===line):[];
+    return '<li><button class="explain-step" data-jump="'+line+'"><span class="step-idx">'+(i+1)+'</span><span class="pill">'+lineLabel(line,end)+'</span><span class="step-text">'+esc(text)+'</span></button>'+
+      children.map(k=>btn(k,'Đọc '+esc(nodes[k].kind+' · '+title(k))+' ↗','link step-child')).join('')+'</li>'
+  });
+  let html='<section class="explain"><div class="explain-head"><h2>'+esc(n.name)+(callable?'()':'')+'</h2><span class="explain-badge">'+
+    (n.authored?'Hướng dẫn biên soạn':callable?'Suy ra từ mã nguồn':'Theo cấu trúc mã và ghi chú')+'</span></div>';
   html+='<h3>Mục đích</h3><div class="explain-purpose">'+esc(n.purpose)+'</div>';
-  html+='<h3>Đầu vào</h3>'+(args?'<ul class="explain-args">'+args+'</ul>':'<p>Không cần truyền đối số trực tiếp.</p>');
-  html+='<h3>Các bước xử lý chính ('+steps.length+')</h3><ol class="explain-steps">'+steps.join('')+'</ol>';
+  const inputList='<ul class="explain-args">'+args+'</ul>';
+  html+='<h3>Đầu vào</h3>'+(n.inputs.length>8?'<details><summary>Xem '+n.inputs.length+' mục</summary>'+inputList+'</details>':
+    args?inputList:callable?'<p>Không cần truyền đối số trực tiếp.</p>':'<p>Không có đầu vào khai báo trực tiếp.</p>');
+  html+='<h3>'+(n.kind==='Module'||n.kind==='Lớp'?'Các phần trong mã':'Các bước xử lý chính')+' ('+steps.length+')</h3>'+
+    (steps.length?'<ol class="explain-steps">'+steps.join('')+'</ol>':'<p>Tệp rỗng đánh dấu gói Python, không có lệnh thực thi.</p>');
   html+='<h3>Đầu ra</h3><div class="explain-output">'+esc(n.output)+'</div></section>';
   return html
+}
+function readingPath(){
+  const match=flows[flow][1].includes(current)?flow:flows.findIndex(([,keys])=>keys.includes(current));
+  $('track').hidden=$('order').hidden=match<0;
+  $('flow').value=match<0?'':match;
+  $('guide').textContent=match<0?'Đang đọc theo tệp':'Chọn một bước để xem chi tiết';
+  if(match<0)return;
+  flow=match;
+  const steps=flows[flow][1],first=nodes[steps[0]];
+  $('track').innerHTML=steps.map((k,i)=>btn(k,(i+1)+' · '+esc(['PostgreSQL','Staging','Bronze','Gold','Silver'].includes(nodes[k].kind)?nodes[k].kind+' / '+title(k):title(k)),k===current?'on':'')).join(' ');
+  $('order').textContent=first.kind==='DAG'?'Phụ thuộc Airflow   '+src[first.path].filter(x=>x.startsWith('    ')&&!x.startsWith('     ')&&x.includes('>>')).map(x=>x.trim().replaceAll('>>','→')).join('   /   '):'Các điểm đọc gợi ý, có thể thuộc nhiều nhánh hoặc lệnh độc lập.';
 }
 function render(){
   const reading=location.hash.startsWith('#%5B');
@@ -532,28 +622,29 @@ function render(){
   try{state=JSON.parse(decodeURIComponent(location.hash.slice(1)))}catch{}
   if(!Array.isArray(state)||!Number.isInteger(state[0])||!flows[state[0]]||!Object.hasOwn(nodes,state[1]))state=[0,'tasks.oltp.staging_full',0];
   [flow,current,selectedLine]=state;
-  const n=nodes[current],steps=flows[flow][1],fileKeys=byPath[n.path];
+  const n=nodes[current],fileKeys=byPath[n.path];
+  filePicker(n);
+  readingPath();
   whole=false;expanded.clear();
-  $('flow').value=flow;
-  $('guide').textContent='Chọn một bước để xem chi tiết';
-  $('track').innerHTML=steps.map((k,i)=>btn(k,(i+1)+' · '+esc(['PostgreSQL','Staging','Bronze','Gold','Silver'].includes(nodes[k].kind)?nodes[k].kind+' / '+title(k):title(k)),k===current?'on':'')).join(' ');
-  $('order').textContent=nodes[steps[0]].kind==='DAG'?'Phụ thuộc Airflow   '+src[nodes[steps[0]].path].filter(x=>x.startsWith('    ')&&!x.startsWith('     ')&&x.includes('>>')).map(x=>x.trim().replaceAll('>>','→')).join('   /   '):'Các điểm đọc gợi ý, có thể thuộc nhiều nhánh hoặc lệnh độc lập.';
   $('tag').textContent=n.kind;
-  if(stale.includes(current))$('tag').textContent+=' · Cần duyệt lại lời giải thích';
+  if(stale.includes(current)||stale.includes(fileKeys[0]))$('tag').textContent+=' · Cần duyệt lại lời giải thích';
   $('heading').textContent=n.route||n.name;
   $('where').textContent=n.path+'  ·  L'+n.start+'–'+n.end;
+  $('file').hidden=$('toggle').hidden=n.fileGuide;
+  $('file').textContent='Tổng quan tệp ↗';
   $('file').onclick=()=>go(fileKeys[0],n.start);
   $('focus').innerHTML='<div class="label">Đang xem · '+esc(n.kind)+'</div><b>'+esc(n.name)+'</b><small>'+esc(n.path.split('/').pop())+' · L'+n.start+'</small><p>'+esc(n.purpose||n.doc.split('\n')[0]||n.route||'')+'</p>';
   $('where').insertAdjacentHTML('beforeend',' · '+nav('impact',current,'Xem ảnh hưởng')+(catalog[current]?' · '+nav('catalog',current,'Danh mục bảng'):''));
   diagram();trace();
   const other=n.other||[],links=outgoing[current];
-  let detail=n.purpose?functionGuide(n):'<h2>Chi tiết '+esc(n.name)+'</h2><p>'+esc(n.doc)+'</p>';
+  let detail=n.purpose?sourceGuide(n):'<h2>Chi tiết '+esc(n.name)+'</h2><p>'+esc(n.doc)+'</p>';
   const rows=links.map(([a,b,type,line])=>'<div class="ref"><button class="pill" data-jump="'+line+'">L'+line+'</button> '+esc(type)+' · '+esc(originOf(type))+' '+btn(b,'<code>'+esc(nodes[b].name)+'</code>')+'</div>');
   detail+='<details '+(!n.purpose&&rows.length&&rows.length<10?'open':'')+'><summary>Tham chiếu theo dòng ('+rows.length+')</summary>'+rows.join('')+'</details>';
   if(other.length)detail+='<details><summary>Thư viện hoặc chưa xác định đích ('+other.length+')</summary>'+other.map(([line,text])=>'<button class="ref" data-jump="'+line+'">L'+line+' · <code>'+esc(text)+'</code></button>').join('')+'</details>';
-  if(fileKeys.length>1)detail+='<details '+(current===fileKeys[0]?'open':'')+'><summary>Cùng tệp ('+(fileKeys.length-1)+')</summary>'+fileKeys.slice(1).map(k=>btn(k,'L'+nodes[k].start+' · '+esc(title(k)),'ref')).join('')+'</details>';
+  const others=fileKeys.filter(k=>k!==current&&!nodes[k].fileGuide);
+  if(others.length)detail+='<details><summary>Cùng tệp ('+others.length+')</summary>'+others.map(k=>btn(k,'L'+nodes[k].start+' · '+esc(nodes[k].kind+' · '+title(k)),'ref')).join('')+'</details>';
   $('detail').innerHTML=detail;
-  selectSource(selectedLine);search();window.scrollTo(0,0)
+  selectSource(selectedLine||n.steps?.[0]?.[0]||0);search();window.scrollTo(0,0)
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;

@@ -729,5 +729,12 @@
   "tools.codegraph.explain.explain": "Ghép mô tả nghiệp vụ với thông tin lấy từ mã nguồn",
   "tools.codegraph.explain.block_summary": "Diễn giải thao tác chính bằng lời",
   "tools.codegraph.explain.step_ranges": "Xác định đoạn mã cần tô sáng cho từng bước",
-  "tools.codegraph.explain.guide_steps": "Tìm vị trí từng bước nghiệp vụ theo thứ tự trong hàm"
+  "tools.codegraph.explain.guide_steps": "Tìm vị trí từng bước nghiệp vụ theo thứ tự trong hàm",
+  "tools.codegraph.walkthroughs.apply_guide": "Gắn lời giải thích và vùng mã tương ứng vào một mục của Atlas",
+  "tools.codegraph.walkthroughs.table_guide": "Diễn giải cấu trúc và cách nạp bảng từ PostgreSQL đến Silver",
+  "tools.codegraph.walkthroughs.dbt_group": "Giải thích những model được chọn và cách DAG điều phối dbt",
+  "tools.codegraph.walkthroughs.field_description": "Ghép tên, kiểu và ràng buộc của một trường Python",
+  "tools.codegraph.walkthroughs.class_guide": "Giải thích trách nhiệm, thuộc tính và phương thức của lớp",
+  "tools.codegraph.walkthroughs.module_guide": "Tạo lộ trình đọc qua các phần của tệp Python",
+  "tools.codegraph.walkthroughs.explain_sources": "Ghép hướng dẫn cấp tệp, bảng, lớp và nhóm task với mã nguồn"
 }

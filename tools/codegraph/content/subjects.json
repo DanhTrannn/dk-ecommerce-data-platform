@@ -1,0 +1,1140 @@
+{
+  "classes": {
+    "Drift": "Gom các khác biệt schema để biết thay đổi nào có thể áp dụng và thay đổi nào buộc dừng nạp.",
+    "SchemaChanged": "Báo cấu trúc dữ liệu đã đổi ngoài điều kiện mà lần nạp hiện tại chấp nhận.",
+    "ReconciliationFailed": "Dừng đường đi từ Staging tới Bronze khi đối chiếu nguồn không đạt.",
+    "TableSpec": "Khai báo bảng nguồn, cột mốc, khóa và tập cột cho phép. full_load quyết định bảng đi theo DAG danh mục hay giao dịch.",
+    "ExtractWindow": "Mô tả giới hạn thời gian của một lượt trích và kiểm tra tính hợp lệ trước khi sinh SQL.",
+    "ShoppingActivity": "Đặt hồ sơ khách, diễn biến đơn và dòng hàng vào cùng ngữ cảnh để sinh giỏ và danh sách yêu thích.",
+    "IdAllocator": "Cấp dãy khóa liên tục theo từng bảng để các lô không dùng trùng mã.",
+    "Timeline": "Biểu diễn khoảng lịch sử và nhịp phát sinh đơn theo ngày của preset.",
+    "PosBatch": "Giữ thông tin của một lô bán tại quầy để xử lý theo từng phần.",
+    "CustomerBatch": "Tập hợp khách được xếp chung vào một lần sinh dữ liệu.",
+    "Reference": "Mang dữ liệu tham chiếu dùng chung cho các lô của cùng lần sinh lịch sử.",
+    "AlreadyGenerated": "Ngăn việc sinh lặp khi nguồn đã có dữ liệu của lượt sinh trước.",
+    "ManualOrdersPresent": "Cảnh báo nguồn chứa đơn thủ công cần được bảo toàn trước khi sinh lại.",
+    "LoadFailed": "Báo lần nạp không hoàn thành để nơi gọi dừng và kiểm tra dữ liệu.",
+    "ResetRefused": "Từ chối đặt lại dữ liệu khi điều kiện an toàn của bộ sinh chưa đạt.",
+    "SchemaMismatch": "Báo cấu trúc PostgreSQL không khớp hợp đồng cột mà bộ sinh định ghi.",
+    "Rebuild": "Lưu thông tin cần thiết để dựng lại đối tượng cơ sở dữ liệu sau bước nạp số lượng lớn.",
+    "Strict": "Đặt quy tắc chung cho các nhóm cấu hình để phát hiện khóa YAML ngoài dự kiến.",
+    "Scale": "Chốt số khách mua, tỷ lệ khách chưa có đơn, số sản phẩm và cửa hàng.",
+    "PurchaseFrequency": "Quy định mô hình số lần mua trong năm cho nhóm khách đã có đơn.",
+    "RepeatGap": "Mô tả khoảng cách giữa các lần mua với mô hình mũ và hệ số điều chỉnh.",
+    "CustomerRules": "Ghép quy tắc tần suất mua với khoảng chờ mua lại.",
+    "Popularity": "Đặt độ phân tán của độ phổ biến sản phẩm theo phân phối lognormal.",
+    "CategoryShare": "Tách tỷ trọng danh mục trong tập sản phẩm khỏi mức cầu mua tương đối.",
+    "PriceBand": "Định nghĩa một khoảng giá VND và trọng số lựa chọn khoảng đó.",
+    "PriceBands": "Tập hợp các khoảng giá được phép dùng khi tạo sản phẩm.",
+    "ProductRules": "Kiểm tra tổ hợp nhóm sản phẩm, trọng số, số biến thể và chính sách giá.",
+    "BasketProducts": "Dùng phân phối hình học để chọn số sản phẩm khác nhau trong giỏ.",
+    "Baskets": "Mô tả cấu trúc giỏ theo số sản phẩm, số SKU mỗi sản phẩm và số lượng mỗi SKU.",
+    "DayOfWeek": "Quy định bảy trọng số phân bổ giao dịch theo ngày trong tuần.",
+    "HourOfDay": "Tách phân phối giờ đặt của ngày thường với ngày có đợt bán.",
+    "SaleDate": "Biểu diễn ngày khuyến mãi bằng ngày cố định hoặc thứ trong tuần của tháng.",
+    "SaleEvents": "Điều chỉnh cường độ mua vào ngày diễn ra sự kiện và những ngày sau đó.",
+    "Tet": "Mô tả biến động sức mua trước Tết và trong kỳ nghỉ.",
+    "Calendar": "Kết hợp quy luật ngày, giờ và sự kiện để phân bố thời điểm phát sinh đơn.",
+    "LateBucket": "Xác định khoảng ngày giao trễ và tỷ trọng của một nhóm trễ.",
+    "Fulfilment": "Đặt giờ chốt lấy hàng, số ngày giao theo vùng và phân phối giao trễ.",
+    "RatingByLateness": "Liên hệ tình trạng giao đúng hoặc trễ hạn với xác suất của từng mức sao.",
+    "ReviewRules": "Điều khiển khả năng khách đánh giá, độ trễ viết bài, điểm sao và kiểm duyệt.",
+    "Outcomes": "Đặt tỷ lệ hủy, COD, giao COD thất bại, trả hàng và đổi hàng.",
+    "CouponRules": "Quy định tỷ lệ dùng mã và mức giảm riêng của ngày thường với ngày khuyến mãi.",
+    "City": "Định nghĩa tên và mã địa bàn cùng tỷ trọng phát sinh và vùng giao.",
+    "Locations": "Kiểm tra danh sách thành phố và cách chia tổng nhu cầu giữa các nơi.",
+    "PosPaymentMethods": "Kiểm tra trọng số tiền mặt, thẻ và VietQR cho giao dịch tại quầy.",
+    "Pos": "Xác định sản lượng POS so với online, tỷ lệ khách vãng lai, giờ bán và số nhân viên.",
+    "HistoryPolicy": "Đặt số ngày tạo dữ liệu nền trước lịch sử giao dịch.",
+    "CustomerPolicy": "Cấu hình cách sinh hồ sơ khách, địa chỉ và thời gian hoạt động.",
+    "CatalogPolicy": "Kiểm soát tỷ lệ lưu trữ sản phẩm, bước giá và tỷ lệ giá vốn.",
+    "ShippingPolicy": "Quy định phí vận chuyển, ngưỡng miễn phí và các tham số giao nhận.",
+    "TimingPolicy": "Quy định độ trễ giữa các mốc xử lý trong vòng đời đơn.",
+    "ReturnPolicy": "Ràng buộc thời điểm và điều kiện mô phỏng việc đổi trả.",
+    "InventoryPolicy": "Điều khiển cách bộ sinh chuẩn bị lượng hàng và các biến động kho.",
+    "CouponPolicy": "Quy định cách tạo các mã khuyến mãi và điều kiện dùng mã.",
+    "ReviewPolicy": "Thiết lập các tham số nghiệp vụ khi sinh nội dung đánh giá.",
+    "WishlistPolicy": "Điều khiển mức độ khách thêm và gỡ sản phẩm yêu thích.",
+    "CartPolicy": "Xác định hành vi thêm hàng, bỏ hàng và duy trì giỏ chưa chốt.",
+    "Policies": "Tập hợp các chính sách chi tiết để mọi bước sinh dữ liệu dùng cùng quy tắc.",
+    "OltpPreset": "Kiểm tra toàn bộ kịch bản lấy từ YAML, bao gồm quan hệ giữa quy mô, thời gian và phân phối.",
+    "Check": "Đặt số đo và giá trị kỳ vọng cạnh nhau để đánh giá mức sai lệch.",
+    "MappingEntry": "Nối một username Superset với public_id nguồn và cờ cho phép SQL Lab.",
+    "IdentityRecord": "Ghi lại vai trò, trạng thái và cửa hàng của một tài khoản nguồn trước khi suy ra quyền BI.",
+    "FilterSpec": "Khai báo bộ lọc dashboard, cột nguồn, phạm vi biểu đồ và bộ lọc cha nếu có.",
+    "Dataset": "Gói truy vấn, trường ngày, danh sách cột và công thức chỉ số cho một nguồn Superset.",
+    "DashboardSpec": "Mô tả tiêu đề, hàng, tab, bộ lọc và cách nhận biết cấu hình dashboard thay đổi.",
+    "Audit": "Ghi dấu vết thao tác quản trị truy cập để tra lại người thực hiện và kết quả.",
+    "PolarisAccess": "Thao tác với principal, role và quyền trên catalog qua API Polaris.",
+    "AccessRoute": "Bổ sung cách xử lý chung cho các đường dẫn quản trị quyền trước hoặc sau handler.",
+    "BindingChange": "Xác định hai đối tượng cần liên kết và điều kiện thay đổi quan hệ phân quyền.",
+    "ResourceCreate": "Kiểm tra thông tin cần thiết để tạo tài nguyên quản trị.",
+    "ResourceMutation": "Kiểm tra yêu cầu thay đổi đối tượng đã có theo loại tài nguyên.",
+    "WorkloadAssignment": "Ràng buộc workload đích với danh tính được cấp quyền.",
+    "AccessSettings": "Tập trung cấu hình dịch vụ quản trị, đường dẫn và các điều kiện kết nối.",
+    "ExporterClient": "Gửi yêu cầu nội bộ đến dịch vụ ghi thông tin truy cập của workload.",
+    "AmountBreakdown": "Tách tổng tiền hàng, giảm giá, phí vận chuyển và số tiền phải trả để báo giá và checkout tính nhất quán.",
+    "Settings": "Đọc cấu hình FastAPI từ môi trường và kiểm tra các giá trị liên quan trước khi sử dụng.",
+    "AppError": "Chuyển mã lỗi nghiệp vụ, mô tả và trạng thái HTTP tới bộ xử lý lỗi chung.",
+    "JsonLineFormatter": "Chuyển một bản ghi log thành JSON trên một dòng, thuận tiện để tìm theo request.",
+    "RequestContextMiddleware": "Bao quanh mỗi lần xử lý HTTP để gắn ngữ cảnh và định danh yêu cầu.",
+    "Base": "Cung cấp metadata chung để các lớp ORM đăng ký bảng và sinh DDL cùng nhau.",
+    "GUID": "Chuyển định danh UUID giữa Python và kiểu cột mà SQLAlchemy sử dụng.",
+    "BranchInventoryItem": "Hiển thị một SKU và trạng thái hàng tại chi nhánh đang quản lý.",
+    "UpdateStockRequest": "Kiểm tra yêu cầu thay đổi tồn của một biến thể tại cửa hàng.",
+    "AdminVariantResponse": "Trả thuộc tính, giá và trạng thái một SKU cho màn hình quản trị.",
+    "AdminProductResponse": "Đưa thông tin sản phẩm và các biến thể liên quan về một phản hồi quản trị.",
+    "ArchiveRequest": "Thu nhận lý do lưu trữ đối tượng khi ngừng sử dụng.",
+    "CreateVariantRequest": "Kiểm tra màu, cỡ và thông tin giá khi thêm SKU.",
+    "CreateProductRequest": "Ràng buộc thông tin sản phẩm và danh sách biến thể lúc tạo mới.",
+    "UpdateProductRequest": "Chỉ định các thuộc tính sản phẩm được phép chỉnh sửa.",
+    "UpdateVariantRequest": "Giới hạn trường mà quản trị viên có thể thay đổi trên SKU.",
+    "AdminCustomerResponse": "Trả hồ sơ và trạng thái quản lý khách cho quản trị viên.",
+    "UpdateCustomerRequest": "Kiểm tra thay đổi được yêu cầu trên tài khoản khách.",
+    "ReinstateCodRequest": "Ghi nhận yêu cầu và lý do mở lại quyền thanh toán khi nhận hàng.",
+    "ReinstateCodResponse": "Trả tình trạng COD của khách sau khi xét mở lại.",
+    "RefillInventoryRequest": "Ràng buộc yêu cầu bổ sung hàng cho kho.",
+    "RegisterRequest": "Kiểm tra thông tin đăng ký trước khi tạo tài khoản và thông tin đăng nhập.",
+    "LoginRequest": "Xác định dữ liệu cần gửi khi đăng nhập.",
+    "CustomerResponse": "Giới hạn trường hồ sơ công khai trong phản hồi tài khoản.",
+    "SetItemRequest": "Đặt số lượng mong muốn của một biến thể trong giỏ.",
+    "CartItemResponse": "Biểu diễn một dòng giỏ với SKU, số lượng và chi phí tương ứng.",
+    "CartResponse": "Gộp các dòng hàng và số tiền để client hiển thị toàn bộ giỏ.",
+    "ProductSearch": "Giữ các điều kiện tìm kiếm và phân trang của danh mục.",
+    "CategoryResponse": "Trả thông tin nhận diện danh mục cho giao diện sản phẩm.",
+    "VariantResponse": "Biểu diễn lựa chọn SKU trong chi tiết sản phẩm.",
+    "ProductListItem": "Tóm tắt một sản phẩm trên trang kết quả tìm kiếm.",
+    "ProductListResponse": "Gom các sản phẩm và thông tin cần để đọc trang kế tiếp.",
+    "CatalogFacetsResponse": "Trả các giá trị dùng làm bộ lọc sản phẩm.",
+    "ProductDetailResponse": "Kết hợp mô tả sản phẩm với danh mục và lựa chọn biến thể.",
+    "CheckoutRequest": "Kiểm tra nơi giao, cách thanh toán và mã giảm tùy chọn. Tiền thanh toán sẽ do service tính lại.",
+    "CheckoutResultResponse": "Trả mã đơn, kết quả thanh toán và số phải trả sau giảm giá, phí giao hàng.",
+    "CheckoutQuoteRequest": "Xác định dữ liệu đầu vào để tính thử tiền trước khi chốt đơn.",
+    "CheckoutQuoteResponse": "Trả bảng phân rã tiền hàng sau khi xét mã, mức giảm và phí.",
+    "AvailableCouponResponse": "Hiển thị điều kiện và lợi ích của một mã có thể chọn.",
+    "AvailableCouponListResponse": "Tập hợp các mã đủ điều kiện cho lần mua hiện tại.",
+    "CouponResponse": "Trả trạng thái, giới hạn và thời gian áp dụng của một mã giảm.",
+    "CreateCouponRequest": "Kiểm tra chính sách khuyến mãi trước khi tạo mã.",
+    "UpdateCouponRequest": "Giới hạn phần có thể thay đổi của coupon đang tồn tại.",
+    "CouponUse": "Mang thông tin mã và số tiền được trừ sang bước chốt đơn.",
+    "InboundReceiptItemPayload": "Xác định mặt hàng, số lượng và đơn giá trong một dòng nhập.",
+    "CreateInboundReceiptPayload": "Gom tên lô, ghi chú và các dòng SKU của phiếu nhập mới.",
+    "InboundReceiptItemDetailResponse": "Trả chi phí và ảnh hưởng giá vốn của một dòng hàng nhập.",
+    "InboundReceiptDetailResponse": "Kết hợp thông tin phiếu và chi tiết hàng thực nhận.",
+    "CityResponse": "Mô tả địa bàn có thể chọn khi tra cứu cửa hàng hoặc giao hàng.",
+    "StoreResponse": "Trả thông tin nhận diện và địa chỉ của một chi nhánh.",
+    "StoreStock": "Biểu diễn khả năng đáp ứng của một cửa hàng theo SKU.",
+    "VariantAvailability": "Gộp thông tin còn hàng của một biến thể theo nơi cung cấp.",
+    "ProductAvailabilityResponse": "Tổng hợp tình trạng còn hàng theo các biến thể sản phẩm.",
+    "DeliveryStaffCreateRequest": "Kiểm tra dữ liệu nhân viên giao hàng mới.",
+    "DeliveryStaffUpdateRequest": "Xác định các trường được phép cập nhật của nhân viên giao.",
+    "DeliveryStaffResponse": "Cung cấp thông tin người giao để phân công hoặc theo dõi vận đơn.",
+    "ShipmentResponse": "Trả diễn biến vận đơn, tình trạng thu hộ và các mốc giao.",
+    "OrderListPreviewItem": "Tóm tắt dòng sản phẩm hiển thị trong phần xem nhanh của đơn.",
+    "OrderListItem": "Đưa thông tin đầu đơn và nội dung xem nhanh vào danh sách đơn.",
+    "OrderListResponse": "Gom một trang đơn hàng và vị trí tiếp tục đọc.",
+    "OrderItemReviewResponse": "Gắn trạng thái đánh giá vào dòng hàng đã mua.",
+    "OrderItemResponse": "Trả SKU, giá chốt và số lượng trong một đơn.",
+    "PaymentResponse": "Tóm tắt số tiền và kết quả của một lần thanh toán.",
+    "RefundResponse": "Mô tả trạng thái và giá trị hoàn lại cho khách.",
+    "StatusHistoryResponse": "Trả một lần chuyển trạng thái cùng thời điểm và lý do.",
+    "OrderActiveReturnResponse": "Cho biết yêu cầu đổi trả đang gắn với đơn và tình trạng xử lý.",
+    "OrderDetailResponse": "Gộp các dòng hàng, thanh toán, hoàn tiền và lịch sử của một đơn.",
+    "CancelOrderRequest": "Kiểm tra lý do khách hủy đơn.",
+    "DispatchOrderRequest": "Chứa thông tin điều phối đơn sang bước giao hàng.",
+    "FailedDeliveryRequest": "Ghi nhận nguyên nhân giao không thành công.",
+    "OrderTransitionResponse": "Xác nhận trạng thái đơn sau khi chuyển bước.",
+    "POSTItemRequest": "Xác định SKU và số lượng của một dòng bán tại quầy.",
+    "POSTransactionRequest": "Kiểm tra các mặt hàng và phương thức thanh toán trước khi ghi đơn POS.",
+    "POSTItemResponse": "Hiển thị thông tin một dòng bán trên kết quả giao dịch tại quầy.",
+    "POSTransactionResponse": "Trả thông tin giao dịch và số tiền trên đơn POS.",
+    "POSProductSearchResponse": "Trả sản phẩm và SKU mà nhân viên có thể chọn khi bán tại quầy.",
+    "ReturnItemCreatePayload": "Chỉ định dòng hàng đã mua và số lượng đề nghị trả.",
+    "CreateReturnRequestPayload": "Gom lý do, hình thức xử lý và danh sách dòng hàng muốn đổi hoặc trả.",
+    "ReturnItemDetailResponse": "Hiển thị kết quả kiểm định và thông tin xử lý từng dòng trả.",
+    "ReturnRequestDetailResponse": "Trả diễn biến và các dòng hàng của một yêu cầu hậu mãi.",
+    "ReturnRequestSummaryResponse": "Tóm tắt một yêu cầu đổi trả cho màn hình danh sách.",
+    "ReturnRequestListResponse": "Gom kết quả tra cứu yêu cầu đổi trả theo trang.",
+    "AdminReviewReturnPayload": "Xác định lựa chọn của quản trị viên khi xét yêu cầu trả.",
+    "AdminInspectItemPayload": "Ghi quyết định kiểm định đối với từng dòng hàng được nhận lại.",
+    "AdminInspectAndResolvePayload": "Gom kết quả kiểm định và thông tin cần thiết để chốt yêu cầu.",
+    "CreateReviewRequest": "Kiểm tra điểm sao và nội dung phản hồi sau mua hàng.",
+    "ReviewResponse": "Trả một đánh giá theo cấu trúc dùng trong danh sách sản phẩm.",
+    "ReviewListResponse": "Tập hợp các đánh giá và thông tin phân trang.",
+    "CustomerReviewResponse": "Hiển thị kết quả đánh giá của chính khách đã mua sản phẩm.",
+    "ModerateReviewRequest": "Ràng buộc hành động duyệt hoặc từ chối và lý do kiểm duyệt.",
+    "WishlistItemResponse": "Mô tả sản phẩm trong danh sách quan tâm của khách.",
+    "WishlistResponse": "Trả tập hợp sản phẩm yêu thích hiện tại.",
+    "Assignment": "Kiểm tra dữ liệu gán danh tính cho workload tại dịch vụ xuất thông tin đăng nhập.",
+    "ExportSettings": "Xác định cấu hình và vùng lưu trữ mà exporter được sử dụng.",
+    "ExportError": "Đưa lỗi thao tác xuất thông tin đăng nhập về tầng HTTP.",
+    "ExportStore": "Quản lý thay đổi tệp và trạng thái gán danh tính của từng workload.",
+    "ProvisionError": "Báo thao tác khởi tạo hoặc quản trị tài nguyên thất bại.",
+    "PolarisClient": "Gói giao tiếp với Polaris, gồm xác thực và các yêu cầu thao tác catalog.",
+    "AccessUISettings": "Đọc thiết lập để giao diện kết nối đúng dịch vụ quản trị.",
+    "AccessUIError": "Mang lỗi thao tác truy cập đến màn hình Console.",
+    "AccessSession": "Giữ trạng thái HTTP giữa các thao tác quản trị từ giao diện.",
+    "ScenarioSettings": "Kiểm tra cấu hình mô phỏng và các tài khoản dùng trong kịch bản.",
+    "PurchaseConfig": "Giới hạn tham số mua hàng do người chạy mô phỏng lựa chọn.",
+    "Scenario": "Đặt thông tin mô tả và hàm thực thi của một kịch bản cạnh nhau.",
+    "ScenarioFailure": "Dừng một lần thử và chỉ ra lý do bước nghiệp vụ không đạt.",
+    "Attempt": "Mang các phiên, tham số và ngữ cảnh gọi API trong một lần chạy kịch bản.",
+    "ScenarioStoreError": "Báo lỗi khi lưu hoặc đọc trạng thái lượt mô phỏng.",
+    "ScenarioStore": "Đồng bộ trạng thái và tiến độ giữa worker mô phỏng với Streamlit.",
+    "PythonIndex": "Duyệt mã Python theo phạm vi khai báo để nhận diện hàm, lớp, router, import và lời gọi."
+  },
+  "modules": {
+    "lakehouse.oltp.bronze": [
+      "Hợp nhất bản trích vào Bronze và xử lý các dòng đã mất ở nguồn.",
+      "Dữ liệu Arrow ở Staging, bảng Iceberg hiện tại và khóa trong TableSpec",
+      "Bản ghi Bronze đã được thay, cập nhật hoặc đánh dấu xóa theo chế độ nạp. Đọc merge_bronze trước, rồi theo upsert_table và filter_current."
+    ],
+    "lakehouse.oltp.drift": [
+      "Phân loại chênh lệch cấu trúc trước khi chấp nhận cột mới hay mở rộng kiểu.",
+      "Schema hiện có và schema nguồn được phép đọc",
+      "Drift mô tả thay đổi, SchemaChanged báo các tình huống phải dừng và xem lại."
+    ],
+    "lakehouse.oltp.reconcile": [
+      "Đối soát bản nạp toàn bộ trước khi chuyển Staging sang Bronze.",
+      "Số liệu PostgreSQL ở mốc chốt và các bảng Staging",
+      "Sai lệch ngoài điều kiện cho phép làm task thất bại qua ReconciliationFailed."
+    ],
+    "lakehouse.oltp.schema": [
+      "Tạo cấu trúc Staging và Bronze theo các cột được duyệt.",
+      "Catalog Iceberg, mô tả bảng nguồn và kiểu dữ liệu",
+      "Namespace và bảng dùng chung để nhận các lô Arrow."
+    ],
+    "lakehouse.oltp.source": [
+      "Đọc nhất quán các lô dữ liệu nguồn mà không giữ toàn bộ bảng trong bộ nhớ.",
+      "Kết nối PostgreSQL, đặc tả cột và phạm vi trích",
+      "Schema nguồn và luồng dữ liệu chia lô phục vụ Staging."
+    ],
+    "lakehouse.oltp.staging": [
+      "Chuẩn bị và ghi trọn bản trích trước khi hợp nhất vào Bronze.",
+      "Mốc chốt, cửa sổ trích, tùy chọn replay và danh sách cột",
+      "Bảng Staging kèm mốc nạp. Bắt đầu ở extract_table để thấy cách ghép phần đọc bù và kỳ chính."
+    ],
+    "lakehouse.oltp.sync": [
+      "Đồng bộ cột và tìm khóa bị xóa hoặc khôi phục mà lần trích theo thời gian bỏ sót.",
+      "Khóa nguồn, khóa còn hiệu lực ở Bronze và schema các tầng",
+      "Dấu xóa, cấu trúc được chấp nhận và phần dữ liệu phải nạp lại."
+    ],
+    "lakehouse.utils.iceberg": [
+      "Tập trung cách lấy catalog và tra cứu bảng Iceberg cho pipeline.",
+      "Cấu hình kết nối Polaris và định danh bảng",
+      "Catalog hoặc đối tượng bảng để các bước nạp đọc, ghi snapshot."
+    ],
+    "lakehouse.utils.maintenance": [
+      "Bảo trì tệp và snapshot Iceberg theo nhóm bảng sau khi dựng dữ liệu.",
+      "Danh sách bảng, hành động bảo trì và kết nối Trino",
+      "Lệnh tối ưu, hết hạn snapshot hoặc dọn tệp mồ côi cho nhóm được chọn."
+    ],
+    "lakehouse.utils.postgres": [
+      "Tạo kết nối nguồn và điều kiện SQL cho từng kiểu trích.",
+      "Cấu hình PostgreSQL, các cột và ExtractWindow",
+      "Truy vấn kèm tham số cho nạp toàn bộ, tăng dần hoặc nạp theo khóa."
+    ],
+    "tasks.dbt": [
+      "Chuyển phụ thuộc SQL thành task Airflow và đặt bước kiểm tra trước công bố.",
+      "Thư mục dbt, các lệnh ref và live, seed và cấu hình từng DAG",
+      "TaskGroup Gold có cạnh phụ thuộc, pool và lệnh riêng cho từng model. Đọc gold_task_group để xem điều kiện publish."
+    ],
+    "tasks.oltp": [
+      "Nối ngữ cảnh một lượt chạy Airflow với các hàm nạp, đối soát và bảo trì.",
+      "Tên bảng, mốc của dag_run, cấu hình đọc bù và tài nguyên kết nối",
+      "Các callable được DAG gọi theo bảng. staging_incremental là điểm vào để theo dõi cách tính cửa sổ."
+    ],
+    "assets.report.arch.render": [
+      "Dựng hình kiến trúc từ các thành phần và quan hệ định nghĩa trong script.",
+      "Kích thước khung, màu, nhãn và hình khối",
+      "Hình minh họa kiến trúc dùng trong báo cáo."
+    ],
+    "assets.report.uml.connect_actor_links": [
+      "Hoàn thiện đường nối giữa tác nhân và ca sử dụng trên hình UML.",
+      "Các phần tử và tọa độ trong hình SVG",
+      "Các liên kết đã được căn chỉnh để đọc sơ đồ rõ hơn."
+    ],
+    "database.seeds.seed_catalog": [
+      "Nạp dữ liệu danh mục khởi đầu cho môi trường giao dịch.",
+      "Kết nối nguồn và mẫu sản phẩm, danh mục, SKU",
+      "Dữ liệu nền để thử tra cứu, tồn kho và tạo đơn."
+    ],
+    "datagen.cli": [
+      "Nhận lệnh datagen và giao việc cho bộ sinh hoặc bộ kiểm tra.",
+      "Tên lệnh, preset và kết nối PostgreSQL",
+      "Mã thoát cùng số liệu của thao tác được chọn. main là điểm vào của CLI."
+    ],
+    "datagen.distributions": [
+      "Chuyển tham số xác suất thành các mẫu hành vi cho dữ liệu tổng hợp.",
+      "Bộ sinh ngẫu nhiên, kích thước mẫu và quy tắc phân phối",
+      "Các mảng lựa chọn có phân phối theo cấu hình đầu vào."
+    ],
+    "datagen.oltp.customers": [
+      "Sinh hồ sơ người mua và các tài khoản phục vụ lịch sử giao dịch.",
+      "Quy mô, địa bàn, bộ cấp ID và nguồn ngẫu nhiên",
+      "Các dòng tài khoản để đơn hàng và hoạt động khách tham chiếu."
+    ],
+    "datagen.oltp.engagement": [
+      "Sinh tương tác khách hàng ngoài phần đầu đơn.",
+      "Khách, sản phẩm, vòng đời đơn và quy tắc hành vi",
+      "Các dòng tương tác gắn với tài khoản và lịch mua tương ứng."
+    ],
+    "datagen.oltp.fulfilment": [
+      "Mô phỏng xử lý vận chuyển và các lần giao của đơn online.",
+      "Thông tin đơn, thời điểm xử lý và phân phối giao hàng",
+      "Dữ liệu vận đơn và diễn biến giao hàng phục vụ phân tích đúng hạn."
+    ],
+    "datagen.oltp.inventory": [
+      "Tái tạo biến động và số dư kho theo giao dịch đã sinh.",
+      "SKU, vị trí, đơn bán, hàng trả và quy tắc nhập",
+      "Dữ liệu kho có thể đối chiếu với sổ giao dịch."
+    ],
+    "datagen.oltp.lifecycle": [
+      "Dựng diễn biến trạng thái và mốc thời gian cho giao dịch giả lập.",
+      "Đơn hàng, kết quả lấy mẫu và chính sách thời gian",
+      "Các sự kiện hợp lệ trong kỳ đang mô phỏng."
+    ],
+    "datagen.oltp.order_tables": [
+      "Chuyển dữ liệu đã tính thành các bảng liên quan đến đơn.",
+      "Kết quả sinh đơn, dòng hàng và trạng thái nghiệp vụ",
+      "Các DataFrame tách theo bảng đích, dùng chung định danh đơn."
+    ],
+    "datagen.oltp.orders": [
+      "Sinh giỏ mua và thông tin đơn trực tuyến theo phân phối hành vi.",
+      "Kế hoạch khách, mặt hàng tham chiếu và preset",
+      "Đơn cùng các dòng SKU dùng để tính tiền, vận chuyển và kho."
+    ],
+    "datagen.oltp.plan": [
+      "Lập kế hoạch chia lô và cấp ID cho dữ liệu lịch sử.",
+      "Tỷ lệ sinh, quy mô, khoảng lịch và chính sách từng kênh",
+      "Lô khách, lô POS và trục thời gian giúp các bảng liên kết được với nhau."
+    ],
+    "datagen.oltp.pos": [
+      "Mô phỏng bán tại quầy theo chi nhánh và nhân viên.",
+      "Lô POS, danh mục, cửa hàng và quy tắc thanh toán",
+      "Giao dịch POS hoàn tất và các dòng hàng tương ứng."
+    ],
+    "datagen.oltp.reference": [
+      "Tạo dữ liệu tham chiếu ổn định để các lô giao dịch dùng lại.",
+      "Từ vựng danh mục, quy mô và chính sách trong preset",
+      "Tập Reference phục vụ sinh lịch sử và tra cứu khóa."
+    ],
+    "datagen.oltp.run": [
+      "Điều phối một lần sinh lịch sử, từ kiểm tra nguồn đến hoàn tất ghi và dựng lại ràng buộc.",
+      "Preset đã kiểm tra, kết nối ghi và hàm log",
+      "Số dòng từng bảng khi thành công. Đọc generate rồi _load_history để thấy thứ tự các lô."
+    ],
+    "datagen.postgres": [
+      "Thực hiện thao tác PostgreSQL chuyên dùng cho nạp dữ liệu lớn.",
+      "Kết nối nguồn, hợp đồng cột và bảng Polars",
+      "Kiểm tra schema, nạp theo lô và khôi phục cấu trúc phục vụ truy vấn."
+    ],
+    "datagen.presets": [
+      "Kiểm tra tệp YAML trước khi dùng tham số sinh dữ liệu.",
+      "Các nhóm thông số quy mô, phân phối, thời gian và quy tắc bán lẻ",
+      "OltpPreset hợp lệ hoặc thông tin tham số cần sửa."
+    ],
+    "datagen.randomness": [
+      "Tách các luồng ngẫu nhiên theo mục đích để tái lập kết quả mô phỏng.",
+      "Seed và định danh luồng",
+      "Bộ sinh số ngẫu nhiên dùng lại cho từng bước."
+    ],
+    "datagen.verify.ledger": [
+      "Đối chiếu số liệu kho được sinh với sổ biến động.",
+      "Kết nối để đọc tồn và các giao dịch kho",
+      "Kết quả kiểm tra tính nhất quán lượng hàng."
+    ],
+    "datagen.verify.report": [
+      "Tóm tắt sai lệch giữa hành vi kỳ vọng và kết quả đo được.",
+      "Các giá trị mục tiêu, thực đo và điều kiện chấp nhận",
+      "Danh sách Check và văn bản báo cáo cho CLI."
+    ],
+    "datagen.verify.rules": [
+      "Đo phân phối trên PostgreSQL và đối chiếu với tham số preset.",
+      "Truy vấn đo, cửa sổ lịch sử và cấu hình phân phối",
+      "Các phép kiểm tra để biết dữ liệu sinh có bám mục tiêu hay không."
+    ],
+    "access_sync": [
+      "Đồng bộ quyền xem BI theo danh tính, vai trò và chi nhánh ở nguồn.",
+      "Ánh xạ tên Superset với public_id, bản ghi nguồn và vai trò hiện có",
+      "Quyền BI theo tài khoản và kết quả đồng bộ. Cần phân biệt quyền mở dashboard với lọc dữ liệu cửa hàng."
+    ],
+    "dashboard": [
+      "Chuyển cấu hình báo cáo thành tham số biểu đồ và bố cục Superset.",
+      "Định nghĩa dataset, biểu đồ và bộ lọc",
+      "Cấu hình giao diện và truy vấn để đồng bộ dashboard."
+    ],
+    "initialize": [
+      "Chuẩn bị cơ sở dữ liệu metadata và tài khoản quản trị Superset.",
+      "Thiết lập Superset và thông tin khởi tạo admin",
+      "Metadata được nâng cấp và tài khoản admin được tạo nếu chưa tồn tại."
+    ],
+    "retail": [
+      "Mô tả nội dung bán lẻ mà Superset hiển thị theo từng vai trò.",
+      "Bảng và view BI, công thức, nhóm biểu đồ và bộ lọc",
+      "Danh sách dataset, dashboard, quy tắc truy cập dùng trong bước đồng bộ."
+    ],
+    "sales": [
+      "Chuẩn bị dữ liệu và chỉ số cho báo cáo bán hàng.",
+      "Các định nghĩa phân tích doanh số và trường liên quan",
+      "Cấu hình dùng khi dựng nhóm báo cáo kinh doanh."
+    ],
+    "sql_lab": [
+      "Tách truy vấn SQL Lab khỏi kết nối phục vụ dashboard.",
+      "Danh tính được cho phép và cấu hình kết nối chỉ đọc",
+      "Quyền và tài nguyên SQL Lab dành cho người dùng đủ điều kiện."
+    ],
+    "sync_dashboard": [
+      "Tạo hoặc cập nhật các đối tượng BI từ cấu hình trong repo.",
+      "Kết nối Superset, dataset, biểu đồ, quyền và bộ lọc",
+      "Dashboard và tài nguyên đi kèm được ghi vào metadata Superset. Bắt đầu ở sync."
+    ],
+    "platform_app.access_admin.audit": [
+      "Ghi lại thao tác quản trị quyền để có thể đối chiếu sau này.",
+      "Người thao tác, đối tượng, hành động và trạng thái",
+      "Bản ghi kiểm toán phục vụ tra cứu thay đổi."
+    ],
+    "platform_app.access_admin.polaris": [
+      "Đọc và thay đổi các đối tượng phân quyền của Polaris.",
+      "Client quản trị, thông tin catalog, principal và các loại role",
+      "Trạng thái tài nguyên hoặc kết quả thay đổi quyền trong catalog."
+    ],
+    "platform_app.access_admin.router": [
+      "Định tuyến yêu cầu quản trị truy cập và kiểm tra điều kiện gọi.",
+      "HTTP, danh tính quản trị và schema của yêu cầu",
+      "Phản hồi API cho Console khi tra, tạo hoặc thay đổi quyền."
+    ],
+    "platform_app.access_admin.schemas": [
+      "Giới hạn cấu trúc yêu cầu quản trị tài nguyên và gán workload.",
+      "Tên đối tượng, loại liên kết và phạm vi được phép",
+      "Payload đã xác thực trước khi gọi lớp nghiệp vụ."
+    ],
+    "platform_app.access_admin.service": [
+      "Điều phối thao tác cấp, thu hồi và tra cứu quyền của workload.",
+      "Yêu cầu đã kiểm tra, client Polaris và cơ chế audit",
+      "Trạng thái sau thao tác và dấu vết quản trị."
+    ],
+    "platform_app.access_admin.settings": [
+      "Đọc và kiểm tra cấu hình dịch vụ quản trị quyền.",
+      "Biến môi trường, địa chỉ và vị trí tệp cấu hình",
+      "AccessSettings dùng chung cho các client quản trị."
+    ],
+    "platform_app.access_admin.workloads": [
+      "Nối quản trị quyền Polaris với nơi cấp thông tin đăng nhập cho workload.",
+      "Định danh workload và kết nối credential exporter",
+      "Kết quả gán hoặc thay đổi thông tin truy cập cho đúng dịch vụ."
+    ],
+    "platform_app.api.common.money": [
+      "Chuẩn hóa phép tính tiền hàng, giảm giá và phí.",
+      "Số tiền theo đơn vị VND và các chính sách liên quan",
+      "Bảng phân rã số tiền để các luồng tính đơn dùng chung."
+    ],
+    "platform_app.api.common.pagination": [
+      "Mã hóa và đọc con trỏ để tiếp tục truy vấn từ đúng vị trí.",
+      "Thời điểm tạo và ID nội bộ hoặc chuỗi cursor được gửi lại",
+      "Con trỏ an toàn cho URL hoặc cặp thời gian và ID đã giải mã."
+    ],
+    "platform_app.api.core.config": [
+      "Đọc cấu hình môi trường của FastAPI và kiểm tra giá trị bắt buộc.",
+      "Biến môi trường ứng dụng và mặc định khai báo",
+      "Settings được tái sử dụng thay vì đọc biến ở từng endpoint."
+    ],
+    "platform_app.api.core.errors": [
+      "Chuẩn hóa lỗi nghiệp vụ giữa service và tầng HTTP.",
+      "Mã lỗi, mô tả và trạng thái phản hồi",
+      "Ngoại lệ AppError để handler tạo phản hồi nhất quán."
+    ],
+    "platform_app.api.core.handlers": [
+      "Biến các loại ngoại lệ thành phản hồi lỗi thống nhất.",
+      "Request và ngoại lệ phát sinh trong ứng dụng",
+      "Phản hồi JSON cùng mã trạng thái tương ứng."
+    ],
+    "platform_app.api.core.ids": [
+      "Cấp định danh cho thao tác, đơn và thanh toán.",
+      "Thời gian, nguồn ngẫu nhiên hoặc các phần khóa nghiệp vụ",
+      "UUID, mã tham chiếu và khóa chống lặp dẫn xuất."
+    ],
+    "platform_app.api.core.logging_config": [
+      "Định dạng nhật ký ứng dụng theo từng dòng JSON.",
+      "Log record và ngữ cảnh yêu cầu",
+      "Thông điệp có cấu trúc để truy lại các bước của request."
+    ],
+    "platform_app.api.core.middleware": [
+      "Thiết lập ngữ cảnh chung cho mỗi yêu cầu API.",
+      "Request HTTP và hàm xử lý phía sau",
+      "Phản hồi gắn với định danh để đối chiếu nhật ký."
+    ],
+    "platform_app.api.core.security": [
+      "Bảo vệ thông tin đăng nhập và xác thực phiên ứng dụng.",
+      "Thông tin xác thực, cấu hình và thời hạn phiên",
+      "Các hàm băm, kiểm tra mật khẩu và xử lý token."
+    ],
+    "platform_app.api.db.base": [
+      "Khai báo lớp gốc để SQLAlchemy tập hợp các ánh xạ bảng.",
+      "DeclarativeBase của SQLAlchemy",
+      "Base với metadata dùng để dựng DDL."
+    ],
+    "platform_app.api.db.deps": [
+      "Cung cấp phiên DB, tài khoản hiện tại và điều kiện phân quyền cho endpoint.",
+      "Yêu cầu HTTP, phiên SQLAlchemy và thông tin đăng nhập",
+      "Dependency của FastAPI trả đúng ngữ cảnh hoặc chặn yêu cầu không đủ quyền."
+    ],
+    "platform_app.api.db.schema": [
+      "Sinh cấu trúc PostgreSQL từ các model SQLAlchemy của hệ thống.",
+      "Metadata, chỉ mục và định nghĩa trigger cập nhật thời gian",
+      "SQL khởi tạo schema dùng để đối chiếu với database/schema.sql."
+    ],
+    "platform_app.api.db.types": [
+      "Chuyển đổi định danh giữa kiểu Python và kiểu lưu trong DB.",
+      "Giá trị định danh cùng dialect của SQLAlchemy",
+      "Kiểu GUID để ánh xạ và đọc lại ID."
+    ],
+    "platform_app.api.db.uow": [
+      "Xác lập ranh giới giao dịch cho một thao tác nghiệp vụ.",
+      "Session SQLAlchemy và hàm thực hiện các thay đổi",
+      "Kết quả sau commit hoặc lỗi được truyền lại sau rollback."
+    ],
+    "platform_app.api.main": [
+      "Khởi tạo ứng dụng FastAPI với router và xử lý lỗi chung.",
+      "Cấu hình, middleware, vòng đời và các nhóm API",
+      "Đối tượng app mà Uvicorn phục vụ."
+    ],
+    "platform_app.api.models": [
+      "Tập hợp model để SQLAlchemy nhận đủ bảng khi duyệt metadata.",
+      "Các lớp ORM ở từng nhóm nghiệp vụ",
+      "Danh sách lớp có thể import từ gói models."
+    ],
+    "platform_app.api.modules.admin.branch_inventory_schemas": [
+      "Mô tả số dư và yêu cầu cập nhật tồn ở chi nhánh.",
+      "SKU, mã cửa hàng, số lượng và trường kiểm tra",
+      "Dữ liệu hợp lệ cho màn hình quản trị tồn."
+    ],
+    "platform_app.api.modules.admin.branch_inventory_service": [
+      "Tra cứu và thay đổi tồn ở một chi nhánh.",
+      "Phiên DB, chi nhánh, SKU và yêu cầu điều chỉnh",
+      "Trạng thái tồn theo chi nhánh và các thay đổi kho tương ứng."
+    ],
+    "platform_app.api.modules.auth.cookies": [
+      "Quản lý cookie giữ phiên trên trình duyệt.",
+      "Response HTTP, token và cấu hình cookie",
+      "Chỉ thị đặt hoặc gỡ cookie trên phản hồi."
+    ],
+    "platform_app.api.modules.checkout.allocation": [
+      "Trừ tồn cho các dòng của đơn khi thanh toán.",
+      "Phiên giao dịch, SKU, số lượng và mã đơn",
+      "Số dư và biến động kho chờ giao dịch checkout xác nhận."
+    ],
+    "platform_app.api.routes.health": [
+      "Cung cấp điểm kiểm tra hoạt động của API.",
+      "Yêu cầu kiểm tra trạng thái dịch vụ",
+      "Phản hồi cho công cụ giám sát ứng dụng."
+    ],
+    "platform_app.api.routes.router": [
+      "Ghép từng router nghiệp vụ vào cây đường dẫn API.",
+      "Các nhóm endpoint của ứng dụng",
+      "Router chung để FastAPI công bố các đường dẫn."
+    ],
+    "platform_app.credential_export.app": [
+      "Nhận yêu cầu nội bộ để phân phối thông tin đăng nhập tới workload đã duyệt.",
+      "Ứng dụng FastAPI nội bộ, xác thực và kho tệp bảo vệ",
+      "Phản hồi cho backend quản trị sau khi xử lý yêu cầu xuất."
+    ],
+    "platform_app.credential_export.auth": [
+      "Xác thực yêu cầu gửi đến dịch vụ xuất thông tin đăng nhập.",
+      "Định danh yêu cầu và khóa chia sẻ của dịch vụ",
+      "Cho phép tiếp tục xử lý hoặc từ chối yêu cầu không hợp lệ."
+    ],
+    "platform_app.credential_export.schemas": [
+      "Kiểm tra cấu trúc thông tin gán cho một workload.",
+      "Loại workload và định danh tài nguyên được yêu cầu",
+      "Assignment đã qua kiểm tra trước khi ghi tệp."
+    ],
+    "platform_app.credential_export.storage": [
+      "Ghi và quản lý phiên bản thông tin đăng nhập trên vùng lưu trữ của từng workload.",
+      "Cấu hình đường dẫn, yêu cầu gán và trạng thái hiện có",
+      "Các tệp được bảo vệ và thông tin trạng thái phục vụ quản trị."
+    ],
+    "platform_app.provisioning.admin": [
+      "Chuẩn bị tài nguyên cho console và tài khoản dùng chạy các kịch bản.",
+      "Schema SQL, kết nối ứng dụng và thư mục trạng thái",
+      "Nguồn giao dịch đã khởi tạo, vùng lưu trữ và tài khoản dùng cho mô phỏng."
+    ],
+    "platform_app.provisioning.client": [
+      "Đóng gói yêu cầu HTTP đến Polaris để quản lý tài nguyên catalog.",
+      "Địa chỉ máy chủ, thông tin xác thực và nội dung yêu cầu",
+      "Phản hồi đã xử lý hoặc lỗi ProvisionError."
+    ],
+    "platform_app.provisioning.state": [
+      "Quản lý tệp trạng thái cục bộ và tệp xác thực được cấp cho dịch vụ.",
+      "Đường dẫn đích, nội dung và quyền truy cập của tiến trình",
+      "Tệp riêng tư được đọc hoặc thay bằng thao tác nguyên tử."
+    ],
+    "platform_app.provisioning.trino": [
+      "Chuẩn bị chứng chỉ và tài khoản cho điểm truy vấn Trino.",
+      "Thông tin môi trường và volume cấu hình Trino",
+      "Tài nguyên TLS và tệp dùng cho bộ xác thực mật khẩu."
+    ],
+    "platform_app.ui": [
+      "Công bố phiên bản của gói Streamlit Platform Console.",
+      "Phiên bản được khai báo trong gói",
+      "Thuộc tính __version__ khi import platform_app.ui."
+    ],
+    "platform_app.ui.access_client": [
+      "Gửi thao tác quản trị từ Streamlit tới API và giữ trạng thái phiên.",
+      "Cấu hình địa chỉ, phiên làm việc và tham số của thao tác",
+      "Kết quả từ backend hoặc lỗi để giao diện hiển thị."
+    ],
+    "platform_app.ui.app": [
+      "Điều hướng người dùng giữa các chức năng của Console.",
+      "Trạng thái Streamlit và các màn hình quản trị, mô phỏng",
+      "Trang công cụ tương ứng với mục người dùng chọn."
+    ],
+    "platform_app.ui.launcher": [
+      "Khởi động Console từ lệnh platform-app.",
+      "Đường dẫn ứng dụng và đối số dòng lệnh",
+      "Tiến trình Streamlit chạy giao diện quản trị và mô phỏng."
+    ],
+    "platform_app.ui.paths": [
+      "Tìm đường dẫn tài nguyên khi chạy trong repo hoặc container.",
+      "Môi trường thực thi và vị trí gói Python",
+      "Đường dẫn để giao diện truy cập trạng thái và dữ liệu kịch bản."
+    ],
+    "platform_app.ui.scenarios.config": [
+      "Kiểm soát tham số chạy mô phỏng và lựa chọn mua hàng.",
+      "Cấu hình môi trường và dữ liệu người dùng nhập",
+      "ScenarioSettings và PurchaseConfig sau kiểm tra."
+    ],
+    "platform_app.ui.scenarios.flows": [
+      "Xâu chuỗi các lời gọi API thành kịch bản bán hàng, giao hàng và hậu mãi.",
+      "Ngữ cảnh một lần thử và các thao tác trong steps.py",
+      "Danh mục SCENARIOS cho worker cùng các bước thực hiện từng nghiệp vụ."
+    ],
+    "platform_app.ui.scenarios.steps": [
+      "Thực hiện các thao tác HTTP dùng chung của từng kịch bản.",
+      "Phiên khách, phiên quản trị, dữ liệu bán hàng và thông tin chống lặp",
+      "Dữ liệu trả về cho bước tiếp theo hoặc ScenarioFailure khi điều kiện không đạt."
+    ],
+    "platform_app.ui.scenarios.store": [
+      "Lưu tiến độ của kịch bản để giao diện và worker đọc cùng trạng thái.",
+      "Thư mục lưu trữ, mã lượt chạy và sự kiện tiến độ",
+      "Thông tin lượt chạy có thể đọc lại sau khi tải lại giao diện."
+    ],
+    "platform_app.ui.scenarios.worker": [
+      "Chạy mô phỏng bên ngoài luồng hiển thị của Streamlit.",
+      "Mã lần chạy, cấu hình đã lưu và client HTTP",
+      "Tiến độ, kết quả từng lần thử và trạng thái cuối của kịch bản."
+    ],
+    "platform_app.ui.views.access": [
+      "Điều phối màn hình quản lý truy cập Polaris.",
+      "Phiên quản trị, thông tin kết nối và dữ liệu tài nguyên hiện tại",
+      "Giao diện tạo, quản lý và gán quyền cho workload."
+    ],
+    "platform_app.ui.views.access_create": [
+      "Thu thập thông tin tạo tài nguyên phân quyền trong Console.",
+      "Biểu mẫu và các lựa chọn từ Polaris",
+      "Yêu cầu tạo đối tượng quản trị cùng phản hồi hiển thị."
+    ],
+    "platform_app.ui.views.access_manage": [
+      "Hiển thị tài nguyên và điều khiển thay đổi liên kết quyền.",
+      "Đối tượng có sẵn và quyết định của quản trị viên",
+      "Thao tác quản trị được gửi về backend và kết quả tương ứng."
+    ],
+    "platform_app.ui.views.access_workloads": [
+      "Gắn quyền đã chuẩn bị với dịch vụ sẽ sử dụng.",
+      "Trạng thái Polaris và lựa chọn workload",
+      "Yêu cầu gán được gửi tới API, kết quả dùng để cập nhật giao diện."
+    ],
+    "platform_app.ui.views.scenarios": [
+      "Cấu hình, phát động và theo dõi mô phỏng giao dịch.",
+      "Danh sách kịch bản, lựa chọn người dùng và trạng thái đã lưu",
+      "Lượt chạy worker cùng tiến độ và kết quả hiển thị trong Console."
+    ],
+    "tools.codegraph.build": [
+      "Dựng bản đồ mã nguồn ngoại tuyến từ mã dự án mà không khởi động dịch vụ.",
+      "Cây cú pháp, SQL, danh sách tệp và giao diện mẫu",
+      "codegraph.html chứa mã, quan hệ và hướng dẫn cho từng đối tượng."
+    ],
+    "tools.codegraph.catalog": [
+      "Quyết định phạm vi quét và tập hợp metadata của Atlas.",
+      "Thư mục dự án, mô hình dbt, DDL và dấu vết phiên bản",
+      "Danh sách tệp, cột, khóa, test và cảnh báo hướng dẫn cần duyệt."
+    ],
+    "tools.codegraph.check": [
+      "Đối chiếu HTML đã dựng với mã hiện tại và những đường đọc đại diện.",
+      "Snapshot Atlas, mã nguồn và nội dung hướng dẫn",
+      "Thông tin độ phủ hoặc lỗi chỉ ra tệp và nút cần cập nhật."
+    ],
+    "tools.codegraph.explain": [
+      "Ghép lời giải thích tiếng Việt với hàm và API theo cấu trúc cú pháp.",
+      "Định nghĩa hàm, quan hệ gọi, ý nghĩa tham số và mốc mã",
+      "Mục đích, đầu vào, dải dòng của từng bước và đầu ra cho hàm."
+    ],
+    "tools.codegraph.export_bi": [
+      "Xuất cấu hình báo cáo Superset để Atlas có thể đọc ở chế độ ngoại tuyến.",
+      "Mã định nghĩa dataset, biểu đồ và dashboard",
+      "Tệp content/bi.json cùng dấu vết phiên bản của mã nguồn BI."
+    ],
+    "tools.codegraph.walkthroughs": [
+      "Tạo lời giải thích ở cấp tệp, lớp, bảng và nhóm task từ nội dung đã soạn và mã hiện tại.",
+      "Danh sách nút, phần khai báo Python, phụ thuộc SQL và các mốc trong files.json",
+      "Hướng dẫn bốn phần có thể mở đúng vùng mã của từng đối tượng."
+    ],
+    "platform_app.api.models.cart": [
+      "Mô tả giỏ hàng của khách, dòng sản phẩm trong giỏ bằng SQLAlchemy.",
+      "Lớp Base, kiểu cột, ràng buộc và chỉ mục",
+      "Ánh xạ ORM của carts, cart_items. Chọn một lớp để tra bảng PostgreSQL tương ứng."
+    ],
+    "platform_app.api.models.catalog": [
+      "Mô tả danh mục sản phẩm, hồ sơ sản phẩm, biến thể bán được của sản phẩm bằng SQLAlchemy.",
+      "Lớp Base, kiểu cột, ràng buộc và chỉ mục",
+      "Ánh xạ ORM của categories, products, product_variants. Chọn một lớp để tra bảng PostgreSQL tương ứng."
+    ],
+    "platform_app.api.models.customer": [
+      "Mô tả hồ sơ tài khoản và vai trò, thông tin xác thực riêng của tài khoản bằng SQLAlchemy.",
+      "Lớp Base, kiểu cột, ràng buộc và chỉ mục",
+      "Ánh xạ ORM của customers, customer_credentials. Chọn một lớp để tra bảng PostgreSQL tương ứng."
+    ],
+    "platform_app.api.models.inbound": [
+      "Mô tả phiếu nhập kho, chi tiết nhập kho theo SKU bằng SQLAlchemy.",
+      "Lớp Base, kiểu cột, ràng buộc và chỉ mục",
+      "Ánh xạ ORM của inbound_receipts, inbound_receipt_items. Chọn một lớp để tra bảng PostgreSQL tương ứng."
+    ],
+    "platform_app.api.models.inventory": [
+      "Mô tả số dư kho trung tâm bằng SQLAlchemy.",
+      "Lớp Base, kiểu cột, ràng buộc và chỉ mục",
+      "Ánh xạ ORM của inventory. Chọn một lớp để tra bảng PostgreSQL tương ứng."
+    ],
+    "platform_app.api.models.inventory_tx": [
+      "Mô tả biến động tồn tại từng vị trí bằng SQLAlchemy.",
+      "Lớp Base, kiểu cột, ràng buộc và chỉ mục",
+      "Ánh xạ ORM của inventory_transactions. Chọn một lớp để tra bảng PostgreSQL tương ứng."
+    ],
+    "platform_app.api.models.logistics": [
+      "Mô tả nhân viên giao hàng, vận đơn gắn với đơn hàng, từng lần thử giao hàng bằng SQLAlchemy.",
+      "Lớp Base, kiểu cột, ràng buộc và chỉ mục",
+      "Ánh xạ ORM của delivery_staff, shipments, shipment_attempts. Chọn một lớp để tra bảng PostgreSQL tương ứng."
+    ],
+    "platform_app.api.models.multicity": [
+      "Mô tả tỉnh và thành phố, chi nhánh bán hàng, số dư từng SKU ở cửa hàng bằng SQLAlchemy.",
+      "Lớp Base, kiểu cột, ràng buộc và chỉ mục",
+      "Ánh xạ ORM của cities, stores, store_inventory. Chọn một lớp để tra bảng PostgreSQL tương ứng."
+    ],
+    "platform_app.api.models.order": [
+      "Mô tả đầu đơn online và POS, dòng hàng đã chốt giá, giao dịch thanh toán của đơn, khoản hoàn tiền, lịch sử chuyển trạng thái đơn bằng SQLAlchemy.",
+      "Lớp Base, kiểu cột, ràng buộc và chỉ mục",
+      "Ánh xạ ORM của orders, order_items, payments, refunds, order_status_history. Chọn một lớp để tra bảng PostgreSQL tương ứng."
+    ],
+    "platform_app.api.models.promotion": [
+      "Mô tả chính sách mã giảm giá, lượt sử dụng mã giảm bằng SQLAlchemy.",
+      "Lớp Base, kiểu cột, ràng buộc và chỉ mục",
+      "Ánh xạ ORM của coupons, coupon_redemptions. Chọn một lớp để tra bảng PostgreSQL tương ứng."
+    ],
+    "platform_app.api.models.returns": [
+      "Mô tả yêu cầu đổi trả của khách, dòng hàng khách yêu cầu trả hoặc đổi bằng SQLAlchemy.",
+      "Lớp Base, kiểu cột, ràng buộc và chỉ mục",
+      "Ánh xạ ORM của return_requests, return_items. Chọn một lớp để tra bảng PostgreSQL tương ứng."
+    ],
+    "platform_app.api.models.review": [
+      "Mô tả đánh giá sản phẩm đã mua bằng SQLAlchemy.",
+      "Lớp Base, kiểu cột, ràng buộc và chỉ mục",
+      "Ánh xạ ORM của product_reviews. Chọn một lớp để tra bảng PostgreSQL tương ứng."
+    ],
+    "platform_app.api.models.wishlist": [
+      "Mô tả sản phẩm khách yêu thích bằng SQLAlchemy.",
+      "Lớp Base, kiểu cột, ràng buộc và chỉ mục",
+      "Ánh xạ ORM của wishlist_items. Chọn một lớp để tra bảng PostgreSQL tương ứng."
+    ],
+    "platform_app.api.modules.admin.router": [
+      "Tiếp nhận yêu cầu HTTP về quản trị sản phẩm và tài khoản.",
+      "Router FastAPI, tham số đã phân tích và dependency của từng endpoint",
+      "Các đường dẫn chuyển yêu cầu tới service và trả phản hồi HTTP cho client."
+    ],
+    "platform_app.api.modules.admin.schemas": [
+      "Mô tả dữ liệu trao đổi khi quản trị sản phẩm và tài khoản.",
+      "Kiểu và ràng buộc cho sản phẩm, biến thể, trạng thái tài khoản và quyền COD",
+      "Các cấu trúc dữ liệu để API kiểm tra đầu vào hoặc giới hạn trường trả về."
+    ],
+    "platform_app.api.modules.admin.service": [
+      "Thực hiện nghiệp vụ quản trị sản phẩm và tài khoản.",
+      "Phiên SQLAlchemy và thông tin về sản phẩm, biến thể, trạng thái tài khoản và quyền COD",
+      "Thay đổi danh mục, tài khoản hoặc tồn kho được kiểm tra theo từng thao tác quản trị."
+    ],
+    "platform_app.api.modules.auth.router": [
+      "Tiếp nhận yêu cầu HTTP về đăng ký và xác thực.",
+      "Router FastAPI, tham số đã phân tích và dependency của từng endpoint",
+      "Các đường dẫn chuyển yêu cầu tới service và trả phản hồi HTTP cho client."
+    ],
+    "platform_app.api.modules.auth.schemas": [
+      "Mô tả dữ liệu trao đổi khi đăng ký và xác thực.",
+      "Kiểu và ràng buộc cho tài khoản, phiên đăng nhập và cookie",
+      "Các cấu trúc dữ liệu để API kiểm tra đầu vào hoặc giới hạn trường trả về."
+    ],
+    "platform_app.api.modules.auth.service": [
+      "Thực hiện nghiệp vụ đăng ký và xác thực.",
+      "Phiên SQLAlchemy và thông tin về tài khoản, phiên đăng nhập và cookie",
+      "Hồ sơ được phép trả ra cùng thông tin phiên khi xác thực đạt."
+    ],
+    "platform_app.api.modules.cart.router": [
+      "Tiếp nhận yêu cầu HTTP về quản lý giỏ hàng.",
+      "Router FastAPI, tham số đã phân tích và dependency của từng endpoint",
+      "Các đường dẫn chuyển yêu cầu tới service và trả phản hồi HTTP cho client."
+    ],
+    "platform_app.api.modules.cart.schemas": [
+      "Mô tả dữ liệu trao đổi khi quản lý giỏ hàng.",
+      "Kiểu và ràng buộc cho khách, biến thể và số lượng trong giỏ",
+      "Các cấu trúc dữ liệu để API kiểm tra đầu vào hoặc giới hạn trường trả về."
+    ],
+    "platform_app.api.modules.cart.service": [
+      "Thực hiện nghiệp vụ quản lý giỏ hàng.",
+      "Phiên SQLAlchemy và thông tin về khách, biến thể và số lượng trong giỏ",
+      "Giỏ hiện hành sau khi tra cứu, đặt số lượng hoặc gỡ sản phẩm."
+    ],
+    "platform_app.api.modules.catalog.router": [
+      "Tiếp nhận yêu cầu HTTP về tra cứu sản phẩm.",
+      "Router FastAPI, tham số đã phân tích và dependency của từng endpoint",
+      "Các đường dẫn chuyển yêu cầu tới service và trả phản hồi HTTP cho client."
+    ],
+    "platform_app.api.modules.catalog.schemas": [
+      "Mô tả dữ liệu trao đổi khi tra cứu sản phẩm.",
+      "Kiểu và ràng buộc cho điều kiện lọc, sản phẩm, SKU và giá",
+      "Các cấu trúc dữ liệu để API kiểm tra đầu vào hoặc giới hạn trường trả về."
+    ],
+    "platform_app.api.modules.catalog.service": [
+      "Thực hiện nghiệp vụ tra cứu sản phẩm.",
+      "Phiên SQLAlchemy và thông tin về điều kiện lọc, sản phẩm, SKU và giá",
+      "Danh sách hoặc chi tiết sản phẩm để người mua lựa chọn."
+    ],
+    "platform_app.api.modules.checkout.router": [
+      "Tiếp nhận yêu cầu HTTP về chốt đơn online.",
+      "Router FastAPI, tham số đã phân tích và dependency của từng endpoint",
+      "Các đường dẫn chuyển yêu cầu tới service và trả phản hồi HTTP cho client."
+    ],
+    "platform_app.api.modules.checkout.schemas": [
+      "Mô tả dữ liệu trao đổi khi chốt đơn online.",
+      "Kiểu và ràng buộc cho khách, giỏ, thanh toán, khuyến mãi và tồn kho",
+      "Các cấu trúc dữ liệu để API kiểm tra đầu vào hoặc giới hạn trường trả về."
+    ],
+    "platform_app.api.modules.checkout.service": [
+      "Thực hiện nghiệp vụ chốt đơn online.",
+      "Phiên SQLAlchemy và thông tin về khách, giỏ, thanh toán, khuyến mãi và tồn kho",
+      "Kết quả đặt hàng. Đọc checkout rồi _work để theo dõi khóa chống lặp và ranh giới giao dịch."
+    ],
+    "platform_app.api.modules.coupons.router": [
+      "Tiếp nhận yêu cầu HTTP về áp dụng và quản lý mã giảm giá.",
+      "Router FastAPI, tham số đã phân tích và dependency của từng endpoint",
+      "Các đường dẫn chuyển yêu cầu tới service và trả phản hồi HTTP cho client."
+    ],
+    "platform_app.api.modules.coupons.schemas": [
+      "Mô tả dữ liệu trao đổi khi áp dụng và quản lý mã giảm giá.",
+      "Kiểu và ràng buộc cho điều kiện mã, thời hạn, hạn mức và giỏ hàng",
+      "Các cấu trúc dữ liệu để API kiểm tra đầu vào hoặc giới hạn trường trả về."
+    ],
+    "platform_app.api.modules.coupons.service": [
+      "Thực hiện nghiệp vụ áp dụng và quản lý mã giảm giá.",
+      "Phiên SQLAlchemy và thông tin về điều kiện mã, thời hạn, hạn mức và giỏ hàng",
+      "Kết quả kiểm tra, báo giá hay điều chỉnh lượt dùng coupon theo thao tác."
+    ],
+    "platform_app.api.modules.inbound.router": [
+      "Tiếp nhận yêu cầu HTTP về nhập hàng vào kho.",
+      "Router FastAPI, tham số đã phân tích và dependency của từng endpoint",
+      "Các đường dẫn chuyển yêu cầu tới service và trả phản hồi HTTP cho client."
+    ],
+    "platform_app.api.modules.inbound.schemas": [
+      "Mô tả dữ liệu trao đổi khi nhập hàng vào kho.",
+      "Kiểu và ràng buộc cho phiếu nhập, SKU, số lượng và giá nhập",
+      "Các cấu trúc dữ liệu để API kiểm tra đầu vào hoặc giới hạn trường trả về."
+    ],
+    "platform_app.api.modules.inbound.service": [
+      "Thực hiện nghiệp vụ nhập hàng vào kho.",
+      "Phiên SQLAlchemy và thông tin về phiếu nhập, SKU, số lượng và giá nhập",
+      "Thông tin phiếu và dòng nhập cùng tác động lên tồn kho và giá vốn."
+    ],
+    "platform_app.api.modules.location.router": [
+      "Tiếp nhận yêu cầu HTTP về tra cứu địa bàn và hàng có sẵn.",
+      "Router FastAPI, tham số đã phân tích và dependency của từng endpoint",
+      "Các đường dẫn chuyển yêu cầu tới service và trả phản hồi HTTP cho client."
+    ],
+    "platform_app.api.modules.location.schemas": [
+      "Mô tả dữ liệu trao đổi khi tra cứu địa bàn và hàng có sẵn.",
+      "Kiểu và ràng buộc cho thành phố, cửa hàng và tồn theo biến thể",
+      "Các cấu trúc dữ liệu để API kiểm tra đầu vào hoặc giới hạn trường trả về."
+    ],
+    "platform_app.api.modules.location.service": [
+      "Thực hiện nghiệp vụ tra cứu địa bàn và hàng có sẵn.",
+      "Phiên SQLAlchemy và thông tin về thành phố, cửa hàng và tồn theo biến thể",
+      "Các địa điểm và khả năng đáp ứng sản phẩm tại từng nơi."
+    ],
+    "platform_app.api.modules.logistics.router": [
+      "Tiếp nhận yêu cầu HTTP về quản lý giao vận.",
+      "Router FastAPI, tham số đã phân tích và dependency của từng endpoint",
+      "Các đường dẫn chuyển yêu cầu tới service và trả phản hồi HTTP cho client."
+    ],
+    "platform_app.api.modules.logistics.schemas": [
+      "Mô tả dữ liệu trao đổi khi quản lý giao vận.",
+      "Kiểu và ràng buộc cho người giao, vận đơn và thông tin điều phối",
+      "Các cấu trúc dữ liệu để API kiểm tra đầu vào hoặc giới hạn trường trả về."
+    ],
+    "platform_app.api.modules.logistics.service": [
+      "Thực hiện nghiệp vụ quản lý giao vận.",
+      "Phiên SQLAlchemy và thông tin về người giao, vận đơn và thông tin điều phối",
+      "Trạng thái người giao hoặc chi tiết vận đơn theo yêu cầu."
+    ],
+    "platform_app.api.modules.orders.router": [
+      "Tiếp nhận yêu cầu HTTP về theo dõi và chuyển trạng thái đơn.",
+      "Router FastAPI, tham số đã phân tích và dependency của từng endpoint",
+      "Các đường dẫn chuyển yêu cầu tới service và trả phản hồi HTTP cho client."
+    ],
+    "platform_app.api.modules.orders.schemas": [
+      "Mô tả dữ liệu trao đổi khi theo dõi và chuyển trạng thái đơn.",
+      "Kiểu và ràng buộc cho đơn, người thao tác, thanh toán, giao nhận và lịch sử",
+      "Các cấu trúc dữ liệu để API kiểm tra đầu vào hoặc giới hạn trường trả về."
+    ],
+    "platform_app.api.modules.orders.service": [
+      "Thực hiện nghiệp vụ theo dõi và chuyển trạng thái đơn.",
+      "Phiên SQLAlchemy và thông tin về đơn, người thao tác, thanh toán, giao nhận và lịch sử",
+      "Chi tiết hoặc trạng thái mới của đơn. Các nhánh thay đổi phải giữ nhất quán giữa đơn, thanh toán và kho."
+    ],
+    "platform_app.api.modules.pos.router": [
+      "Tiếp nhận yêu cầu HTTP về bán tại quầy.",
+      "Router FastAPI, tham số đã phân tích và dependency của từng endpoint",
+      "Các đường dẫn chuyển yêu cầu tới service và trả phản hồi HTTP cho client."
+    ],
+    "platform_app.api.modules.pos.schemas": [
+      "Mô tả dữ liệu trao đổi khi bán tại quầy.",
+      "Kiểu và ràng buộc cho cửa hàng, nhân viên, SKU, số lượng và thanh toán",
+      "Các cấu trúc dữ liệu để API kiểm tra đầu vào hoặc giới hạn trường trả về."
+    ],
+    "platform_app.api.modules.pos.service": [
+      "Thực hiện nghiệp vụ bán tại quầy.",
+      "Phiên SQLAlchemy và thông tin về cửa hàng, nhân viên, SKU, số lượng và thanh toán",
+      "Kết quả bán POS gắn với đúng chi nhánh và biến động kho của chi nhánh."
+    ],
+    "platform_app.api.modules.returns.router": [
+      "Tiếp nhận yêu cầu HTTP về đổi trả và hoàn tiền.",
+      "Router FastAPI, tham số đã phân tích và dependency của từng endpoint",
+      "Các đường dẫn chuyển yêu cầu tới service và trả phản hồi HTTP cho client."
+    ],
+    "platform_app.api.modules.returns.schemas": [
+      "Mô tả dữ liệu trao đổi khi đổi trả và hoàn tiền.",
+      "Kiểu và ràng buộc cho dòng hàng gốc, yêu cầu trả và kết quả kiểm định",
+      "Các cấu trúc dữ liệu để API kiểm tra đầu vào hoặc giới hạn trường trả về."
+    ],
+    "platform_app.api.modules.returns.service": [
+      "Thực hiện nghiệp vụ đổi trả và hoàn tiền.",
+      "Phiên SQLAlchemy và thông tin về dòng hàng gốc, yêu cầu trả và kết quả kiểm định",
+      "Thông tin xử lý yêu cầu, phần hàng được nhận và khoản hoàn đủ điều kiện."
+    ],
+    "platform_app.api.modules.reviews.router": [
+      "Tiếp nhận yêu cầu HTTP về đánh giá và kiểm duyệt sản phẩm.",
+      "Router FastAPI, tham số đã phân tích và dependency của từng endpoint",
+      "Các đường dẫn chuyển yêu cầu tới service và trả phản hồi HTTP cho client."
+    ],
+    "platform_app.api.modules.reviews.schemas": [
+      "Mô tả dữ liệu trao đổi khi đánh giá và kiểm duyệt sản phẩm.",
+      "Kiểu và ràng buộc cho dòng hàng, tài khoản, điểm sao và nội dung đánh giá",
+      "Các cấu trúc dữ liệu để API kiểm tra đầu vào hoặc giới hạn trường trả về."
+    ],
+    "platform_app.api.modules.reviews.service": [
+      "Thực hiện nghiệp vụ đánh giá và kiểm duyệt sản phẩm.",
+      "Phiên SQLAlchemy và thông tin về dòng hàng, tài khoản, điểm sao và nội dung đánh giá",
+      "Đánh giá mới, danh sách hoặc trạng thái sau khi kiểm duyệt."
+    ],
+    "platform_app.api.modules.store.router": [
+      "Tiếp nhận yêu cầu HTTP về tra cứu đơn theo chi nhánh.",
+      "Router FastAPI, tham số đã phân tích và dependency của từng endpoint",
+      "Các đường dẫn chuyển yêu cầu tới service và trả phản hồi HTTP cho client."
+    ],
+    "platform_app.api.modules.store.service": [
+      "Thực hiện nghiệp vụ tra cứu đơn theo chi nhánh.",
+      "Phiên SQLAlchemy và thông tin về mã cửa hàng và số đơn",
+      "Chi tiết của đơn thuộc cửa hàng được phép xem."
+    ],
+    "platform_app.api.modules.wishlist.router": [
+      "Tiếp nhận yêu cầu HTTP về quản lý danh sách yêu thích.",
+      "Router FastAPI, tham số đã phân tích và dependency của từng endpoint",
+      "Các đường dẫn chuyển yêu cầu tới service và trả phản hồi HTTP cho client."
+    ],
+    "platform_app.api.modules.wishlist.schemas": [
+      "Mô tả dữ liệu trao đổi khi quản lý danh sách yêu thích.",
+      "Kiểu và ràng buộc cho khách và sản phẩm được quan tâm",
+      "Các cấu trúc dữ liệu để API kiểm tra đầu vào hoặc giới hạn trường trả về."
+    ],
+    "platform_app.api.modules.wishlist.service": [
+      "Thực hiện nghiệp vụ quản lý danh sách yêu thích.",
+      "Phiên SQLAlchemy và thông tin về khách và sản phẩm được quan tâm",
+      "Danh sách sản phẩm yêu thích của đúng khách."
+    ]
+  },
+  "tables": {
+    "cart_items": [
+      "dòng sản phẩm trong giỏ",
+      "Một dòng nối giỏ với một biến thể. Số lượng luôn dương, trạng thái có mặt và thời điểm gỡ giúp phân biệt hàng còn trong giỏ với hàng đã bỏ."
+    ],
+    "carts": [
+      "giỏ hàng của khách",
+      "Theo dõi giỏ đang hoạt động và giỏ đã thanh toán. active_customer_guard chỉ mang mã khách khi giỏ hoạt động để chỉ mục duy nhất ngăn hai giỏ mở cùng lúc."
+    ],
+    "categories": [
+      "danh mục sản phẩm",
+      "Liên kết danh mục con với danh mục cha qua parent_category_id. Mã và tên giúp gom các sản phẩm cùng loại khi phân tích."
+    ],
+    "cities": [
+      "tỉnh và thành phố",
+      "Mỗi địa bàn có mã, tên và trạng thái. Mã thành phố là cầu nối sang bảng cam kết giao hàng delivery_sla."
+    ],
+    "coupon_redemptions": [
+      "lượt sử dụng mã giảm",
+      "Gắn coupon với từng đơn và khách. Trạng thái redeemed hoặc released cho biết lượt dùng còn được tính hay đã được trả lại."
+    ],
+    "coupons": [
+      "chính sách mã giảm giá",
+      "Tách kiểu giảm, giá trị, mức mua tối thiểu, thời gian và hạn mức sử dụng. Thông tin đã chốt trên đơn giúp phân tích ngay cả khi chính sách đổi."
+    ],
+    "customer_credentials": [
+      "thông tin xác thực riêng của tài khoản",
+      "Tách dữ liệu đăng nhập khỏi hồ sơ nghiệp vụ. Bảng này không thuộc danh sách TableSpec được nạp vào lakehouse."
+    ],
+    "customers": [
+      "hồ sơ tài khoản và vai trò",
+      "Phân biệt khách và nhân viên bằng role. Giữ liên kết thành phố, cửa hàng cùng số lần không nhận hàng và cờ chặn COD."
+    ],
+    "delivery_staff": [
+      "nhân viên giao hàng",
+      "Định danh người giao và trạng thái hoạt động. staff_id liên kết vận đơn, tách biệt với người bán tại quầy."
+    ],
+    "inbound_receipt_items": [
+      "chi tiết nhập kho theo SKU",
+      "Gắn dòng với phiếu và biến thể. Số lượng, đơn giá, tổng tiền cùng giá vốn trước và sau nhập giải thích biến động chi phí."
+    ],
+    "inbound_receipts": [
+      "phiếu nhập kho",
+      "Lưu thông tin chung của một lần nhập và khóa chống lặp. Các SKU và chi phí cụ thể nằm trong inbound_receipt_items."
+    ],
+    "inventory": [
+      "số dư kho trung tâm",
+      "Một bản ghi thể hiện trạng thái tồn của một biến thể. Lịch sử nhập và xuất được truy ngược qua inventory_transactions."
+    ],
+    "inventory_transactions": [
+      "biến động tồn tại từng vị trí",
+      "Giữ dấu của quantity_delta cùng loại nghiệp vụ, vị trí và SKU. Mã đơn, phiếu nhập hoặc yêu cầu trả giải thích nguồn của biến động."
+    ],
+    "order_items": [
+      "dòng hàng đã chốt giá",
+      "Liên kết đơn với SKU, giữ ảnh chụp thông tin sản phẩm, giá bán, giá vốn và số lượng lúc mua để tính lãi không phụ thuộc giá hiện tại."
+    ],
+    "order_status_history": [
+      "lịch sử chuyển trạng thái đơn",
+      "Giữ trạng thái trước và sau, nguồn chuyển, lý do và thời điểm. Một đơn có nhiều sự kiện, nên phải gom trước khi nối vào fact_order."
+    ],
+    "orders": [
+      "đầu đơn online và POS",
+      "Mỗi đơn có kênh bán, khóa chống lặp, trạng thái và các mốc thanh toán, hoàn tất, hủy. Tổng phải trả bằng tiền hàng trừ giảm giá cộng phí giao."
+    ],
+    "payments": [
+      "giao dịch thanh toán của đơn",
+      "Phân biệt mã thanh toán với mã đơn, giữ trạng thái, số tiền và lý do thất bại. Tiền hoàn tra về đơn qua payment_id."
+    ],
+    "product_reviews": [
+      "đánh giá sản phẩm đã mua",
+      "Nối đánh giá với khách, sản phẩm và dòng hàng. Tách điểm sao, nội dung và quyết định kiểm duyệt để phân tích cả đánh giá bị từ chối."
+    ],
+    "product_variants": [
+      "biến thể bán được của sản phẩm",
+      "Tách màu và kích cỡ thành SKU có giá bán, giá vốn và trạng thái riêng. Đây là cấp theo dõi tồn kho."
+    ],
+    "products": [
+      "hồ sơ sản phẩm",
+      "Gắn tên, đường dẫn, hình ảnh và trạng thái với danh mục. Giá theo từng màu, cỡ nằm ở product_variants."
+    ],
+    "refunds": [
+      "khoản hoàn tiền",
+      "Truy từ khoản hoàn sang thanh toán và yêu cầu trả nếu có. Phân biệt lúc tạo với completed_at để chọn đúng ngày giảm doanh thu."
+    ],
+    "return_items": [
+      "dòng hàng khách yêu cầu trả hoặc đổi",
+      "Giữ dòng hàng gốc, số lượng, trạng thái kiểm định và số tiền đề nghị. Mã biến thể thay thế cho biết khách đổi sang SKU nào."
+    ],
+    "return_requests": [
+      "yêu cầu đổi trả của khách",
+      "Lưu hành động, lý do, trạng thái duyệt và mốc xử lý xong. Một yêu cầu có thể chứa nhiều dòng ở return_items."
+    ],
+    "shipment_attempts": [
+      "từng lần thử giao hàng",
+      "Phân biệt các lần giao của cùng vận đơn theo số thứ tự. Thông tin thất bại ở cấp lần thử giúp truy lại diễn biến giao."
+    ],
+    "shipments": [
+      "vận đơn gắn với đơn hàng",
+      "Theo dõi người giao, số lần thử, số COD phải thu và đã thu. Dùng mốc giao thành công hoặc thất bại để xác định ngày kết thúc."
+    ],
+    "store_inventory": [
+      "số dư từng SKU ở cửa hàng",
+      "Cùng một biến thể có thể có số dư khác nhau ở mỗi cửa hàng. Cần giữ cả store_id và variant_id khi tìm hoặc khóa dòng."
+    ],
+    "stores": [
+      "chi nhánh bán hàng",
+      "Nối mỗi cửa hàng sang thành phố và giữ mã, tên, địa chỉ, trạng thái. store_id giúp phân biệt doanh số và tồn giữa các chi nhánh."
+    ],
+    "wishlist_items": [
+      "sản phẩm khách yêu thích",
+      "Liên kết khách với sản phẩm, tách hành vi quan tâm khỏi việc đưa hàng vào giỏ hay mua thành công."
+    ]
+  },
+  "sections": {
+    "lakehouse.oltp.reconcile.MONEY_TOTALS": "Chỉ đơn hàng, thanh toán và hoàn tiền có cột tiền được cộng khi đối soát. Các bảng khác vẫn được kiểm đếm.",
+    "lakehouse.oltp.reconcile.SOURCE_STOCK": "Gộp kho trung tâm với các chi nhánh. Lấy số dư hiện tại trừ tồn đầu và biến động từ mốc chốt trở đi để so với sổ kho của kỳ cần nạp.",
+    "lakehouse.oltp.source.PG_TYPES": "Ánh xạ mã kiểu của PostgreSQL sang Arrow. Số thập phân cần đọc thêm độ chính xác và số chữ số sau dấu phẩy từ metadata của từng cột.",
+    "database.seeds.seed_catalog.CATEGORIES": "Khai báo danh mục mẫu để sản phẩm nối được đúng nhóm khi chạy seed.",
+    "database.seeds.seed_catalog.PRODUCTS": "Khai báo sản phẩm mẫu với mã định danh, tên và thông tin dùng để tạo biến thể.",
+    "database.seeds.seed_catalog._OPENING_BY_INDEX": "Chọn lượng hàng theo thứ tự biến thể. Khi tạo số dư, seed ghi cả giao dịch điều chỉnh OPENING để sổ kho khớp với tồn thực tế.",
+    "datagen.cli.PRESET_COMMANDS": "Hai lệnh generate và verify cần preset. Lệnh reset được tách riêng vì phải xác nhận xóa dữ liệu.",
+    "datagen.oltp.fulfilment.REVIEW_CONTENT": "Gắn mỗi mức sao với nội dung mô phỏng phù hợp để bản ghi đánh giá giữ đúng ý nghĩa của điểm số.",
+    "datagen.oltp.lifecycle.STATUS_BY_LATEST_EVENT": "Duyệt theo thứ tự ưu tiên của các sự kiện đã diễn ra để tìm trạng thái đơn tại mốc chốt.",
+    "datagen.oltp.lifecycle.EVENT_COLUMNS": "Liệt kê những cột thời gian của vòng đời để các bước xử lý dùng chung một bộ mốc sự kiện.",
+    "datagen.oltp.order_tables.ONLINE_HISTORY": "Khai báo trạng thái đích, cột thời gian và trạng thái nguồn cho VietQR và COD. Dấu gạch ngang bỏ qua bước không áp dụng cho phương thức đó.",
+    "datagen.oltp.plan.MICROS_PER_SECOND": "Quy đổi giây, phút, giờ và ngày về cùng đơn vị micro giây để cộng khoảng thời gian vào mảng thời điểm.",
+    "datagen.oltp.run.RESET_TABLES": "Giới hạn bảng bị đặt lại theo thứ tự nạp và thêm customer_credentials vì bảng này cũng gắn với tài khoản nguồn.",
+    "datagen.postgres._DROPPABLE": "Tra catalog hệ thống để lấy cả lệnh gỡ lẫn lệnh dựng lại ràng buộc và chỉ mục khi nạp hàng loạt.",
+    "datagen.presets.IntRange": "Định nghĩa các kiểu dùng lại trong preset, gồm khoảng có thứ tự, tỷ lệ từ 0 tới 1 và các bảng trọng số có độ dài xác định.",
+    "datagen.presets.HourProfile": "Gắn phép kiểm 24 trọng số có tổng gần 1 vào kiểu mô tả phân bố giờ.",
+    "datagen.presets.DeliveryZone": "Giới hạn các giá trị vùng giao có thể dùng khi đọc thông số thời gian giao hàng.",
+    "datagen.verify.ledger.VIOLATIONS": "SQL đếm sai lệch số dư ở kho trung tâm và cửa hàng, tìm SKU từng bị âm tồn và giao dịch thiếu chứng từ bắt buộc. Mỗi truy vấn phải cho 0 vi phạm.",
+    "datagen.verify.report.TOLERANCES": "Đặt dung sai và cách tính sai lệch theo từng mã kiểm tra. Các đối soát sổ kho đòi hỏi khớp tuyệt đối.",
+    "datagen.verify.rules.ONLINE": "Tách đơn mô phỏng theo kênh, tuổi đơn, kết quả giao và ngày địa phương để mỗi phép đo dùng đúng mẫu số.",
+    "datagen.verify.rules.MEASURES": "Ánh xạ mã chỉ tiêu tới SQL đo dữ liệu thực tế, từ tần suất mua đến tỷ lệ hoàn, đánh giá và đơn tại quầy. So mã này với expectations để tìm giá trị đích.",
+    "access_sync.ROLE_TO_BI": "Ánh xạ vai trò nghiệp vụ ở nguồn sang vai trò Superset. Quyền theo từng cửa hàng còn phụ thuộc phạm vi store_id.",
+    "access_sync.ALLOWED_PERMISSIONS": "Liệt kê các quyền đọc dashboard, biểu đồ, dataset, bộ lọc và menu mà vai trò nghiệp vụ cần. SQL Lab được xử lý riêng.",
+    "sales.TABLES": "Gắn tên ngắn với ba quan hệ Gold phục vụ BI. Đơn đặt dùng order_date, doanh thu và sản phẩm dùng revenue_date.",
+    "sales.METRICS": "Đặt nhãn, biểu thức SUM và định dạng số cho từng chỉ tiêu trên dashboard bán hàng.",
+    "sales.COLUMNS": "Định nghĩa các cột và kiểu Trino của từng dataset để Superset nhận diện chiều phân tích và số đo.",
+    "sql_lab.SQL_LAB_PERMISSIONS": "Tách tập quyền cho trình soạn và thực thi SQL khỏi các quyền xem dashboard thông thường.",
+    "sync_dashboard.DASHBOARD_CSS": "Quy định cách hiển thị dashboard. CSS tác động tới bố cục, màu và kiểu chữ, còn số liệu do truy vấn của dataset quyết định.",
+    "sync_dashboard.RATING_COLORS": "Giữ màu nhất quán giữa các biểu đồ theo số sao, tuổi đơn, trạng thái đơn và danh mục.",
+    "sync_dashboard.COLUMN_LABELS": "Ánh xạ tên cột trong dataset sang nhãn tiếng Việt hiển thị cho người xem báo cáo.",
+    "sync_dashboard.HISTORICAL_CHART_KEYS": "Giữ khóa biểu đồ từng phát hành để nhận diện tài nguyên của phiên bản cũ khi dọn dẹp.",
+    "platform_app.access_admin.polaris.PROTECTED_ROLES": "Bảo vệ các vai trò quản trị có sẵn và liệt kê nhóm quyền mà Console hỗ trợ ở cấp catalog.",
+    "platform_app.access_admin.polaris.NAMESPACE_PRIVILEGES": "Thu hẹp danh sách quyền theo cấp namespace và bảng để yêu cầu gán quyền dùng đúng phạm vi.",
+    "platform_app.access_admin.router.router": "Đăng ký đường dẫn quản trị quyền với lớp xử lý lỗi xác thực dữ liệu riêng.",
+    "platform_app.api.core.errors.VALIDATION_ERROR": "Tập hợp mã lỗi ổn định để phía gọi phân biệt lỗi đầu vào, đăng nhập, tồn kho, chuyển trạng thái và xung đột khi gửi lại.",
+    "platform_app.api.core.logging_config._SAFE_FIELDS": "Giới hạn những trường được đưa vào bản ghi log để trình định dạng chỉ xuất các thuộc tính đã chọn.",
+    "platform_app.api.db.base._NAMING_CONVENTION": "Đặt tên nhất quán cho khóa và ràng buộc để SQLAlchemy xuất DDL có thể đối chiếu với schema đã lưu.",
+    "platform_app.api.db.deps.STAFF_ROLES": "Tập hợp các vai trò được xem như nhân viên. Quyền thao tác từng nghiệp vụ có thể hẹp hơn.",
+    "platform_app.api.db.deps.MARKETING_ROLES": "Giới hạn các thao tác marketing cho quản trị viên và quản lý marketing.",
+    "platform_app.api.db.deps.INVENTORY_ROLES": "Giới hạn các thao tác kho cho quản trị viên và quản lý kho.",
+    "platform_app.api.db.schema.UPDATED_AT_FUNCTION": "Dựng trigger cập nhật mốc thời gian khi dữ liệu cần theo dõi thay đổi và ứng dụng chưa tự đặt updated_at. Các cột được loại trừ không kích hoạt cập nhật.",
+    "platform_app.api.models.__all__": "Công bố danh sách model có thể import từ gói. Các import ở trên đồng thời đăng ký bảng vào metadata của SQLAlchemy.",
+    "platform_app.api.modules.logistics.router.admin_logistics_router": "Đặt tiền tố quản trị và cung cấp tên router để ứng dụng ghép các endpoint nhân viên giao hàng.",
+    "platform_app.api.modules.orders.service.NON_BUYER_FAULT_REASONS": "Phân loại lý do giao thất bại không thuộc lỗi người mua, phục vụ quyết định có tính lần không nhận hàng cho khách hay không.",
+    "platform_app.api.modules.returns.router.router": "Đăng ký nhóm API khách tạo, xem và hủy yêu cầu trả hàng.",
+    "platform_app.api.modules.returns.router.admin_router": "Tách nhóm thao tác của nhân viên từ duyệt, nhận lại hàng đến kiểm định và xử lý kết quả.",
+    "platform_app.credential_export.app.app": "Tạo đối tượng ASGI mà máy chủ nạp để phục vụ các endpoint của exporter.",
+    "platform_app.ui.__version__": "Gắn số phiên bản của Console vào gói để nơi import có thể lấy trực tiếp.",
+    "platform_app.ui.access_client.SESSION": "Đặt khóa lưu phiên quản trị và danh sách dữ liệu liên quan cần xóa khi đăng xuất.",
+    "platform_app.ui.scenarios.config.ADMIN_SCENARIOS": "Phân loại kịch bản cần phiên quản trị và các kịch bản chỉ cần nhân viên, không tạo khách giả.",
+    "platform_app.ui.scenarios.flows.SCENARIOS": "Ghép mã kịch bản với phần mô tả và hàm thực thi để UI và worker dùng cùng một danh sách.",
+    "platform_app.ui.views.access_manage.LABELS": "Thay tên loại tài nguyên của API bằng nhãn dễ đọc khi chọn đối tượng trong Console.",
+    "tools.codegraph.catalog.SKIP": "Bỏ qua dữ liệu sinh, nơi lưu bản dựng, thư viện và thư mục kiểm thử cục bộ để không đưa chúng vào HTML.",
+    "tools.codegraph.catalog.CONFIG_FILES": "Chọn đích danh các tệp cấu hình hạ tầng nằm ngoài nhóm đuôi mã nguồn thông thường.",
+    "tools.codegraph.explain.RESULTS": "Ghép kiểu trả về đã biết với mô tả tiếng Việt để người học thấy ý nghĩa của kết quả.",
+    "tools.codegraph.explain.EFFECTS": "Diễn giải các lệnh có tác dụng tại chỗ, chẳng hạn commit hoặc đóng phiên, khi hàm chưa có hướng dẫn viết riêng."
+  }
+}

@@ -23,17 +23,34 @@ SKIP = {
     "test",
     "__tests__",
 }
+CONFIG_FILES = {
+    ".github/workflows/ci.yml",
+    ".dockerignore",
+    "infrastructure/minio/policies/lakehouse-polaris.json",
+    "infrastructure/trino/access-rules.json",
+    "infrastructure/superset/constraints.txt",
+    "infrastructure/superset/requirements.in",
+}
 
 
 def discover():
     for folder, dirs, names in os.walk(ROOT):
         base = Path(folder).relative_to(ROOT)
         dirs[:] = sorted(
-            d for d in dirs if d not in SKIP and not d.startswith(".") and (d != "tests" or base == Path("dbt"))
+            d
+            for d in dirs
+            if d not in SKIP
+            and (not d.startswith(".") or base / d == Path(".github"))
+            and (d != "tests" or base == Path("dbt"))
         )
         for name in sorted(names):
             path = base / name
-            if name.startswith(".") or (ROOT / path).is_symlink():
+            if (ROOT / path).is_symlink():
+                continue
+            if path.as_posix() in CONFIG_FILES:
+                yield path.as_posix()
+                continue
+            if name.startswith("."):
                 continue
             if (
                 name.endswith("_test.py")
@@ -42,9 +59,11 @@ def discover():
             ):
                 continue
             if (
-                path.suffix in {".py", ".sql", ".sh", ".toml", ".yml", ".ipynb"}
+                path.suffix
+                in {".py", ".sql", ".sh", ".toml", ".yml", ".yaml", ".ipynb", ".js", ".html", ".puml", ".iuml"}
+                or (path.is_relative_to("infrastructure/trino") and path.suffix == ".properties")
                 or name in {"Makefile", "Dockerfile"}
-                or path.parent == Path("dbt/seeds")
+                or (path.parent == Path("dbt/seeds") and path.suffix == ".csv")
             ):
                 yield path.as_posix()
 
@@ -130,7 +149,7 @@ def metadata(files, nodes, models, functions):
     baseline = json.loads((content / "baseline.json").read_text())
     lines = {path: text.splitlines() for path, text in files.items()}
     stale = []
-    for key in functions:
+    for key in set(functions) | {k for k, n in nodes.items() if n.get("fileGuide")}:
         item = nodes[key]
         block = "\n".join(lines[item["path"]][item["start"] - 1 : item["end"]])
         digest = hashlib.sha256(block.encode()).hexdigest()
@@ -141,7 +160,7 @@ def metadata(files, nodes, models, functions):
     return dict(
         catalog=catalog,
         bi=bi,
-        stale=stale,
+        stale=sorted(stale),
         outdated=outdated,
         tests=tests,
         terms=terms,

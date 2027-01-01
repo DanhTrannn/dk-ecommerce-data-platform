@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from catalog import discover, metadata, read_source
+from walkthroughs import LESSONS, SUBJECTS
 
 HERE = Path(__file__).resolve().parent
 
@@ -17,6 +18,11 @@ def check():
     nodes = graph["nodes"]
     links = {(a, b) for a, b, _, _ in graph["edges"]}
     assert set(files) == set(discover()), set(files).symmetric_difference(discover())
+    roots = [node for node in nodes.values() if node.get("fileGuide")]
+    assert len(roots) == len(files) and {node["path"] for node in roots} == set(files)
+    lengths = {name: max(1, len(text.splitlines())) for name, text in files.items()}
+    empty = {path for path, source in files.items() if not source.strip()}
+    assert all(path.endswith("/__init__.py") for path in empty), empty
     for name, source in files.items():
         assert source == read_source(name), name
     atlas = graph["atlas"]
@@ -42,11 +48,24 @@ def check():
     purposes = json.loads((HERE / "content/purposes.json").read_text(encoding="utf-8"))
     guides = json.loads((HERE / "content/guides.json").read_text(encoding="utf-8"))
     assert functions == set(purposes), functions.symmetric_difference(purposes)
-    assert set(guides) <= functions, set(guides) - functions
-    for key in functions:
-        node = nodes[key]
-        assert node["purpose"] == purposes[key] and node["output"] and node["steps"], key
-        assert node["purpose"].rstrip(".") != node["steps"][0][2].rstrip("."), key
+    assert set(guides) == functions, functions.symmetric_difference(guides)
+    assert set(LESSONS) <= nodes.keys(), set(LESSONS) - nodes.keys()
+    for key, lesson in LESSONS.items():
+        assert nodes[key]["purpose"] == lesson["purpose"] and nodes[key]["output"] == lesson["output"], key
+        assert [s[2] for s in nodes[key]["steps"]] == list(lesson["steps"].values()), key
+    for key, note in SUBJECTS["sections"].items():
+        module, _, name = key.rpartition(".")
+        assert any(text == name + " · " + note for _, _, text in nodes[module]["steps"]), key
+    for key, node in nodes.items():
+        path = node["path"]
+        assert 1 <= node["start"] <= node["end"] <= lengths[path], key
+        if node.get("fileGuide"):
+            assert node["start"] == 1 and node["end"] == lengths[path], key
+        assert node.get("purpose") and node.get("output") and isinstance(node.get("inputs"), list), key
+        assert bool(node["steps"]) == (path not in empty), key
+        if key in functions:
+            assert node.get("authored") and node["purpose"] == purposes[key], key
+            assert node["purpose"].rstrip(".") != node["steps"][0][2].rstrip("."), key
         for name, description in node["inputs"]:
             assert name and description, (key, name)
         previous = node["start"] - 1
@@ -68,7 +87,9 @@ def check():
     assert any("trừ tồn" in text for _, _, text in worker["steps"])
     checkout = nodes["platform_app.api.modules.checkout.service.checkout"]
     assert checkout["steps"][1:-1] == worker["steps"][1:]
-    print(f"OK · {len(functions)} explanations · {len(guides)} authored walkthroughs")
+    print(
+        f"OK · {len(files) - len(empty)} files with steps · {len(empty)} empty packages · {len(guides)} function guides"
+    )
     paths = [
         [
             "dags.lakehouse_oltp_init",
@@ -103,6 +124,15 @@ def check():
     assert nodes["platform_app.api.modules.checkout.router.create_checkout"]["route"] == "POST /api/v1/checkout"
     assert ("dags.lakehouse_oltp_incremental_daily.silver", "dbt/models/silver/products.sql") not in links
     assert ("dags.lakehouse_oltp_full_daily.silver", "dbt/models/silver/products.sql") in links
+    for layer in ("silver", "gold"):
+        selected = {
+            b for a, b, kind, _ in graph["edges"] if a == "dags.lakehouse_oltp_sync." + layer and kind == "Chọn"
+        }
+        assert selected and selected == {
+            b
+            for a, b, kind, _ in graph["edges"]
+            if a == "dags.lakehouse_oltp_incremental_daily." + layer and kind == "Chọn"
+        }
     print(f"OK · {definitions} Python definitions · {len(paths)} paths · {len(graph['flows'])} reading guides")
 
 

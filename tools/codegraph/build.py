@@ -7,6 +7,7 @@ from pathlib import Path
 
 from catalog import discover, metadata, read_source
 from explain import explain
+from walkthroughs import explain_sources
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -21,6 +22,7 @@ macros = {}
 tables = {}
 calls = []
 functions = {}
+definitions = {}
 routes = {}
 mounts = {}
 imports = []
@@ -32,7 +34,9 @@ def add(key, path, kind, name, start=1, end=None, doc=""):
     if key in nodes:
         raise ValueError(f"Duplicate symbol {key} in {path}")
     nodes[key] = dict(path=path, kind=kind, name=name, start=start,
-                      end=end or len(files[path].splitlines()), doc=doc)
+                      end=end or max(1, len(files[path].splitlines())), doc=doc)
+    if kind in {"Module", "DAG", "Tệp", "Notebook"} or key == path:
+        nodes[key]["fileGuide"] = True
 
 
 def link(origin, target, kind, line):
@@ -106,6 +110,7 @@ class PythonIndex(ast.NodeVisitor):
         if isinstance(node, ast.ClassDef):
             kind = "Lớp"
             self.owner = key
+            definitions[key] = node
         start = min([node.lineno] + [item.lineno for item in node.decorator_list])
         add(key, self.path, kind, node.name, start, node.end_lineno, ast.get_docstring(node) or "")
         self.scope = key
@@ -234,7 +239,10 @@ def airflow_tables(tree, path):
             f"Khóa {pk} · Cột thời gian {cursor} · " + ("Nạp toàn bộ" if tables[name] else "Nạp tăng dần"))
         add("staging." + name, path, "Staging", name, item.lineno, item.end_lineno)
         nodes["bronze." + name]["spec"] = dict(pk=pk, cursor=cursor, full=tables[name],
-                                                 columns=ast.literal_eval(item.args[3]))
+                                                 columns_line=item.args[3].lineno,
+                                                 columns=ast.literal_eval(item.args[3]),
+                                                 excluded=next((ast.literal_eval(kw.value) for kw in item.keywords
+                                                                if kw.arg == "excluded"), ()))
         link("staging." + name, "postgres." + name, "Nguồn OLTP", item.lineno)
         link("bronze." + name, "staging." + name, "Nạp", item.lineno)
 
@@ -249,6 +257,8 @@ def airflow_flows():
         root = "dags.lakehouse_oltp_" + slug
         path = nodes[root]["path"]
         source = files[path]
+        groups = {stmt.lineno: stmt.end_lineno for stmt in ast.walk(definitions[root])
+                  if isinstance(stmt, (ast.With, ast.Assign))}
         steps = [root]
         for match in re.finditer(r'python_callable=oltp\.(\w+)|gold = gold_task_group|with TaskGroup\("silver"\)|silver_gold = BashOperator', source):
             line = source.count("\n", 0, match.start()) + 1
@@ -259,7 +269,7 @@ def airflow_flows():
             else:
                 gold = match[0].startswith("gold")
                 step = root + (".gold" if gold else ".silver")
-                add(step, path, "dbt", "Gold" if gold else "Silver", line, line,
+                add(step, path, "dbt", "Gold" if gold else "Silver", line, groups[line],
                     "Nhóm mô hình theo bộ chọn của DAG. Xem từng mô hình để lần theo nguồn dữ liệu.")
                 link(root, step, "Nhóm", line)
                 if gold:
@@ -268,7 +278,7 @@ def airflow_flows():
                     if (nodes[model]["kind"] == "Gold") != gold:
                         continue
                     ref = name in refs if gold else tables[name]
-                    if slug.endswith("_daily") and ref != (slug == "full_daily"):
+                    if slug != "init" and ref != (slug == "full_daily"):
                         continue
                     link(step, model, "Chọn", line)
                 if gold and slug != "full_daily":
@@ -291,6 +301,7 @@ def build():
         elif path.suffix == ".py":
             tree = ast.parse(source, filename=name)
             key = module(name)
+            definitions[key] = tree
             kind = "DAG" if name.startswith("airflow/dags/") else "Module"
             add(key, name, kind, path.name, doc=ast.get_docstring(tree) or "")
             PythonIndex(name).visit(tree)
@@ -312,6 +323,14 @@ def build():
         ["Doanh thu", ["postgres.orders", "staging.orders", "bronze.orders", models["orders"], models["fact_order"], models["mart_sales_daily"]]],
         ["Giao diện", ["platform_app.ui.app.main", "platform_app.ui.views.scenarios.render", "platform_app.ui.views.access.render"]],
         ["Superset", ["sync_dashboard.sync", "sync_dashboard.sync_dashboard", "dashboard.chart_payload"]],
+        ["dbt · Nạp đơn hàng", ["dbt/dbt_project.yml", "dbt/models/sources.yml", models["orders"],
+                                macros["watermark"], macros["in_changed"], models["fact_order"], models["mart_orders_daily"]]],
+        ["dbt · Công bố Gold", ["tasks.dbt.gold_task_group", "dbt/models/oltp/gold.yml",
+                               "dbt/tests/oltp/sales_marts_agree.sql", macros["publish_gold"], "retail"]],
+        ["Phân quyền BI", ["access_sync", "retail", "infrastructure/trino/access-rules.json",
+                           "infrastructure/trino/catalog/lakehouse.properties", "infrastructure/minio/policies/lakehouse-polaris.json"]],
+        ["Khởi động", ["Makefile", "docker-compose.yml", "services/platform-app/start.sh",
+                        "platform_app.api.main", "platform_app.api.routes.router", "platform_app.ui.app"]],
     ])
     for key in nodes:
         if key.startswith("platform_app.ui.scenarios.flows.") and nodes[key]["kind"] == "Hàm":
@@ -327,6 +346,7 @@ def build():
             assert step in nodes, step
     explain(functions, nodes, edges, files)
     atlas = metadata(files, nodes, models, functions)
+    explain_sources(nodes, files, edges, definitions, atlas)
     payload = json.dumps(dict(atlas=atlas, files=files, nodes=nodes, edges=edges, flows=flows), ensure_ascii=False).replace("<", r"\u003c")
     template = (HERE / "template.html").read_text(encoding="utf-8")
     scripts = "\n".join((HERE / name).read_text(encoding="utf-8") for name in ("study.js", "explorer.js"))

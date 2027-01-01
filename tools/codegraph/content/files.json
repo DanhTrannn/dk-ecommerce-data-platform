@@ -1,0 +1,2136 @@
+{
+  ".dockerignore": {
+    "purpose": "Hạn chế dữ liệu gửi cho Docker khi dựng image từ gốc dự án.",
+    "output": "Build context bỏ qua tệp môi trường thật và nhiều dữ liệu cục bộ. Quy tắc này độc lập với .gitignore.",
+    "inputs": [
+      [
+        "Docker build context",
+        "Thư mục được đưa vào build theo cấu hình Compose."
+      ]
+    ],
+    "steps": {
+      ".git": "Bỏ lịch sử Git, .env và biến thể môi trường. Ngoại lệ !.env.example giữ tệp mẫu.",
+      ".venv": "Bỏ môi trường Python và cache tạo trên máy phát triển để image cài gói theo cấu hình của nó.",
+      "data/events": "Bỏ các vùng dữ liệu sinh, trạng thái truy cập, báo cáo và nhật ký để giảm dữ liệu mang vào bản dựng."
+    }
+  },
+  ".github/workflows/ci.yml": {
+    "purpose": "Chạy các kiểm tra tĩnh của repo trên GitHub Actions.",
+    "output": "Trạng thái job repository-validation về cấu hình Compose, khả năng biên dịch DAG và lint Python.",
+    "inputs": [
+      [
+        "Sự kiện",
+        "Push vào nhánh đã chọn, pull request hoặc chạy thủ công."
+      ]
+    ],
+    "steps": {
+      "on:": "Kích hoạt workflow theo loại sự kiện, bỏ qua thay đổi chỉ thuộc nhóm tài liệu và tệp đã loại trừ.",
+      "permissions:": "Chỉ yêu cầu đọc nội dung và hủy lượt cũ khi có lượt mới trên cùng ref.",
+      "env:": "Cố định phiên bản uv, chọn máy Ubuntu và giới hạn thời gian thực thi.",
+      "- name: Checkout": "Lấy mã và thiết lập công cụ. Tắt cache uv cho bước này.",
+      "- name: Validate": "Kiểm tra Compose bằng tệp mẫu, biên dịch DAG rồi chạy Ruff. Các bước này không thực thi pipeline dữ liệu."
+    }
+  },
+  "Makefile": {
+    "purpose": "Gom các lệnh dựng, nạp thử, kiểm tra và đồng bộ vào những mục tiêu có tên ngắn.",
+    "output": "Mỗi target gọi đúng công cụ của thành phần. make help in hướng dẫn mà không chạy pipeline.",
+    "inputs": [
+      [
+        "SERVICES",
+        "Nhóm dịch vụ tùy chọn khi khởi động."
+      ],
+      [
+        "PRESET",
+        "Quy mô bộ sinh."
+      ],
+      [
+        "WAIT_TIMEOUT",
+        "Giới hạn đợi Compose sẵn sàng."
+      ]
+    ],
+    "steps": {
+      ".PHONY": "Đánh dấu target dạng lệnh và đặt thời gian chờ mặc định.",
+      "up: .env": "Đảm bảo có tệp môi trường, dựng image và đợi các dịch vụ sẵn sàng. down dừng stack mà không có cờ xóa volume.",
+      "ps:": "Kiểm tra trạng thái, theo dõi log hoặc xem gợi ý lệnh qua help.",
+      ".env:": "Nếu thiếu tệp môi trường thì sao chép mẫu. seed gọi công cụ nạp dữ liệu nền trong package platform-app.",
+      "generate: .env": "Đưa preset vào CLI datagen. generate ghi lịch sử, generate-verify đọc lại và kiểm tra các chỉ số.",
+      "source-reader:": "Chạy script cấp tài khoản chỉ đọc trong PostgreSQL sau khi schema đã sẵn sàng.",
+      "test:": "Chạy bộ kiểm thử theo môi trường từng thành phần. Các test local cần có sẵn trên máy.",
+      "superset-sync:": "Dùng container tạm để đồng bộ BI trên stack đang hoạt động, không tự khởi động dịch vụ phụ thuộc."
+    }
+  },
+  "airflow/pyproject.toml": {
+    "purpose": "Khai báo môi trường xử lý batch bên trong image Airflow.",
+    "output": "Gói batch-pipeline cung cấp module lakehouse và thư viện thực thi pipeline.",
+    "inputs": [
+      [
+        "Python 3.11",
+        "Phiên bản dành cho package pipeline."
+      ]
+    ],
+    "steps": {
+      "[project]": "Xác định tên gói và dải Python tương thích.",
+      "dependencies =": "Cố định Arrow, Polars, PyIceberg để chuyển đổi và ghi dữ liệu. psycopg đọc nguồn, dbt-trino và Trino thực thi SQL.",
+      "[tool.setuptools": "Đóng gói nhóm lakehouse. Mã DAG được gắn riêng qua Compose."
+    }
+  },
+  "assets/report/uml/_style.iuml": {
+    "purpose": "Dùng chung quy ước trình bày cho sơ đồ PlantUML của báo cáo.",
+    "output": "Các tham số hiển thị áp dụng qua !include, không thay đổi logic nghiệp vụ.",
+    "inputs": [
+      [
+        "PlantUML",
+        "Tệp sơ đồ gọi quy tắc trình bày."
+      ]
+    ],
+    "steps": {
+      "skinparam backgroundColor": "Cố định nền, chữ, kích thước và bóng để các hình có cùng phong cách.",
+      "skinparam ActorBorderColor": "Chọn màu viền và nền cho từng loại phần tử, từ tác nhân đến lớp dữ liệu.",
+      "skinparam ActivityBorderColor": "Đặt màu cho hoạt động, quyết định, thông điệp tuần tự và chú thích."
+    }
+  },
+  "assets/report/uml/activity-batch-extract.puml": {
+    "purpose": "Minh họa cách đọc từng lô từ PostgreSQL và ghi Staging.",
+    "output": "Sơ đồ hoạt động của một bảng. Đối chiếu kích thước lô với source.py và staging.py khi đọc mã.",
+    "inputs": [
+      [
+        "Airflow",
+        "Tên bảng và mốc chạy."
+      ]
+    ],
+    "steps": {
+      "@startuml": "Bắt đầu từ phiên đọc nhất quán và chọn cách lọc toàn bộ hay tăng dần.",
+      ":Xóa dữ liệu": "Mô tả thay bản trích và điều kiện thất bại khi đọc hoặc ghi.",
+      "repeat": "Lặp đọc lô, chuyển Arrow rồi gom để ghi, xử lý cả phần dư cuối cùng."
+    }
+  },
+  "assets/report/uml/activity-init.puml": {
+    "purpose": "Diễn tả thứ tự khởi tạo và điểm chặn khi đối soát sai.",
+    "output": "Sơ đồ hai nhánh thành công và lỗi của lượt nạp lịch sử.",
+    "inputs": [
+      [
+        "DAG init",
+        "Luồng được mô tả trong hình."
+      ]
+    ],
+    "steps": {
+      "@startuml": "Bắt đầu bằng kích hoạt thủ công, tạo bảng và nạp Staging trước đối soát.",
+      "if (Đối soát": "Chỉ dựng Bronze khi đối soát đạt, tiếp tục Silver và kiểm tra khóa trước Gold.",
+      "else (không)": "Các nhánh dừng chỉ ra tầng đã ghi được và tầng chưa chạy khi kiểm tra lỗi."
+    }
+  },
+  "assets/report/uml/class-domain-operations.puml": {
+    "purpose": "Liên hệ các lớp giao vận, kho và hậu mãi với đơn gốc.",
+    "output": "Sơ đồ lớp phục vụ đọc tác động của đơn lên vận hành.",
+    "inputs": [
+      [
+        "Lớp",
+        "Đối tượng giao dịch và các định danh liên kết."
+      ]
+    ],
+    "steps": {
+      "class Order": "Đặt đơn ở đầu, khai báo các đối tượng vận chuyển, đổi trả và biến động liên quan.",
+      "Order \"1\"": "Đọc số lượng liên kết ở từng đầu. Một đơn có thể chưa có vận đơn hoặc có nhiều bản ghi liên quan."
+    }
+  },
+  "assets/report/uml/class-domain.puml": {
+    "purpose": "Giải thích quan hệ giữa các lớp miền mua hàng.",
+    "output": "Sơ đồ lớp từ khách và giỏ đến đơn, thanh toán và lịch sử.",
+    "inputs": [
+      [
+        "Lớp",
+        "Thuộc tính và định danh của các đối tượng bán hàng."
+      ]
+    ],
+    "steps": {
+      "class Customer": "Khai báo thực thể, khóa chính và khóa tham chiếu. Phân biệt sản phẩm chung với từng SKU.",
+      "Customer \"1\"": "Theo bội số ở hai đầu đường nối để biết một khách có nhiều giỏ và một đơn có nhiều dòng."
+    }
+  },
+  "assets/report/uml/erd-conceptual-after-sales.puml": {
+    "purpose": "Minh họa các bảng phát sinh sau khi khách đặt hàng.",
+    "output": "ERD giao hàng, trả hàng, hoàn tiền và đánh giá.",
+    "inputs": [
+      [
+        "Khóa",
+        "Mã đơn, dòng hàng, thanh toán và yêu cầu hậu mãi."
+      ]
+    ],
+    "steps": {
+      "entity orders": "Đặt các khóa của đơn gốc cạnh khóa của các bảng phát sinh sau bán.",
+      "orders ": "Đọc từng đường nối để phân biệt quan hệ qua đầu đơn, qua dòng hàng và qua thanh toán."
+    }
+  },
+  "assets/report/uml/erd-conceptual-sales.puml": {
+    "purpose": "Mô hình hóa dữ liệu bán hàng và mối liên kết giữa các bảng.",
+    "output": "ERD lần từ khách, giỏ và SKU đến đơn và thanh toán.",
+    "inputs": [
+      [
+        "Khóa",
+        "PK, FK và ràng buộc duy nhất được mô tả trong sơ đồ."
+      ]
+    ],
+    "steps": {
+      "entity cities": "Đọc các bảng địa bàn, cửa hàng và khách trước nhóm danh mục, giỏ và đơn.",
+      "cities ": "Theo đường nối khóa ngoại và số lượng để phân biệt một đầu đơn với các dòng hàng hay sự kiện trạng thái."
+    }
+  },
+  "assets/report/uml/erd-conceptual-stock.puml": {
+    "purpose": "Minh họa cách SKU, số dư và chứng từ nhập liên kết với sổ kho.",
+    "output": "ERD giúp truy vết từng thay đổi số lượng về vị trí và chứng từ.",
+    "inputs": [
+      [
+        "Khóa",
+        "Khóa vị trí, SKU và các nghiệp vụ phát sinh."
+      ]
+    ],
+    "steps": {
+      "entity product_variants": "Khai báo biến thể trước các bảng số dư, giao dịch và phiếu nhập.",
+      "product_variants ": "Từ SKU theo quan hệ đến số dư hiện tại và các biến động giúp giải thích số dư đó."
+    }
+  },
+  "assets/report/uml/flow-sync.puml": {
+    "purpose": "Theo dõi phát hiện drift và khóa đã mất sau kỳ nạp.",
+    "output": "Sơ đồ đồng bộ từ kiểm tra cấu trúc đến cập nhật các tầng.",
+    "inputs": [
+      [
+        "Asset hoặc trigger",
+        "Điểm vào được mô tả."
+      ]
+    ],
+    "steps": {
+      "@startuml": "Xác định sự kiện khởi động và phạm vi kiểm tra schema.",
+      "if (Thay đổi cột": "Tách cột đã duyệt, kiểu có thể nới và thay đổi phải dừng xử lý.",
+      "partition \"detect": "Giới hạn so khóa vào bảng giao dịch rồi phản ánh những thay đổi tới các tầng."
+    }
+  },
+  "assets/report/uml/gold-operations.puml": {
+    "purpose": "Trình bày các fact vận hành và chiều dùng để phân tích.",
+    "output": "Sơ đồ nối số đo vận hành với khóa chiều tương ứng.",
+    "inputs": [
+      [
+        "Fact",
+        "Vận đơn, hậu mãi và số dư trong mô hình Gold."
+      ]
+    ],
+    "steps": {
+      "entity \"fact_shipment\"": "Bắt đầu ở vận đơn rồi tìm khóa ngày, địa bàn và người giao trên mỗi fact.",
+      "fs }o--o": "Theo đường nối tới chiều để biết những thuộc tính dùng phân nhóm, chú ý khóa có thể thiếu."
+    }
+  },
+  "assets/report/uml/gold-sales.puml": {
+    "purpose": "Minh họa mô hình phân tích bán hàng ở cấp đơn và dòng hàng.",
+    "output": "Sơ đồ quan hệ giữa fact bán hàng và chiều dùng chung.",
+    "inputs": [
+      [
+        "Chiều",
+        "Ngày, sản phẩm, khách, chi nhánh và các khóa liên quan."
+      ]
+    ],
+    "steps": {
+      "entity \"dim_date\"": "Xác định khóa từng chiều và mức chi tiết của fact trước khi đọc số tiền.",
+      "dd ": "Theo hai quan hệ ngày đặt và ngày doanh thu. Cùng một chiều ngày có thể đóng nhiều vai trò."
+    }
+  },
+  "assets/report/uml/medallion.puml": {
+    "purpose": "Minh họa vai trò và thông tin được thêm vào qua các tầng dữ liệu.",
+    "output": "Sơ đồ từ bản trích đến dimension, fact và mart.",
+    "inputs": [
+      [
+        "Nguồn OLTP",
+        "Đối tượng được pipeline trích."
+      ]
+    ],
+    "steps": {
+      "@startuml": "Phân biệt bản trích tạm với nơi giữ trạng thái và dấu xóa ở Bronze.",
+      ":Chuẩn hóa kiểu": "Diễn tả việc đổi kiểu ở Silver và kiểm tra khớp khóa trước khi lên Gold."
+    }
+  },
+  "assets/report/uml/security-engines.puml": {
+    "purpose": "Lần theo quyền của từng workload vào Polaris.",
+    "output": "Sơ đồ ánh xạ principal qua hai cấp role tới catalog lakehouse.",
+    "inputs": [
+      [
+        "Workload",
+        "Các dịch vụ cần truy cập catalog."
+      ]
+    ],
+    "steps": {
+      "@startuml": "Khai báo đối tượng dịch vụ và principal riêng cho Airflow, Trino ghi, Trino đọc.",
+      "object \"pipeline_writer": "Phân biệt principal role nhận diện nhóm với catalog role nắm quyền trên tài nguyên.",
+      "W1 -- P1": "Đi theo từng đường nối để thấy hai bên ghi dùng vai trò ghi và bên đọc có danh sách quyền riêng."
+    }
+  },
+  "assets/report/uml/seq-credential.puml": {
+    "purpose": "Giải thích cách một task Airflow ghi bảng Iceberg qua Polaris và MinIO.",
+    "output": "Sơ đồ tuần tự phân biệt ghi tệp với commit snapshot.",
+    "inputs": [
+      [
+        "Thành phần",
+        "PyIceberg, Polaris và MinIO."
+      ]
+    ],
+    "steps": {
+      "@startuml": "Khai báo bên tham gia rồi dùng danh tính batch để xin token.",
+      "T -> POL : loadTable": "Kiểm tra quyền bảng và nhận metadata cùng thông tin truy cập tạm thời.",
+      "T -> M": "Ghi tệp vào object storage trước khi báo catalog commit snapshot."
+    }
+  },
+  "assets/report/uml/seq-dashboard.puml": {
+    "purpose": "Theo yêu cầu từ người xem dashboard đến truy vấn và đọc tệp.",
+    "output": "Sơ đồ tách quyền người dùng Superset khỏi danh tính truy cập của Trino.",
+    "inputs": [
+      [
+        "Thành phần",
+        "Người xem, Superset, Trino, Polaris và MinIO."
+      ]
+    ],
+    "steps": {
+      "@startuml": "Khai báo tác nhân, dịch vụ và thứ tự thông điệp.",
+      "V -> SS": "Kiểm tra quyền mở dashboard, thêm lọc dòng nếu có và gửi SQL.",
+      "TR -> POL": "Trino xin metadata cùng quyền tạm thời rồi đọc dữ liệu để Superset vẽ biểu đồ."
+    }
+  },
+  "assets/report/uml/seq-end-to-end.puml": {
+    "purpose": "Diễn tả một giao dịch đi từ Console đến báo cáo theo lô.",
+    "output": "Sơ đồ tuần tự có khoảng chờ giữa ghi giao dịch và cập nhật BI.",
+    "inputs": [
+      [
+        "Tác nhân",
+        "Kỹ sư mô phỏng giao dịch và người xem báo cáo."
+      ]
+    ],
+    "steps": {
+      "@startuml": "Liệt kê ứng dụng, cơ sở dữ liệu, điều phối và nơi phục vụ báo cáo.",
+      "KS -> C": "Đọc chuỗi gọi API, ghi PostgreSQL và xác minh theo mỗi lượt mô phỏng.",
+      "... 03:00": "Sau mốc lịch, Airflow nạp qua các tầng. Superset đọc Gold qua Trino khi mở báo cáo."
+    }
+  },
+  "assets/report/uml/uc-access.puml": {
+    "purpose": "Mô tả phạm vi tương tác khi quản trị tài nguyên, gán vai trò và kiểm toán truy cập.",
+    "output": "Sơ đồ ca sử dụng để đối chiếu ai thực hiện chức năng nào.",
+    "inputs": [
+      [
+        "Tác nhân",
+        "Người hoặc hệ thống nằm ngoài ranh giới phân hệ."
+      ]
+    ],
+    "steps": {
+      "actor \"": "Định nghĩa các tác nhân của sơ đồ và bí danh dùng cho đường nối.",
+      "rectangle \"": "Đặt các ca sử dụng bên trong biên hệ thống.",
+      "AD -- A1": "Theo bí danh để nối tác nhân với chức năng. Liên kết mô tả phạm vi tương tác, không xác định thứ tự thời gian."
+    }
+  },
+  "assets/report/uml/uc-bi.puml": {
+    "purpose": "Mô tả phạm vi tương tác khi người xem mở báo cáo Superset sử dụng Trino.",
+    "output": "Sơ đồ ca sử dụng để đối chiếu ai thực hiện chức năng nào.",
+    "inputs": [
+      [
+        "Tác nhân",
+        "Người hoặc hệ thống nằm ngoài ranh giới phân hệ."
+      ]
+    ],
+    "steps": {
+      "actor \"": "Định nghĩa các tác nhân của sơ đồ và bí danh dùng cho đường nối.",
+      "rectangle \"": "Đặt các ca sử dụng bên trong biên hệ thống.",
+      "V -- B1": "Theo bí danh để nối tác nhân với chức năng. Liên kết mô tả phạm vi tương tác, không xác định thứ tự thời gian."
+    }
+  },
+  "assets/report/uml/uc-overview.puml": {
+    "purpose": "Mô tả phạm vi tương tác khi các tác nhân tham gia từ giao dịch nguồn đến báo cáo.",
+    "output": "Sơ đồ ca sử dụng để đối chiếu ai thực hiện chức năng nào.",
+    "inputs": [
+      [
+        "Tác nhân",
+        "Người hoặc hệ thống nằm ngoài ranh giới phân hệ."
+      ]
+    ],
+    "steps": {
+      "actor \"": "Định nghĩa các tác nhân của sơ đồ và bí danh dùng cho đường nối.",
+      "rectangle \"": "Đặt các ca sử dụng bên trong biên hệ thống.",
+      "KH -- BUY": "Theo bí danh để nối tác nhân với chức năng. Liên kết mô tả phạm vi tương tác, không xác định thứ tự thời gian."
+    }
+  },
+  "assets/report/uml/uc-pipeline.puml": {
+    "purpose": "Mô tả phạm vi tương tác khi kỹ sư khởi tạo, vận hành và bảo trì pipeline.",
+    "output": "Sơ đồ ca sử dụng để đối chiếu ai thực hiện chức năng nào.",
+    "inputs": [
+      [
+        "Tác nhân",
+        "Người hoặc hệ thống nằm ngoài ranh giới phân hệ."
+      ]
+    ],
+    "steps": {
+      "actor \"": "Định nghĩa các tác nhân của sơ đồ và bí danh dùng cho đường nối.",
+      "rectangle \"": "Đặt các ca sử dụng bên trong biên hệ thống.",
+      "KS -- P1": "Theo bí danh để nối tác nhân với chức năng. Liên kết mô tả phạm vi tương tác, không xác định thứ tự thời gian."
+    }
+  },
+  "assets/report/uml/uc-source.puml": {
+    "purpose": "Mô tả phạm vi tương tác khi giao dịch bán lẻ của khách, chi nhánh và quản trị viên.",
+    "output": "Sơ đồ ca sử dụng để đối chiếu ai thực hiện chức năng nào.",
+    "inputs": [
+      [
+        "Tác nhân",
+        "Người hoặc hệ thống nằm ngoài ranh giới phân hệ."
+      ]
+    ],
+    "steps": {
+      "actor \"": "Định nghĩa các tác nhân của sơ đồ và bí danh dùng cho đường nối.",
+      "rectangle \"": "Đặt các ca sử dụng bên trong biên hệ thống.",
+      "KH -- U0": "Theo bí danh để nối tác nhân với chức năng. Liên kết mô tả phạm vi tương tác, không xác định thứ tự thời gian."
+    }
+  },
+  "dags.lakehouse_oltp_full_daily": {
+    "purpose": "Làm mới trọn bộ dữ liệu tham chiếu để đơn và giao dịch dùng đúng thông tin danh mục cùng kỳ.",
+    "output": "Nhóm tham chiếu được thay tới Gold và bảo trì. DAG giao dịch đợi trạng thái thành công của cả DAG này.",
+    "inputs": [
+      [
+        "SOURCE_TABLES",
+        "Các TableSpec có full_load=True."
+      ],
+      [
+        "dag_run.run_after",
+        "Mốc chốt cố định cho kỳ nạp."
+      ]
+    ],
+    "steps": {
+      "REFERENCE_TABLES =": "Chỉ lấy bảng nạp toàn bộ. Một dòng biến mất ở nguồn cũng biến mất khi lớp đích được thay.",
+      "with DAG(": "Chạy 03:00 theo giờ Việt Nam, bật catchup để có lần chạy tương ứng với từng kỳ của nhánh giao dịch. Xử lý từng lượt tuần tự.",
+      "with TaskGroup(\"staging\")": "Tạo task theo bảng tham chiếu để đọc lại toàn bộ dữ liệu trước mốc chốt.",
+      "with TaskGroup(\"bronze\")": "Ghi đè Bronze từ Staging thay cho ghép từng khóa.",
+      "with TaskGroup(\"silver\")": "Chạy dbt build theo từng tên bảng. Các model tham chiếu đặt materialized=table để thay trọn dữ liệu.",
+      "gold = gold_task_group": "reference=True chọn seed và chiều chỉ phụ thuộc danh mục. Nhánh này không chạy bước publish toàn bộ.",
+      "with TaskGroup(\"maintenance\")": "Giới hạn bảo trì theo nhóm full_load. Nối optimize, expire và orphan sau khi Gold hoàn thành."
+    }
+  },
+  "dags.lakehouse_oltp_incremental_daily": {
+    "purpose": "Đưa thay đổi giao dịch hằng ngày vào lakehouse và công bố sau khi cả hai nhánh cùng kỳ đã sẵn sàng.",
+    "output": "Các model giao dịch được cập nhật. Task publish thành công phát OLTP_LOADED cho sync trước khi bảo trì kết thúc.",
+    "inputs": [
+      [
+        "SOURCE_TABLES",
+        "Các bảng có full_load=False."
+      ],
+      [
+        "data_interval",
+        "Cửa sổ của kỳ Airflow, có thể đọc lùi và nạp bù theo cấu hình."
+      ],
+      [
+        "full_daily",
+        "Trạng thái DAG danh mục cùng kỳ."
+      ]
+    ],
+    "steps": {
+      "TRANSACTIONAL_TABLES =": "Loại các bảng danh mục khỏi vòng lặp để mỗi nhánh chỉ ghi phần được phân công.",
+      "with DAG(": "Chạy lúc 03:00 giờ Việt Nam và bắt kịp các kỳ thiếu. max_active_runs=1 giới hạn số lượt của riêng DAG này, mỗi task mặc định có hai lần thử lại.",
+      "with TaskGroup(\"staging\")": "Sinh task cho từng bảng. staging_incremental quyết định cửa sổ trích, phần đọc lùi và phần replay nếu có.",
+      "with TaskGroup(\"bronze\")": "Hợp nhất các dòng theo khóa. Hàm đích kiểm tra phiên bản để tránh bản cũ ghi lùi dữ liệu.",
+      "with TaskGroup(\"silver\")": "Chạy dbt build theo từng bảng, bao gồm kiểm tra khóa. Mỗi task có thư mục làm việc riêng.",
+      "wait_full_daily =": "Sensor đợi cả DAG danh mục thành công, trả slot giữa các lần kiểm tra. DAG kia lỗi hoặc quá sáu giờ sẽ chặn nhánh đi tiếp.",
+      "gold = gold_task_group": "Chọn phần Gold giao dịch. Sau khi kiểm thử, publish phát Asset thông báo cho sync.",
+      "with TaskGroup(\"maintenance\")": "Bảo trì nhóm tăng dần theo thứ tự tối ưu, hết hạn snapshot rồi dọn tệp mồ côi.",
+      "staging >>": "Sensor chạy độc lập với chuỗi nạp. Gold cần cả Silver và sensor thành công, nên không cần chờ danh mục ngay từ Staging."
+    }
+  },
+  "dags.lakehouse_oltp_init": {
+    "purpose": "Dựng lakehouse từ đầu hoặc nạp lại toàn bộ lịch sử khi hai DAG hằng ngày đang tạm dừng.",
+    "output": "Sau khi đối soát và test đạt, Gold được công bố trước chuỗi bảo trì. DAG này không phát Asset của incremental_daily.",
+    "inputs": [
+      [
+        "SOURCE_TABLES",
+        "Danh sách bảng và cột được phép trích."
+      ],
+      [
+        "dag_run.run_after",
+        "Mốc chốt dùng cho lần nạp và DBT_AS_OF."
+      ]
+    ],
+    "steps": {
+      "from datetime": "Chuẩn bị operator Python để nạp dữ liệu và Bash để chạy dbt. Tách pool nạp khỏi pool dbt để giới hạn mức song song.",
+      "with DAG(": "schedule=None nên cần kích hoạt thủ công. Chỉ chạy một lượt init cùng lúc, task lỗi được thử lại hai lần cách nhau hai phút.",
+      "create_schema =": "Chuẩn bị cấu trúc đích trước khi các task theo bảng bắt đầu.",
+      "with TaskGroup(\"staging\")": "Sinh một task cho mỗi bảng nguồn. staging_full đọc theo mốc chốt và thay bản trích ở Staging.",
+      "with TaskGroup(\"reconcile\")": "Đối chiếu bản trích với PostgreSQL. Cả nhóm phải qua trước khi dữ liệu vào Bronze.",
+      "with TaskGroup(\"bronze\")": "Dùng bronze_full cho toàn bộ bảng để tạo lại trạng thái ban đầu của lớp lưu trữ.",
+      "with TaskGroup(\"silver\")": "Chạy dbt build --full-refresh cho từng bảng, tách môi trường làm việc của các task chạy song song.",
+      "gold = gold_task_group": "Dựng cả hai nhóm Gold, chạy đối soát liên model và chỉ công bố sau khi đạt.",
+      "with TaskGroup(\"maintenance\")": "Lần lượt tối ưu tệp, hết hạn snapshot và dọn tệp mồ côi. Dòng cuối nối các nhóm và cho thấy bảo trì nằm sau Gold."
+    }
+  },
+  "dags.lakehouse_oltp_purge": {
+    "purpose": "Xóa hẳn dòng đã đánh dấu sau khi sync thành công và các tầng sử dụng đã đọc cờ xóa.",
+    "output": "Các dòng được chọn bị xóa vật lý ở Gold, Silver rồi Bronze. Không có bước công bố BI trong DAG này.",
+    "inputs": [
+      [
+        "SOURCE_TABLES",
+        "Danh sách bảng Bronze cần dọn."
+      ],
+      [
+        "_is_deleted",
+        "Cờ xóa đã được đồng bộ tới các tầng."
+      ]
+    ],
+    "steps": {
+      "with DAG(": "Chỉ chạy thủ công, cần tránh lúc sync và incremental đang ghi. Dọn sớm có thể khiến mart giữ dữ liệu đã mất ở nguồn.",
+      "silver_gold =": "Gọi dbt run-operation purge_deleted trong pool dbt. Macro dọn nhóm dim, fact được chọn trước Silver.",
+      "with TaskGroup(\"bronze\")": "Tạo task dọn cho từng bảng Bronze. Cạnh phụ thuộc cuối buộc cả nhóm đợi macro thành công."
+    }
+  },
+  "dags.lakehouse_oltp_sync": {
+    "purpose": "Xử lý thay đổi schema, xóa và khôi phục dòng mà phép đọc theo thời gian có thể bỏ sót.",
+    "output": "Bronze lưu trạng thái đã đồng bộ, Silver và Gold giao dịch được dựng lại theo thay đổi, kiểm tra và công bố.",
+    "inputs": [
+      [
+        "OLTP_LOADED",
+        "Asset phát ra sau bước publish của DAG tăng dần."
+      ],
+      [
+        "SOURCE_TABLES",
+        "Dùng tất cả cho schema, chỉ dùng nhóm giao dịch cho đối soát dòng."
+      ]
+    ],
+    "steps": {
+      "TRANSACTIONAL_TABLES =": "Tách bảng giao dịch vì danh mục đã được thay toàn bộ ở full_daily.",
+      "with DAG(": "Lập lịch theo Asset thay vì cron. Khi nạp bù nhiều kỳ cần tránh để hai DAG ghi cùng bảng đồng thời.",
+      "with TaskGroup(\"schema\")": "Kiểm tra mọi bảng. Cho phép mở rộng hợp lệ và báo lỗi nếu nguồn bỏ cột hay thêm cột chưa duyệt.",
+      "with TaskGroup(\"detect\")": "So khóa để đánh dấu dòng mất và đưa dòng khôi phục vào Staging. Có thể cần đọc lại cả bảng khi phải điền cột mới.",
+      "with TaskGroup(\"bronze\")": "Ghép phần Staging mà bước detect chuẩn bị trở lại Bronze.",
+      "with TaskGroup(\"silver\")": "Chạy dbt theo bảng giao dịch để thay đổi và cờ xóa tới Silver.",
+      "gold = gold_task_group": "Dựng lại Gold giao dịch, test rồi công bố. Không truyền outlets nên không tự kích hoạt lại sync.",
+      "with TaskGroup(\"maintenance\")": "Bảo trì phần giao dịch sau công bố. Dòng cuối quy định thứ tự bắt buộc từ schema tới maintenance."
+    }
+  },
+  "database/schema.sql": {
+    "purpose": "Dựng cơ sở dữ liệu bán hàng và bảo vệ các bất biến của đơn, kho và thanh toán ở PostgreSQL.",
+    "output": "Các bảng OLTP cùng khóa, chỉ mục và trigger trong schema public. Lỗi trong giao dịch làm thay đổi chưa được commit không có hiệu lực.",
+    "inputs": [
+      [
+        "PostgreSQL",
+        "Cơ sở dữ liệu đích để khởi tạo schema."
+      ],
+      [
+        "DDL",
+        "Định nghĩa cột, khóa, ràng buộc và hành vi khi cập nhật."
+      ]
+    ],
+    "steps": {
+      "BEGIN": "Mở giao dịch, cố định search_path và múi giờ UTC cho các lệnh trong lần tạo này.",
+      "CREATE TABLE cart_items": "Tạo giỏ và dòng hàng. Theo dõi giỏ đang hoạt động và giữ cả thao tác gỡ sản phẩm để đọc lại lịch sử.",
+      "CREATE TABLE categories": "Đặt danh mục sản phẩm và danh sách thành phố làm dữ liệu tham chiếu. Danh mục có thể trỏ đến danh mục cha.",
+      "CREATE TABLE coupon_redemptions": "Tách một lần dùng hay trả lượt khỏi chính sách giới hạn tổng lượt, hạn theo khách và thời gian áp dụng mã.",
+      "CREATE TABLE customer_credentials": "Tách thông tin đăng nhập khỏi hồ sơ khách và tài khoản nhân viên. Lưu riêng người giao hàng.",
+      "CREATE TABLE inbound_receipt_items": "Khai báo chi tiết nhập, đầu phiếu, số dư kho và sổ biến động. Số dư và lịch sử thay đổi có mục đích khác nhau.",
+      "CREATE TABLE order_items": "Chụp giá và thông tin sản phẩm tại lúc đặt. Lưu lịch sử trạng thái ở bảng riêng để mỗi lần chuyển có dấu thời gian và khóa chống lặp.",
+      "CREATE TABLE orders": "Gom mã đơn, kênh bán, các khoản tiền và mốc sự kiện ở cấp đơn. Thanh toán ghi riêng số tiền, phương thức và trạng thái giao dịch.",
+      "CREATE TABLE product_reviews": "Đánh giá gắn với dòng đã mua. SKU mang thuộc tính kích cỡ, màu sắc và giá, còn sản phẩm giữ thông tin chung của các biến thể.",
+      "CREATE TABLE refunds": "Gắn tiền hoàn với giao dịch thanh toán. Đổi trả có đầu yêu cầu và chi tiết từng dòng để lưu kết quả kiểm định.",
+      "CREATE TABLE shipment_attempts": "Tách lần thử khỏi vận đơn, khai báo tồn chi nhánh, thông tin cửa hàng và danh sách yêu thích.",
+      "ALTER TABLE cart_items": "Nối các bảng đã tạo bằng khóa ngoại. UNIQUE trên giỏ và biến thể chặn hai dòng trùng, active_customer_guard giới hạn mỗi khách có một giỏ đang mở.",
+      "ALTER TABLE coupon_redemptions": "Liên kết lượt dùng với mã, khách và đơn. Chỉ mục duy nhất ngăn cùng đơn nhận hai lượt và chặn trùng email đăng nhập đã chuẩn hóa.",
+      "ALTER TABLE inbound_receipt_items": "Nối dòng nhập với phiếu và SKU, rồi ràng buộc sổ biến động với địa điểm, biến thể và chứng từ gốc.",
+      "ALTER TABLE order_items": "Nối sản phẩm và lịch sử với đơn. Khóa duy nhất trên cặp đơn và trạng thái đích cùng khóa chuyển trạng thái giúp phát hiện thao tác lặp.",
+      "ALTER TABLE orders": "Ràng buộc giỏ, khách, cửa hàng và coupon. Chỉ mục updated_at, order_id hỗ trợ đọc theo mốc, các khóa duy nhất giữ mã đơn và yêu cầu checkout không trùng.",
+      "ALTER TABLE payments": "Ràng buộc một thanh toán trên mỗi đơn. Một dòng đã mua chỉ có một đánh giá và mã SKU duy nhất không phân biệt hoa thường.",
+      "ALTER TABLE refunds": "Phân biệt hoàn do hủy với hoàn gắn yêu cầu trả. Chỉ mục lọc WHERE return_id IS NULL giới hạn một lần hoàn do hủy trên một thanh toán.",
+      "ALTER TABLE shipment_attempts": "Đánh số lần giao trong từng vận đơn. Các chỉ mục còn lại giữ đúng một số dư cho cặp cửa hàng và SKU, một mục yêu thích cho cặp khách và sản phẩm.",
+      "CREATE FUNCTION public.touch": "So sánh giá trị cũ và mới, bỏ qua cột kỹ thuật. Nếu dữ liệu thật thay đổi và caller giữ nguyên updated_at thì gắn thời gian của câu lệnh.",
+      "CREATE TRIGGER trg_cart_items": "Gắn hàm trước UPDATE cho các bảng có mốc thay đổi. Bảng carts bỏ qua cả cột sinh tự động active_customer_guard.",
+      "COMMIT": "Xác nhận cả đợt tạo cấu trúc khi tất cả lệnh đã thành công."
+    }
+  },
+  "datagen.catalog": {
+    "purpose": "Giới hạn tập giá trị khi tạo mặt hàng thời trang.",
+    "output": "Danh mục, kích cỡ và màu có thể dùng để sinh SKU và kiểm tra preset.",
+    "inputs": [
+      [
+        "Mã danh mục",
+        "Khóa mà cấu hình tỷ trọng sản phẩm dùng."
+      ]
+    ],
+    "steps": {
+      "CATEGORY_NAMES =": "Ánh xạ mã ngắn sang tên hiển thị tiếng Việt. Tên mã phải khớp cấu hình nhóm sản phẩm.",
+      "SIZES =": "Định nghĩa tập kích thước và màu dùng khi tạo biến thể."
+    }
+  },
+  "datagen.oltp.tables": {
+    "purpose": "Định nghĩa cấu trúc Polars khớp với các bảng PostgreSQL được phép sinh dữ liệu.",
+    "output": "SCHEMAS, danh sách khóa, thứ tự nạp và các hàm ép dữ liệu về đúng cấu trúc.",
+    "inputs": [
+      [
+        "schema.sql",
+        "Cấu trúc đích. Bỏ thông tin xác thực và cột do PostgreSQL tự sinh."
+      ],
+      [
+        "DataFrame",
+        "Dữ liệu từng bảng trước khi ghi."
+      ]
+    ],
+    "steps": {
+      "I64 =": "Dùng kiểu số, chuỗi và timestamp UTC thống nhất để tránh suy luận kiểu khác nhau giữa các lô.",
+      "SCHEMAS:": "Liệt kê cột đích cho giỏ, danh mục, vị trí, coupon và người dùng. Cột sinh active_customer_guard do DB tự tính.",
+      "\"customers\":": "Khai báo trường khách hàng và nhân viên giao. Đây là kiểu dữ liệu của lô nạp vào nguồn nên có thể khác tập cột được trích sang lakehouse.",
+      "\"inbound_receipt_items\":": "Tách phiếu nhập, số dư và sổ kho. Giữ các khóa liên kết khi đưa từng phần vào DataFrame.",
+      "\"order_items\":": "Khai báo cấu trúc dòng hàng, lịch sử, đơn và thanh toán theo đúng thứ tự các cột cần nạp.",
+      "\"orders\":": "Định nghĩa cấp đơn và cấp thanh toán. Tách mốc xác nhận, hoàn tất và hủy để sinh được nhiều trạng thái khác nhau.",
+      "\"product_reviews\":": "Định nghĩa đánh giá, biến thể và thông tin sản phẩm dùng chung giữa các lô.",
+      "\"refunds\":": "Tách bản ghi hoàn tiền khỏi đầu yêu cầu và chi tiết đổi trả. Liên kết các nghiệp vụ qua mã đơn, yêu cầu và thanh toán.",
+      "\"shipment_attempts\":": "Định nghĩa từng lần giao và vận đơn, sau đó đến số dư chi nhánh, danh sách cửa hàng và sản phẩm yêu thích.",
+      "ID_COLUMNS:": "Chỉ ra cột định danh để quản lý khóa của từng bảng.",
+      "LOAD_ORDER:": "Sắp bảng theo thứ tự nạp để có dữ liệu cha trước khi ghi bản ghi phụ thuộc.",
+      "def conform": "Kiểm tra cột, điền các cột NULL đã khai báo và ép đúng kiểu cùng thứ tự trước khi ghi.",
+      "def empty": "Tạo bảng rỗng có sẵn schema để lô không phát sinh giao dịch vẫn có cấu trúc đúng."
+    }
+  },
+  "dbt/dbt_project.yml": {
+    "purpose": "Quy định cách dbt dựng từng nhóm model và kiểm thử.",
+    "output": "Giá trị mặc định được kế thừa theo thư mục. Model có config riêng có thể thay đổi cách materialize.",
+    "inputs": [
+      [
+        "retail_lakehouse",
+        "Tên project phải khớp các nhánh cấu hình và profile."
+      ]
+    ],
+    "steps": {
+      "name: retail": "Khai báo nơi dbt tìm model, macro, seed và test cùng thư mục sẽ dọn.",
+      "models:": "Đặt schema mặc định gold. OLTP mặc định table và thay khi đã có bảng. merge chỉ áp dụng khi model như fact_order đổi sang incremental.",
+      "silver:": "Ghi Silver vào schema riêng, mặc định nạp tăng dần bằng merge và cho thêm cột mới. Model tham chiếu có thể ghi đè thành table.",
+      "seeds:": "Đặt CSV tham chiếu ở Gold, gắn tag oltp và thay bảng khi nạp lại.",
+      "data_tests:": "Đặt lỗi kiểm tra OLTP ở mức error để lệnh test thất bại, đồng thời yêu cầu xác minh chứng chỉ kết nối."
+    }
+  },
+  "dbt/macros/incremental.sql": {
+    "purpose": "Tập hợp macro dbt để đọc thay đổi, chọn bản ghi còn hiệu lực và truyền mốc nạp qua các tầng.",
+    "inputs": [
+      [
+        "Jinja",
+        "dbt đưa biến, model và biểu thức của nơi gọi vào từng macro."
+      ]
+    ],
+    "output": "Các đoạn SQL được ghép vào model lúc biên dịch. Chọn từng macro trong tệp để xem đối số và cách dùng.",
+    "steps": {
+      "macro watermark(": "watermark · Tạo mốc phát hiện thay đổi khi cập nhật fact.",
+      "macro in_changed(": "in_changed · Dùng cùng một câu SQL cho cả dựng mới và cập nhật theo khóa.",
+      "macro latest(": "latest · Tổng hợp thời điểm cập nhật khi một dòng đích phụ thuộc nhiều bảng.",
+      "macro live(": "live · Đọc các bản ghi còn hiệu lực của một model có cơ chế xóa mềm."
+    }
+  },
+  "dbt/macros/publish_gold.sql": {
+    "purpose": "Công bố các snapshot đã kiểm tra cho BI qua một mã kỳ dùng chung.",
+    "output": "Các view gold.bi_* và bảng gold._bi_publication. Nếu dừng giữa vòng lặp, view đã thay có thể rỗng trong khi view cũ còn phục vụ kỳ trước.",
+    "inputs": [
+      [
+        "graph.nodes",
+        "Model có tag oltp và tên mart hoặc thuộc danh sách đầu vào BI."
+      ],
+      [
+        "invocation_id",
+        "Mã duy nhất của lần chạy dbt."
+      ],
+      [
+        "target.database",
+        "Catalog ghi Gold, chứa bảng Iceberg và metadata snapshot."
+      ]
+    ],
+    "steps": {
+      "macro publish_gold": "Xác định tên bảng điều khiển, mã kỳ và bốn bảng đầu vào ngoài mart mà BI cần đọc.",
+      "CREATE TABLE IF NOT EXISTS": "Tạo bảng điều khiển rỗng nếu đây là lần đầu. View sẽ đối chiếu mã kỳ với bảng này.",
+      "for node": "Duyệt model theo alias, lọc mart và bốn đầu vào. Đọc snapshot_id của nhánh main riêng cho từng bảng.",
+      "set view_sql": "Tạo view SECURITY DEFINER ghim FOR VERSION AS OF. Nếu không có snapshot thì điều kiện false chặn dữ liệu. Bốn đầu vào loại thêm dòng xóa mềm.",
+      "SELECT 1 FROM": "Buộc mã kỳ trong view khớp với bảng điều khiển. Thay lần lượt từng view, nên cả nhóm không được thay trong một giao dịch duy nhất.",
+      "set publish_sql": "Sau vòng lặp mới thay bảng điều khiển với mã kỳ, ngày nghiệp vụ và thời điểm xác nhận. Khi mã khớp, các view đủ điều kiện trả dữ liệu.",
+      "do run_query(publish_sql)": "Thực thi lệnh đổi kỳ rồi ghi GOLD_PUBLISHED để tra lại lần công bố."
+    }
+  },
+  "dbt/macros/purge.sql": {
+    "purpose": "Xóa vật lý các dòng đã đánh dấu sau khi phía sử dụng đã nhận biết thay đổi.",
+    "output": "Các bảng được chọn mất dòng có _is_deleted. DAG còn bước riêng dọn Bronze sau macro.",
+    "inputs": [
+      [
+        "graph.nodes",
+        "Model có tag oltp hoặc silver và cột cờ xóa phù hợp."
+      ]
+    ],
+    "steps": {
+      "macro purge_deleted": "Đi từ Gold xuống Silver. Trong Gold chỉ chọn dim và fact, loại dim_date và bỏ qua mart.",
+      "set relation": "Dùng đúng catalog, schema và alias của model. Chỉ xóa dòng đã gắn cờ rồi ghi tên bảng vào log. Chạy quá sớm có thể làm mất tín hiệu cần để cập nhật tầng sau."
+    }
+  },
+  "dbt/macros/relations.sql": {
+    "purpose": "Tập hợp macro dbt để chọn schema, đổi ngày giờ và phân bổ tiền theo lũy kế.",
+    "inputs": [
+      [
+        "Jinja",
+        "dbt đưa biến, model và biểu thức của nơi gọi vào từng macro."
+      ]
+    ],
+    "output": "Các đoạn SQL được ghép vào model lúc biên dịch. Chọn từng macro trong tệp để xem đối số và cách dùng.",
+    "steps": {
+      "macro generate_schema_name(": "generate_schema_name · Đặt model vào đúng schema mà Trino và Superset cùng dùng.",
+      "macro business_date(": "business_date · Tính ngày chốt nghiệp vụ nhất quán cho cả đợt chạy.",
+      "macro floor_allocate(": "floor_allocate · Tính phần tiền lũy kế đã làm tròn xuống cho các khoản VND không âm.",
+      "macro as_of(": "as_of · Giữ độ chi tiết thời điểm để loại giao dịch phát sinh sau giờ chốt.",
+      "macro vn_date(": "vn_date · Quy sự kiện về ngày kinh doanh tại Việt Nam.",
+      "macro vn_hour(": "vn_hour · Xếp giao dịch vào khung giờ địa phương của cửa hàng."
+    }
+  },
+  "dbt/models/oltp/dim_city.sql": {
+    "purpose": "Bổ sung cam kết giao hàng cho từng thành phố.",
+    "output": "Một dòng theo city_key. Thiếu mã khớp trong seed thì vùng và SLA để NULL.",
+    "steps": {
+      "SELECT": "Đổi city_id thành khóa phân tích, giữ tên, trạng thái, thời gian nạp của thành phố và lấy thông số giao hàng.",
+      "FROM {{ ref": "Nối trái theo mã thành phố, tránh loại thành phố chưa được khai báo SLA."
+    }
+  },
+  "dbt/models/oltp/dim_customer.sql": {
+    "purpose": "Tách khách mua hàng khỏi tài khoản nhân sự trong cùng bảng nguồn.",
+    "output": "Mỗi customer_key có địa bàn, tình trạng COD và ngày tạo tài khoản theo giờ Việt Nam.",
+    "steps": {
+      "SELECT": "Giữ khóa khách và địa bàn, số lần không nhận đơn, trạng thái chặn COD cùng nguồn dữ liệu.",
+      "c.created_at": "Chiếu cả thời điểm và ngày địa phương. Lấy mốc nạp muộn hơn giữa thông tin khách và thành phố.",
+      "FROM {{ ref": "Giữ khách thiếu thành phố nhưng giới hạn vai trò customer. Cờ xóa vẫn đi theo dòng để người đọc sau lọc."
+    }
+  },
+  "dbt/models/oltp/dim_date.sql": {
+    "purpose": "Sinh lịch liên tục để báo cáo có cả những ngày không bán hàng.",
+    "output": "Một dòng mỗi date_day trong các năm liên quan, kèm cờ cuối tuần, lễ và đợt bán.",
+    "inputs": [
+      [
+        "business_date()",
+        "Ngày chốt để lịch luôn bao trùm kỳ đang xử lý."
+      ]
+    ],
+    "steps": {
+      "WITH bounds": "Tìm năm đầu và năm cuối từ ngày đơn, biến động kho và ngày chốt. Nếu nguồn trống dùng ngày chốt.",
+      "days AS": "Trải chuỗi từ đầu năm đầu tiên đến cuối năm cuối cùng bằng sequence và UNNEST.",
+      "events AS": "Gom seed theo ngày trước khi nối. Nếu nhiều sự kiện cùng loại trong ngày, MAX chỉ giữ một tên.",
+      "d.date_day,": "Tách thuộc tính năm, quý, tháng, tuần ISO và thứ. Suy ra cuối tuần, ngày lễ và ngày khuyến mãi từ ngày và tên sự kiện.",
+      "FROM days": "Giữ mọi ngày kể cả khi không có sự kiện nhờ nối trái."
+    }
+  },
+  "dbt/models/oltp/dim_product.sql": {
+    "purpose": "Ghép tên sản phẩm với danh mục cho báo cáo hàng bán và tồn kho.",
+    "output": "Một dòng mỗi product_key, gồm tên, đường dẫn, danh mục và cờ trạng thái.",
+    "steps": {
+      "SELECT": "Đặt khóa sản phẩm và danh mục, giữ riêng is_active và _is_deleted để phân biệt ngừng bán với xóa.",
+      "{{ latest": "Chọn mốc nạp mới nhất của sản phẩm và danh mục. LEFT JOIN giữ sản phẩm kể cả khi danh mục bị thiếu."
+    }
+  },
+  "dbt/models/oltp/dim_staff.sql": {
+    "purpose": "Tạo danh sách nhân viên dùng chung cho giao hàng và POS.",
+    "output": "Một dòng mỗi staff_key. Tiền tố delivery- và sales- tránh trùng ID giữa hai nguồn.",
+    "steps": {
+      "WITH sellers": "Lấy các mã nhân viên thực sự xuất hiện trên đơn, bỏ NULL và loại lặp.",
+      "'delivery-'": "Đưa nhân viên giao hàng vào cùng bộ cột. Cửa hàng để NULL cho nhánh này.",
+      "UNION ALL": "Nối thêm tài khoản không phải khách đã đứng tên bán hàng, gắn cửa hàng và đổi trạng thái active thành cờ logic."
+    }
+  },
+  "dbt/models/oltp/dim_store.sql": {
+    "purpose": "Tạo chiều cửa hàng để phân tích theo chi nhánh và thành phố.",
+    "output": "Một dòng theo store_key mang mã, tên, liên hệ và trạng thái của cửa hàng.",
+    "steps": {
+      "SELECT": "Đổi khóa cửa hàng và thành phố sang tên dùng chung ở Gold. Giữ địa chỉ, điện thoại và cờ xóa.",
+      "{{ latest": "Lấy mốc nạp muộn nhất và nối trái để cửa hàng chưa khớp thành phố vẫn xuất hiện."
+    }
+  },
+  "dbt/models/oltp/dim_variant.sql": {
+    "purpose": "Đưa từng tổ hợp màu và cỡ của sản phẩm vào chiều SKU.",
+    "output": "Mỗi variant_key trỏ về product_key và có thông tin giá bán, giá vốn hiện tại.",
+    "steps": {
+      "SELECT": "Giữ khóa SKU, khóa sản phẩm và đặc điểm màu, cỡ để các fact nối ở đúng cấp chi tiết.",
+      "price_vnd": "Tách giá bán với giá vốn, bảo toàn trạng thái và dấu xóa từ Silver. Giá của giao dịch lịch sử phải xem ở dòng đơn."
+    }
+  },
+  "dbt/models/oltp/fact_inventory_daily.sql": {
+    "purpose": "Dựng lại chuỗi tồn cuối ngày theo vị trí và SKU, kể cả ngày không phát sinh biến động hoặc giao dịch đến muộn.",
+    "output": "Một dòng cho mỗi cặp position_key và inventory_date. Tồn cuối ngày là số dư tại một thời điểm, không cộng dồn qua nhiều ngày.",
+    "inputs": [
+      [
+        "business_date()",
+        "Ngày chốt báo cáo theo giờ Việt Nam."
+      ],
+      [
+        "watermark()",
+        "Mốc nạp đã có trong bảng tồn, khác với ngày phát sinh biến động."
+      ]
+    ],
+    "steps": {
+      "config(": "Ghép theo vị trí kết hợp ngày, phân vùng theo tháng. Khai báo phụ thuộc dim_variant để dbt nhận ra nguồn dùng trong nhánh tăng dần.",
+      "built AS": "Lấy ngày đã dựng xa nhất. Đặt ngày kết thúc bằng mốc muộn hơn giữa ngày nghiệp vụ và lịch sử đã dựng để nạp bù vẫn sửa được các ngày sau.",
+      "changed AS": "Tìm ngày phát sinh sớm nhất của biến động mới. Thêm lịch sử của SKU có thay đổi và ngày kế tiếp của các vị trí đã có số dư.",
+      "starts AS": "Mỗi vị trí chỉ giữ một ngày bắt đầu sớm nhất nằm trong phạm vi cần tính lại.",
+      "opening_balances AS": "Đọc số dư ngày liền trước điểm tính lại để tiếp nối lịch sử. Nếu dựng toàn bộ thì lấy ngày nghiệp vụ làm điểm kết thúc.",
+      "ledger AS": "Đổi ngày giao dịch sang giờ Việt Nam, cho biến động đã xóa đóng góp 0. Nhánh tăng dần giới hạn theo vị trí và ngày bắt đầu, kể cả kho có store_id NULL.",
+      "movements AS": "Tách nhập, xuất online, POS, chuyển, trả và điều chỉnh. net_qty vẫn giữ dấu của sổ kho. Thêm dòng 0 tại ngày bắt đầu để vị trí không giao dịch vẫn được kéo dài.",
+      "days AS": "Gộp lại theo ngày và vị trí để dòng 0 không tạo thêm một bản ghi nếu cùng ngày đã có giao dịch.",
+      "positions AS": "Tìm ngày đầu còn giao dịch hợp lệ và thời điểm xóa gần nhất của từng vị trí. Dùng để đánh dấu những ngày không còn số dư hợp lệ.",
+      "balances AS": "Cộng dồn biến động từ số dư mở đầu. LEAD xác định ngày chuyển sang số dư kế tiếp, hoặc ngày sau mốc chốt khi hết giao dịch.",
+      "b.location_type ": "||Tạo khóa gồm loại vị trí, cửa hàng và biến thể. Trên ngày không giao dịch, tồn đầu bằng tồn cuối và các lượng phát sinh bằng 0.",
+      "b.closing_qty *": "Nhân số dư với giá vốn SKU. Đánh dấu xóa các ngày trước giao dịch hợp lệ đầu tiên hoặc khi toàn bộ giao dịch đã xóa.",
+      "FROM balances b": "Trải từng khoảng số dư thành các ngày liên tiếp tới trước biến động kế tiếp. Nối thông tin SKU và vị trí với phép so sánh chấp nhận hai khóa cửa hàng cùng NULL."
+    }
+  },
+  "dbt/models/oltp/fact_order.sql": {
+    "purpose": "Gộp vòng đời đơn hàng, tiền hàng và tiền hoàn về cùng một dòng để đếm đơn không bị nhân bởi số sản phẩm.",
+    "output": "Một dòng cho mỗi order_id, gồm cả đơn chưa có doanh thu và cờ xóa để tầng sau xử lý.",
+    "inputs": [
+      [
+        "watermark()",
+        "Mốc _ingested_at lớn nhất đã có trong chính fact này khi chạy tăng dần."
+      ]
+    ],
+    "steps": {
+      "config(": "Ghi tăng dần theo order_id và chia dữ liệu theo tháng đặt hàng. Phân vùng giúp thu hẹp vùng đọc, còn khóa mới xác định dòng cần cập nhật.",
+      "changed AS": "Hợp các mã đơn mới thay đổi từ đơn, lịch sử, dòng hàng, hoàn tiền qua giao dịch thanh toán và cửa hàng. Một khoản hoàn mới vẫn kéo đơn cũ vào lần tính này.",
+      "history AS": "Chọn lý do hủy gần nhất còn hiệu lực. Giữ cả thời điểm nạp lớn nhất để biết lịch sử đã thay đổi.",
+      "items AS": "Cộng số lượng của các dòng hàng chưa xóa trước khi nối về đơn. Một đơn ba sản phẩm vẫn chỉ có một dòng kết quả.",
+      "refunds AS": "Nối tiền hoàn với thanh toán để tìm đúng đơn. Chỉ cộng khoản thành công và chưa bị đánh dấu xóa.",
+      "o.order_number": "Gắn kênh bán, nơi bán, khách, nhân viên và thông tin mã giảm tại thời điểm mua. Ưu tiên thành phố giao hàng rồi mới dùng thành phố cửa hàng.",
+      "WHEN o.status IN": "Gom trạng thái vận hành thành bốn nhóm báo cáo. Đơn đã trả hàng thuộc nhóm hoàn tất, phần tiền hoàn được theo dõi riêng.",
+      "o.created_at,": "Tách ngày đặt, ngày hủy và ngày ghi nhận doanh thu theo giờ Việt Nam. Chỉ ghi doanh thu khi có cả completed_at lẫn paid_at và lấy mốc muộn hơn.",
+      "h.cancel_reason": "Để riêng giảm giá, phí giao và tiền hoàn. Trả 0 khi thiếu tổng số lượng hoặc hoàn tiền, đồng thời lấy mốc nạp mới nhất từ các nguồn liên quan.",
+      "FROM {{ ref('orders') }} o": "Giữ đơn kể cả khi thiếu bản ghi phụ. in_changed giới hạn mã đơn khi nạp tăng dần và cho qua toàn bộ lúc dựng lại."
+    }
+  },
+  "dbt/models/oltp/fact_order_item.sql": {
+    "purpose": "Chia giảm giá của đơn cho từng sản phẩm theo tỷ trọng thành tiền, tránh sai tổng do làm tròn VND.",
+    "output": "Một dòng cho mỗi order_item_id với tiền giảm được phân bổ, doanh thu sau giảm và giá vốn trước hoàn.",
+    "inputs": [
+      [
+        "watermark()",
+        "Mốc nạp của fact dùng để tìm đơn và biến thể cần xét lại."
+      ]
+    ],
+    "steps": {
+      "config(": "Ghép theo mã dòng hàng, phân vùng theo tháng đặt đơn. Một đơn có thể cập nhật nhiều dòng cùng lần.",
+      "changed AS": "Lấy lại cả đơn khi fact_order hoặc một biến thể thay đổi vì tỷ trọng một dòng phụ thuộc các dòng còn lại.",
+      "running AS": "Tính tổng tiền các dòng còn hiệu lực và lũy kế theo thứ tự order_item_id trong từng đơn. Dòng đã xóa đóng góp 0.",
+      "lines AS": "Giới hạn giảm giá ở tổng tiền hàng. Lấy phần giảm lũy kế đến dòng này trừ phần trước nó. Ví dụ chia 10 đồng đều cho 3 dòng sẽ ra 3, 3, 4.",
+      "l.order_item_id": "Gắn khóa biến thể và sản phẩm, trừ phần giảm vào tiền hàng và nhân giá vốn với số lượng. Chỉ các dòng có revenue_date mới đủ điều kiện tính doanh thu trong mart.",
+      "l._is_deleted": "Mang theo cờ xóa, lấy mốc nạp lớn nhất của dòng, đơn và biến thể. LEFT JOIN giữ dòng hàng khi chưa tra được sản phẩm."
+    }
+  },
+  "dbt/models/oltp/fact_return.sql": {
+    "purpose": "Phân biệt số tiền khách yêu cầu với số tiền đã thực hoàn trên từng dòng trả hàng.",
+    "output": "Một dòng cho mỗi return_item_id. refund_paid_vnd là phần hoàn thực nhận phân bổ, còn refund_requested_vnd là số đề nghị.",
+    "steps": {
+      "config(": "MERGE theo mã dòng trả. Khi thay đổi phải tính lại nhóm cùng return_id để chia tiền nhất quán.",
+      "changed AS": "Tìm yêu cầu bị tác động bởi thay đổi chi tiết trả, trạng thái yêu cầu, phiếu hoàn hoặc biến thể.",
+      "items AS": "Chỉ dòng qua kiểm định và chưa xóa mới có trọng số hoàn. Dòng thiếu số tiền đề nghị nhận trọng số 0.",
+      "running AS": "Tính tổng và lũy kế trọng số trong từng yêu cầu theo mã dòng. Ghi nhận thời điểm nạp mới nhất của nhóm.",
+      "refunds AS": "Cộng tiền hoàn thành công chưa xóa, lấy thời điểm hoàn muộn nhất theo return_id. Bỏ khoản không gắn với yêu cầu đang xét.",
+      "i.return_item_id": "Giữ liên kết đơn và SKU, phân biệt đổi với trả. accepted_quantity chỉ lấy số lượng khi kiểm định đạt.",
+      "CASE WHEN f.refunded_vnd": "Chia tiền đã trả theo chênh lệch hai mức phân bổ lũy kế. Thiếu tiền hoàn dương hoặc trọng số dương thì dòng nhận 0.",
+      "r.created_at AS requested_at": "Tách ngày yêu cầu, ngày xử lý và thời điểm hoàn. Nối yêu cầu bắt buộc, còn sản phẩm và khoản hoàn có thể chưa có."
+    }
+  },
+  "dbt/models/oltp/fact_review.sql": {
+    "purpose": "Gắn đánh giá sản phẩm với tình hình giao hàng để phân tích mức hài lòng.",
+    "output": "Một dòng cho mỗi review_id kèm trạng thái duyệt và nhóm giao hàng.",
+    "steps": {
+      "config(": "Chọn review_id làm khóa ghép khi dựng tăng dần.",
+      "changed AS": "Đánh giá cũ cũng cần tính lại nếu dòng hàng thay đổi hoặc đơn liên quan có vận đơn vừa cập nhật.",
+      "reviews AS": "Nối đánh giá với dòng hàng để tìm mã đơn, giữ cả đánh giá thiếu liên kết và lọc theo tập thay đổi.",
+      "deliveries AS": "Chọn cờ đúng hạn của lần giao có delivered_at muộn nhất còn hiệu lực trong mỗi đơn.",
+      "r.review_id,": "Xuất sản phẩm, khách, điểm, trạng thái và ngày đánh giá theo giờ Việt Nam.",
+      "WHEN d.is_on_time": "Phân nhóm đúng hạn, trễ hoặc not_shipped nếu không có cờ xác định. Giữ cờ xóa và mốc nạp lớn nhất để xử lý các lần sau."
+    }
+  },
+  "dbt/models/oltp/fact_shipment.sql": {
+    "purpose": "Đo việc giao đúng hẹn theo cam kết của thành phố và theo dõi thu hộ COD.",
+    "output": "Một dòng cho mỗi shipment_id, có ngày kết thúc và is_on_time có thể NULL khi chưa đủ dữ liệu.",
+    "steps": {
+      "config(": "Dùng mã vận đơn để ghép khi cập nhật, phân vùng theo tháng tạo vận đơn.",
+      "changed AS": "Xét lại vận đơn khi bản thân nó, đơn hàng hoặc thông tin thành phố có mốc nạp mới.",
+      "shipments AS": "Chỉ đọc mã cần dựng lại ở lần tăng dần. Lần đầu đọc toàn bộ.",
+      "s.shipment_code": "Ghép người giao bằng khóa có tiền tố delivery-, đưa vào số lần thử, thời gian và ngày kết thúc theo mốc giao được hoặc giao thất bại.",
+      "s.cod_amount_vnd": "Tách tiền phải thu và đã thu. So ngày giao thực tế với ngày đặt cộng số ngày SLA theo giờ Việt Nam, chỉ đánh giá khi đã giao.",
+      "s._is_deleted": "Giữ dấu xóa và mốc cập nhật tổng hợp. Nối bắt buộc với đơn, cho phép thiếu thành phố nên thiếu SLA có thể làm kết quả đúng hẹn là NULL."
+    }
+  },
+  "dbt/models/oltp/gold.yml": {
+    "purpose": "Kiểm tra khóa chiều, khóa fact và miền giá trị trước khi công bố Gold.",
+    "output": "Các test gắn với cột được chạy cùng model. Đối soát liên model nằm trong dbt/tests/oltp.",
+    "inputs": [
+      [
+        "models",
+        "Tên model, cột và quy tắc tương ứng."
+      ]
+    ],
+    "steps": {
+      "models:": "Kiểm tra duy nhất và không thiếu cho khóa ngày, khu vực, cửa hàng, sản phẩm và các chiều. sla_days cũng phải có giá trị.",
+      "- name: fact_order": "Kiểm tra khóa đơn và giới hạn status_group vào nhóm được phép để mart phân loại nhất quán.",
+      "- name: fact_order_item": "Kiểm tra các khóa fact còn lại theo khai báo. Các test mức cột không thay thế kiểm tra nghiệp vụ nhiều bảng."
+    }
+  },
+  "dbt/models/oltp/mart_cancellations_daily.sql": {
+    "purpose": "Đo quy mô đơn bị hủy theo lý do và cách thanh toán.",
+    "output": "Một dòng mỗi ngày đặt, kênh, lý do hủy và phương thức thanh toán.",
+    "steps": {
+      "SELECT": "Chọn ngày đặt order_date làm trục thời gian. Một đơn đặt tháng 5 và hủy tháng 6 vẫn thuộc nhóm tháng 5.",
+      "count(*)": "Đếm đơn, cộng giá trị bị hủy. Chỉ nhận fact còn hiệu lực thuộc nhóm cancelled rồi gộp theo bốn thuộc tính."
+    }
+  },
+  "dbt/models/oltp/mart_coupon_daily.sql": {
+    "purpose": "So sánh mức sử dụng khuyến mãi với phần giảm thực sự được ghi nhận.",
+    "output": "Một dòng theo ngày đặt, mã coupon, tỷ lệ giảm và sự kiện bán.",
+    "steps": {
+      "SELECT": "Đọc thông tin mã giảm đã chốt cùng đơn, giữ cả mã định danh và tên hiển thị.",
+      "count(*)": "Tách đơn dùng mã, đơn có ngày ghi nhận và đơn hủy. Tính riêng các khoản giảm, đưa tổng thiếu về 0 cho phần ghi nhận và phần hủy.",
+      "FROM {{ live": "Chỉ xét đơn chưa xóa có coupon_id, gom theo thông tin mã tại ngày đặt."
+    }
+  },
+  "dbt/models/oltp/mart_customer_cohort_monthly.sql": {
+    "purpose": "Theo dõi nhóm khách có cùng tháng mua đầu tiên quay lại sau bao nhiêu tháng.",
+    "output": "Một dòng theo tháng gia nhập và số tháng kể từ đó. Chỉ có dòng khi nhóm phát sinh mua hàng.",
+    "steps": {
+      "WITH orders": "Lấy đơn có ngày ghi nhận và khách còn hiệu lực. Quy về tháng doanh thu của đơn, trừ giảm và hoàn trên đơn gốc.",
+      "cohorts AS": "Với mỗi khách lấy tháng doanh thu nhỏ nhất làm tháng gia nhập.",
+      "c.cohort_month,": "Tháng đầu có độ lệch 0. Đếm khách phân biệt để một người mua nhiều lần không làm tăng số khách, đồng thời đếm đơn và cộng doanh thu."
+    }
+  },
+  "dbt/models/oltp/mart_customer_value.sql": {
+    "purpose": "Tóm tắt giá trị mua hàng và mức độ quay lại của khách.",
+    "output": "Một dòng mỗi khách có đơn ghi nhận và khớp chiều khách, kèm thành phố.",
+    "steps": {
+      "SELECT": "Tìm ngày ghi nhận đầu tiên và gần nhất, đếm đơn và tính tiền hàng sau giảm, hoàn. Chia tổng cho số đơn ở dạng số thực.",
+      "count_if(o.channel": "Tách số đơn online, POS và tỷ lệ online. Đánh dấu khách quay lại nếu có hơn một đơn.",
+      "FROM {{ live": "Nối đơn với chiều khách còn hiệu lực. Loại đơn chưa ghi nhận và khách không khớp trước khi nhóm."
+    }
+  },
+  "dbt/models/oltp/mart_delivery_daily.sql": {
+    "purpose": "Theo dõi hiệu quả giao hàng, số lần thử và tiền thu hộ.",
+    "output": "Một dòng theo ngày kết thúc vận đơn, thành phố, nhân viên giao và cách thanh toán.",
+    "steps": {
+      "SELECT": "Chọn ngày kết thúc và các chiều để so sánh hiệu suất người giao giữa các khu vực.",
+      "count(*)": "Đếm vận đơn giao được, thất bại, giao nhiều lần và đúng hạn. Nhóm thất bại gồm vận đơn đã kết thúc nhưng thiếu mốc giao thành công.",
+      "sum(CASE": "Cộng số giờ từ lúc đặt và từ lúc xuất giao theo từng điều kiện. Giữ số vận đơn đủ hai mốc để tính trung bình đúng mẫu số, rồi cộng COD.",
+      "FROM {{ live": "Gắn tên thành phố và nhân viên nếu có. Bỏ vận đơn chưa kết thúc trước khi tổng hợp."
+    }
+  },
+  "dbt/models/oltp/mart_fulfilment_backlog_daily.sql": {
+    "purpose": "Tái dựng số đơn online đang chờ xử lý vào cuối từng ngày.",
+    "output": "Một dòng theo ngày chờ, giai đoạn và nhóm tuổi đơn. Một đơn chờ nhiều ngày xuất hiện ở nhiều ngày.",
+    "inputs": [
+      [
+        "business_date()",
+        "Ngày cuối được phép đưa vào chuỗi thời gian."
+      ]
+    ],
+    "steps": {
+      "WITH shipments": "Gộp vận đơn theo đơn, lấy lần xuất giao đầu và thời điểm kết thúc cuối.",
+      "stages AS": "Giai đoạn chờ xuất bắt đầu khi xác nhận, dừng lúc xuất giao hoặc hủy, tùy mốc nào đến trước. Thiếu cả hai thì kéo tới hết ngày chốt.",
+      "UNION ALL": "Thêm giai đoạn đang giao từ ngày xuất đến trước ngày giao xong hoặc thất bại.",
+      "open_days AS": "Trải các khoảng thành từng ngày mở, bỏ khoảng rỗng và giới hạn ở ngày chốt. Tuổi tính từ ngày đặt đơn.",
+      "backlog_date,": "Chia tuổi đơn thành 0–4, 5–8 và từ 9 ngày. Cộng số đơn, tổng tuổi để tính bình quân và giá trị COD đang chờ."
+    }
+  },
+  "dbt/models/oltp/mart_inventory_current.sql": {
+    "purpose": "Ước lượng mỗi SKU còn đủ hàng bán bao nhiêu ngày theo sức bán gần đây.",
+    "output": "Một dòng theo vị trí và biến thể tại ngày chốt. days_of_cover là NULL nếu lượng bán không dương.",
+    "inputs": [
+      [
+        "business_date()",
+        "Ngày chọn số dư và làm mốc lùi cửa sổ bán."
+      ]
+    ],
+    "steps": {
+      "WITH recent": "Cộng lượng bán online và POS có ngày sau mốc chốt trừ 28 ngày. Điều kiện này chỉ đặt cận dưới, nên cần chú ý nếu fact còn ngày sau mốc chốt.",
+      "last_sale AS": "Tìm ngày bán gần nhất có lượng bán dương trong lịch sử từng vị trí.",
+      "f.inventory_date,": "Ghép thông tin vị trí, SKU, danh mục và số dư. Chia lượng bán cho 28 kể cả ngày không bán, chỉ chia tồn cho tốc độ bán dương.",
+      "FROM {{ live": "Nối các thống kê theo đủ ba khóa, cho phép hai store_key cùng NULL khớp nhau tại kho trung tâm. Chỉ lấy số dư ngày nghiệp vụ."
+    }
+  },
+  "dbt/models/oltp/mart_inventory_health_daily.sql": {
+    "purpose": "So sánh số SKU còn hàng, hết hàng và giá trị nhập theo nhóm sản phẩm.",
+    "output": "Một dòng theo ngày, loại vị trí, cửa hàng và danh mục. Giá trị nhập chỉ nối cho kho trung tâm.",
+    "inputs": [
+      [
+        "as_of()",
+        "Thời điểm chốt các dòng phiếu nhập."
+      ]
+    ],
+    "steps": {
+      "WITH stock": "Đếm biến thể theo dấu của tồn cuối ngày. Cộng số lượng, giá trị tồn, nhập và bán theo từng vị trí và danh mục.",
+      "inbound AS": "Từ chi tiết phiếu nhập tra SKU rồi sản phẩm để lấy danh mục, cộng giá nhập theo ngày Việt Nam và bỏ phát sinh sau thời điểm chốt.",
+      "s.inventory_date,": "Giữ số đo tồn và bán, đưa giá trị nhập thiếu về 0.",
+      "FROM stock": "Chỉ nối tiền nhập với kho trung tâm cùng ngày và danh mục để không lặp chi phí qua từng cửa hàng. Gắn tên cửa hàng nếu có."
+    }
+  },
+  "dbt/models/oltp/mart_orders_daily.sql": {
+    "purpose": "Đếm và định giá đơn phát sinh theo ngày đặt, bao gồm cả đơn đang xử lý và đơn hủy.",
+    "output": "Một dòng theo ngày đặt, kênh, cửa hàng, thành phố và phương thức thanh toán.",
+    "steps": {
+      "SELECT": "Chọn các chiều phân tích và ngày đặt. Đây là thời điểm phát sinh nhu cầu mua.",
+      "count(*)": "Tổng hợp số đơn và total_vnd, sau đó tách riêng số lượng và giá trị cho hoàn tất, hủy, thất bại và đang xử lý.",
+      "FROM {{ live": "Lọc các cờ xóa qua live. Giữ đơn thiếu tên thành phố hay cửa hàng bằng nối trái rồi nhóm theo bảy cột đầu."
+    }
+  },
+  "dbt/models/oltp/mart_pos_hourly.sql": {
+    "purpose": "Xác định khung giờ bán tại quầy và hiệu suất nhân viên bán hàng.",
+    "output": "Một dòng mỗi ngày đặt, giờ Việt Nam, cửa hàng và nhân viên bán.",
+    "steps": {
+      "SELECT": "Tách giờ từ thời điểm tạo đơn, gắn tên cửa hàng và nhân viên để phân tích theo ca.",
+      "count(*)": "Đếm đơn và sản phẩm. Doanh thu ở đây dùng tiền hàng trừ giảm giá, chưa trừ hoàn.",
+      "FROM {{ live": "Giữ đơn POS đã có revenue_date, nối trái hai bảng chiều và nhóm theo sáu cột đầu."
+    }
+  },
+  "dbt/models/oltp/mart_product_sales_daily.sql": {
+    "purpose": "Xem doanh thu và lãi gộp của sản phẩm khi bán, nhận trả và hoàn tiền xảy ra khác ngày.",
+    "output": "Một dòng theo ngày sự kiện, kênh, cửa hàng và sản phẩm kèm danh mục.",
+    "steps": {
+      "events AS": "Ghi lượng bán, doanh thu sau phân bổ giảm giá và giá vốn từ các dòng đã có ngày ghi nhận.",
+      "UNION ALL": "Ghi lượng trả được chấp nhận vào ngày xử lý xong yêu cầu. Các cột tiền bằng 0 để tránh ghi nhận hai lần.",
+      "{{ vn_date('r.refunded_at')": "Ghi tiền hoàn phân bổ và phần giá vốn được hoàn vào ngày hoàn của đơn đã có doanh thu. Tra đơn giá vốn qua dòng hàng gốc.",
+      "e.revenue_date,": "Gộp các loại sự kiện. Lãi gộp bằng doanh thu sau giảm trừ hoàn tiền và giá vốn, cộng lại giá vốn hàng nhận về.",
+      "FROM events": "Bổ sung tên sản phẩm, danh mục và cửa hàng. Một ngày chỉ phát sinh hoàn tiền vẫn có thể có dòng báo cáo."
+    }
+  },
+  "dbt/models/oltp/mart_returns_daily.sql": {
+    "purpose": "Theo dõi yêu cầu đổi trả theo SKU, số lượng chấp nhận và thời gian xử lý.",
+    "output": "Một dòng theo ngày yêu cầu, biến thể, sản phẩm và loại xử lý. Một yêu cầu nhiều SKU có thể nằm trong nhiều nhóm.",
+    "steps": {
+      "WITH requests": "Gộp các dòng cùng yêu cầu và SKU trước khi đếm. Cộng lượng, tiền đề nghị, tiền thực trả và lấy thời gian xử lý một lần trong nhóm.",
+      "r.request_date,": "Gắn thông tin sản phẩm và loại yêu cầu, cộng các số đo theo nhóm báo cáo.",
+      "count(r.processing_seconds)": "Chỉ dòng có thời lượng mới tính vào số yêu cầu đã xử lý. Đổi tổng giây thành giờ và nối trái thông tin SKU, sản phẩm."
+    }
+  },
+  "dbt/models/oltp/mart_reviews_daily.sql": {
+    "purpose": "Đối chiếu điểm đánh giá sản phẩm với việc giao đúng hạn.",
+    "output": "Một dòng theo ngày đánh giá, sản phẩm và nhóm tình trạng giao.",
+    "steps": {
+      "SELECT": "Chọn ngày viết đánh giá, tên sản phẩm và tình trạng giao.",
+      "count(*)": "Tính số đánh giá, trung bình và phân bố từ một đến năm sao. Bản ghi bị từ chối vẫn góp vào tổng và còn được đếm riêng.",
+      "FROM {{ live": "Bỏ dòng đã xóa, tra tên sản phẩm nếu có và gom theo bốn cột đầu."
+    }
+  },
+  "dbt/models/oltp/mart_sales_daily.sql": {
+    "purpose": "Ghi nhận bán hàng và hoàn tiền theo ngày phát sinh để tính doanh thu thuần và lãi gộp.",
+    "output": "Một dòng mỗi ngày sự kiện, kênh, cửa hàng và thành phố. Ngày chỉ có hoàn tiền có thể cho doanh thu thuần âm.",
+    "steps": {
+      "items AS": "Cộng tiền hàng, giảm đã phân bổ và giá vốn của các dòng được ghi nhận về từng đơn. Phí vận chuyển không nằm trong line_total_vnd.",
+      "events AS": "Ghép với fact_order để đếm mỗi đơn một lần và đưa số bán vào ngày ghi nhận.",
+      "UNION ALL": "Thêm tiền hoàn thành công vào ngày hoàn theo giờ Việt Nam. Chỉ trừ tiền khi đơn đã có doanh thu, giữ các số đo bán của dòng này bằng 0.",
+      "{{ vn_date('r.refunded_at')": "Đảo phần giá vốn của số hàng được chấp nhận trả. Lấy số lượng nhân giá vốn một đơn vị của dòng gốc tại ngày hoàn.",
+      "e.revenue_date,": "Gộp ba loại sự kiện theo cùng các chiều và cộng riêng từng khoản.",
+      "AS net_revenue_vnd": "Tiền hàng trừ giảm giá và hoàn tiền ra doanh thu thuần. Trừ tiếp giá vốn đã bán rồi cộng giá vốn nhận về để ra lãi gộp.",
+      "FROM events": "Nối tên địa bàn và cửa hàng, vẫn giữ doanh số thiếu tên nhờ LEFT JOIN. GROUP BY xác định độ chi tiết của báo cáo."
+    }
+  },
+  "dbt/models/silver/silver.yml": {
+    "purpose": "Ràng buộc mỗi model Silver với phép đối chiếu khóa tương ứng ở Bronze.",
+    "output": "dbt build chạy phép matches_bronze theo model. Khóa chỉ có ở một phía bị báo lỗi.",
+    "inputs": [
+      [
+        "matches_bronze",
+        "Generic test nối đầy đủ hai tập khóa."
+      ],
+      [
+        "key",
+        "Cột định danh dùng để so, khác nhau theo bảng."
+      ]
+    ],
+    "steps": {
+      "models:": "Đọc mẫu customers. Truyền customer_id và bảng Bronze tương ứng cho test kèm model Silver.",
+      "- name: categories": "Lặp lại quy tắc cho danh mục, SKU, địa bàn, cửa hàng và người giao với khóa riêng.",
+      "- name: orders": "Kiểm tra đầu đơn, dòng hàng, thanh toán, tiền hoàn, lịch sử trạng thái và các bảng liên quan. Hai bên có đủ khóa vẫn có thể sai giá trị cột.",
+      "- name: inventory_transactions": "So biến động kho và dòng phiếu nhập theo khóa chi tiết. Đây là kiểm tra độ phủ, số dư tồn còn cần đối soát ở Gold."
+    }
+  },
+  "dbt/models/sources.yml": {
+    "purpose": "Đặt tên logic cho các bảng Bronze để dbt theo dõi phụ thuộc từ Silver.",
+    "output": "Các lệnh source('bronze', tên_bảng) trỏ tới lakehouse_etl.bronze.",
+    "inputs": [
+      [
+        "Bronze",
+        "Bảng đã được pipeline Python ghi vào Iceberg."
+      ]
+    ],
+    "steps": {
+      "sources:": "Đặt catalog và schema vật lý chung cho nhóm nguồn.",
+      "tables:": "Liệt kê các quan hệ được phép tham chiếu theo tên. Khai báo source chỉ mô tả bảng, thao tác ghi Bronze nằm trong Airflow."
+    }
+  },
+  "dbt/profiles.yml": {
+    "purpose": "Kết nối dbt từ task Airflow tới Trino bằng tài khoản ghi.",
+    "output": "Profile local chạy một luồng trên mỗi tiến trình dbt, truy vấn theo UTC.",
+    "inputs": [
+      [
+        "DBT_TRINO_HOST / PORT",
+        "Địa chỉ dịch vụ Trino."
+      ],
+      [
+        "DBT_TRINO_PASSWORD",
+        "Mật khẩu lấy lúc thực thi."
+      ],
+      [
+        "TRINO_CA_FILE",
+        "Tệp CA để xác minh máy chủ."
+      ]
+    ],
+    "steps": {
+      "retail_lakehouse:": "Chọn target local và adapter Trino với phương thức xác thực đã khai báo.",
+      "host:": "Đọc địa chỉ, cổng và mật khẩu từ môi trường, dùng tài khoản dbt_writer.",
+      "database:": "Đặt catalog ghi lakehouse_etl, schema mặc định gold và đường dẫn chứng chỉ. Airflow có thể chạy nhiều task dù mỗi tiến trình chỉ dùng một luồng."
+    }
+  },
+  "dbt/seeds/calendar_events.csv": {
+    "purpose": "Đánh dấu ngày lễ và đợt bán trên lịch phân tích.",
+    "output": "Dữ liệu sự kiện dùng để gắn nhãn từng ngày trong dim_date.",
+    "inputs": [
+      [
+        "event_date",
+        "Ngày áp dụng sự kiện."
+      ]
+    ],
+    "steps": {
+      "event_date": "Phân loại theo event_type. dim_date gom holiday và sale theo ngày trước khi gắn tên, tránh nhân dòng lịch."
+    }
+  },
+  "dbt/seeds/delivery_sla.csv": {
+    "purpose": "Cung cấp số ngày cam kết giao theo thành phố cho dim_city.",
+    "output": "Mỗi mã thành phố có vùng, số ngày vận chuyển và tổng số ngày cam kết.",
+    "inputs": [
+      [
+        "city_code",
+        "Mã nối với cities.code."
+      ]
+    ],
+    "steps": {
+      "city_code": "Đọc bốn cột theo header. carrier_days là thời gian vận chuyển, sla_days tính thêm thời gian xử lý và đợi lấy hàng."
+    }
+  },
+  "dbt/seeds/seeds.yml": {
+    "purpose": "Cố định kiểu cột của hai tệp tham chiếu khi dbt seed.",
+    "output": "Bảng tra cam kết giao hàng và lịch sự kiện có kiểu ổn định để nối vào chiều.",
+    "inputs": [
+      [
+        "CSV",
+        "delivery_sla.csv và calendar_events.csv."
+      ]
+    ],
+    "steps": {
+      "- name: delivery_sla": "Khai báo mã thành phố và vùng kiểu chuỗi, thời gian vận chuyển và SLA kiểu số nguyên tính theo ngày.",
+      "- name: calendar_events": "Ép ngày sự kiện về date và giữ loại, tên ở dạng chuỗi để dim_date tổng hợp theo ngày."
+    }
+  },
+  "dbt/tests/generic/matches_bronze.sql": {
+    "purpose": "Kiểm tra hai chiều để phát hiện khóa bị bỏ sót hoặc phát sinh thừa khi dựng Silver.",
+    "output": "Mỗi dòng là một khóa thiếu ở Silver hoặc Bronze. Kết quả rỗng chưa xác nhận giá trị các cột hay tính duy nhất.",
+    "inputs": [
+      [
+        "model",
+        "Bảng Silver đang kiểm tra."
+      ],
+      [
+        "key",
+        "Cột khóa khai báo cho từng bảng."
+      ],
+      [
+        "bronze",
+        "Quan hệ Bronze tương ứng."
+      ]
+    ],
+    "steps": {
+      "test matches_bronze": "Lấy cùng một cột khóa từ mỗi tầng và đặt chung tên key để so sánh.",
+      "coalesce(bronze.key": "Giữ mã khóa có ở một bên và gắn nhãn bên thiếu để phục vụ truy vết.",
+      "FROM bronze": "FULL OUTER JOIN giữ cả hai phía, chỉ trả khóa bị khuyết. Khóa NULL cũng có thể bị báo."
+    }
+  },
+  "dbt/tests/oltp/discount_allocation_conserves.sql": {
+    "purpose": "Kiểm tra tổng chiết khấu từng dòng còn đúng với chiết khấu trên đơn.",
+    "output": "Danh sách order_id lệch. Đơn không có dòng nào không vào phép JOIN này.",
+    "steps": {
+      "SELECT o.order_id": "Gom tiền đã phân bổ và thành tiền theo đơn trước khi nối với fact_order.",
+      "WHERE i.allocated": "So với số giảm nhỏ hơn giữa giảm giá đơn và tổng tiền hàng. Chỉ đơn vi phạm mới làm test trả dòng."
+    }
+  },
+  "dbt/tests/oltp/inventory_daily_grain.sql": {
+    "purpose": "Phát hiện bản ghi tồn trùng khóa vị trí trong cùng ngày.",
+    "output": "Tổ hợp ngày, loại vị trí, cửa hàng và biến thể có nhiều hơn một dòng.",
+    "steps": {
+      "SELECT": "Nhóm trực tiếp theo các thành phần nhận diện số dư để các dòng trùng về cùng nhóm.",
+      "HAVING": "Chỉ trả nhóm có số dòng vượt một, tránh cộng trùng tồn trong báo cáo."
+    }
+  },
+  "dbt/tests/oltp/inventory_matches_ledger.sql": {
+    "purpose": "Đối soát tồn cuối ngày với tổng biến động sổ kho tại cùng ngày chốt.",
+    "output": "Các vị trí có số dư lệch hoặc thiếu một bên. Một dòng lỗi đủ để test không đạt.",
+    "inputs": [
+      [
+        "business_date()",
+        "Cùng ngày đối chiếu cho sổ và fact."
+      ]
+    ],
+    "steps": {
+      "WITH ledger": "Cộng biến động chưa xóa từ đầu đến hết ngày chốt ở từng vị trí và biến thể.",
+      "latest AS": "Lấy số dư đóng cửa đúng ngày đó từ fact còn hiệu lực.",
+      "SELECT *": "Nối toàn phần theo vị trí, khớp cả hai store_key NULL ở kho trung tâm. IS DISTINCT FROM bắt cả trường hợp một bên thiếu số dư."
+    }
+  },
+  "dbt/tests/oltp/orders_match_silver.sql": {
+    "purpose": "Đối chiếu số đơn và tổng giá trị qua Silver, fact và mart.",
+    "output": "Một dòng tổng hợp khi có chênh lệch. Hai lỗi bù trừ nhau có thể không lộ qua kiểm tra tổng.",
+    "steps": {
+      "WITH silver": "Đếm và cộng đơn chưa xóa ở Silver và fact. Ở mart phải cộng cột orders vì một dòng đại diện cho nhiều đơn.",
+      "SELECT *": "Đặt ba bộ số liệu cạnh nhau rồi chỉ trả kết quả nếu số đơn hoặc tiền lệch, kể cả một phía có tổng NULL."
+    }
+  },
+  "dbt/tests/oltp/sales_marts_agree.sql": {
+    "purpose": "Bắt sai lệch doanh thu, tiền hoàn và giá vốn được hoàn giữa hai mart, kể cả khi tổng hoàn đúng nhưng phân sai nhóm.",
+    "output": "Các dòng totals báo lệch tổng và refund_grain chỉ ra ngày, kênh, cửa hàng bị lệch tiền hoàn.",
+    "steps": {
+      "WITH lines": "Cộng doanh thu các dòng có ngày ghi nhận. So với doanh thu sau giảm, tiền hoàn và giá vốn hoàn của mart bán hàng và mart sản phẩm.",
+      "order_refunds AS": "Lấy tổng hoàn theo đơn. Tính độc lập số hoàn thực tế theo ngày, kênh, cửa hàng từ các giao dịch thành công gắn với đơn có doanh thu.",
+      "sales_refunds AS": "Gom số hoàn của từng mart theo cùng bộ khóa để so được với nguồn, kể cả khi chi tiết sản phẩm khác nhau.",
+      "'totals' AS": "Đặt các số tổng cạnh nhau. Bắt lệch doanh thu bằng so sánh có xét NULL và coi tổng hoàn bị thiếu là 0.",
+      "UNION ALL": "Thêm các dòng refund_grain có khóa lấy từ bên còn dữ liệu. Chỉ điền các số liên quan đến kiểm tra hoàn tiền.",
+      "FROM actual_refunds": "Nối toàn phần cả ba tập, khớp cửa hàng NULL. Chỉ trả khi ít nhất một mart khác tiền hoàn thực tế của nhóm."
+    }
+  },
+  "docker-compose.yml": {
+    "purpose": "Nối các dịch vụ của hệ thống từ nguồn giao dịch đến dashboard.",
+    "output": "Các dịch vụ chạy trên mạng dùng chung với volume riêng cho dữ liệu, log và thông tin truy cập từng workload.",
+    "inputs": [
+      [
+        "Biến môi trường",
+        "Tham số kết nối và tài nguyên được Compose thay lúc chạy."
+      ],
+      [
+        "Image và volume",
+        "Các thành phần dựng cục bộ, ảnh nền và thư mục được gắn."
+      ]
+    ],
+    "steps": {
+      "x-airflow-common:": "Định nghĩa image, kết nối metadata và các thư mục DAG, mã xử lý, dbt, log và tài khoản riêng của Airflow.",
+      "x-superset-common:": "Chia sẻ cấu hình BI, chứng chỉ và kết nối PostgreSQL giữa các tiến trình Superset. Khối tiếp theo dành riêng cho metadata Polaris.",
+      "  minio:": "Tách dịch vụ giữ object khỏi tiến trình tạo bucket, policy và người dùng Polaris.",
+      "  postgres:": "Dùng một dịch vụ PostgreSQL với nhiều database. Script khởi tạo và script cấu hình tài khoản được gắn vào đúng vị trí.",
+      "  polaris-bootstrap:": "Khởi tạo metadata trước khi phục vụ catalog. Phân biệt vai trò catalog của Polaris với nơi lưu tệp MinIO.",
+      "  airflow-init:": "Chuẩn bị metadata và pool Airflow. Các dịch vụ API, scheduler và xử lý DAG kế thừa cấu hình ban đầu nhưng chạy lệnh khác nhau.",
+      "  trino-auth-init:": "Chuẩn bị xác thực Trino, gắn chứng chỉ và hai nguồn danh tính cho catalog đọc và ghi trước khi nhận SQL.",
+      "  platform-admin-init:": "Chuẩn bị ứng dụng và dữ liệu ban đầu. Exporter ghi thông tin truy cập vào các volume mà dịch vụ tương ứng sẽ đọc.",
+      "  platform-app:": "Khởi động API và Console với cấu hình nguồn giao dịch, kịch bản và quản trị. Xem depends_on để phân biệt chờ khởi tạo với chờ dịch vụ khỏe.",
+      "  superset:": "Tách web BI, khởi tạo database, nâng cấp metadata và đồng bộ dashboard. Truy vấn biểu đồ phụ thuộc Trino.",
+      "networks:": "Định danh mạng và các volume tồn tại qua những lần tạo lại container. Dữ liệu PostgreSQL và đối tượng MinIO nằm ở volume khác nhau."
+    }
+  },
+  "generator/oltp/configs/100k.yml": {
+    "purpose": "Điều khiển lượt sinh lịch sử bán lẻ ở quy mô 100k.",
+    "output": "Cấu hình đầu vào cho OltpPreset. Số đơn thực tế còn phụ thuộc phân phối và seed.",
+    "inputs": [
+      [
+        "datagen",
+        "Chọn preset 100k khi sinh hoặc kiểm tra lịch sử."
+      ]
+    ],
+    "steps": {
+      "schema_version": "Chốt phiên bản cấu trúc, định danh kịch bản, seed, mốc kết thúc, số tháng và múi giờ.",
+      "scale:": "Đặt 26.000 khách mua, 200 sản phẩm và 3 cửa hàng. Tách tỷ lệ khách đăng ký chưa mua.",
+      "customers:": "Quy định tần suất mua và khoảng cách giữa các lần mua. Phân biệt tham số đo được với giả định qua trường source.",
+      "products:": "Cấu hình độ phổ biến, tỷ trọng danh mục, số biến thể và khoảng giá.",
+      "baskets:": "Quy định số loại sản phẩm, SKU và lượng mỗi dòng trong giỏ.",
+      "calendar:": "Phân bố đơn theo ngày, giờ và thay đổi cường độ quanh dịp sale, Tết.",
+      "fulfilment:": "Đặt phân phối giao đúng hạn và trễ, sau đó liên hệ độ trễ với điểm đánh giá.",
+      "outcomes:": "Đặt khả năng hủy, giao COD thất bại, trả và đổi hàng, cùng tỷ lệ dùng mã khuyến mãi.",
+      "locations:": "Phân bổ địa bàn, quy mô POS, khách vãng lai và phương thức thanh toán.",
+      "policies:": "Áp dụng các quy tắc chi tiết cho thời gian, kho, phí, giá, đổi trả và tương tác với giỏ."
+    }
+  },
+  "generator/oltp/configs/10m.yml": {
+    "purpose": "Điều khiển lượt sinh lịch sử bán lẻ ở quy mô 10m.",
+    "output": "Cấu hình đầu vào cho OltpPreset. Số đơn thực tế còn phụ thuộc phân phối và seed.",
+    "inputs": [
+      [
+        "datagen",
+        "Chọn preset 10m khi sinh hoặc kiểm tra lịch sử."
+      ]
+    ],
+    "steps": {
+      "schema_version": "Chốt phiên bản cấu trúc, định danh kịch bản, seed, mốc kết thúc, số tháng và múi giờ.",
+      "scale:": "Đặt 2.600.000 khách mua, 1.000 sản phẩm và 20 cửa hàng. Tách tỷ lệ khách đăng ký chưa mua.",
+      "customers:": "Quy định tần suất mua và khoảng cách giữa các lần mua. Phân biệt tham số đo được với giả định qua trường source.",
+      "products:": "Cấu hình độ phổ biến, tỷ trọng danh mục, số biến thể và khoảng giá.",
+      "baskets:": "Quy định số loại sản phẩm, SKU và lượng mỗi dòng trong giỏ.",
+      "calendar:": "Phân bố đơn theo ngày, giờ và thay đổi cường độ quanh dịp sale, Tết.",
+      "fulfilment:": "Đặt phân phối giao đúng hạn và trễ, sau đó liên hệ độ trễ với điểm đánh giá.",
+      "outcomes:": "Đặt khả năng hủy, giao COD thất bại, trả và đổi hàng, cùng tỷ lệ dùng mã khuyến mãi.",
+      "locations:": "Phân bổ địa bàn, quy mô POS, khách vãng lai và phương thức thanh toán.",
+      "policies:": "Áp dụng các quy tắc chi tiết cho thời gian, kho, phí, giá, đổi trả và tương tác với giỏ."
+    }
+  },
+  "generator/oltp/configs/1m.yml": {
+    "purpose": "Điều khiển lượt sinh lịch sử bán lẻ ở quy mô 1m.",
+    "output": "Cấu hình đầu vào cho OltpPreset. Số đơn thực tế còn phụ thuộc phân phối và seed.",
+    "inputs": [
+      [
+        "datagen",
+        "Chọn preset 1m khi sinh hoặc kiểm tra lịch sử."
+      ]
+    ],
+    "steps": {
+      "schema_version": "Chốt phiên bản cấu trúc, định danh kịch bản, seed, mốc kết thúc, số tháng và múi giờ.",
+      "scale:": "Đặt 260.000 khách mua, 500 sản phẩm và 5 cửa hàng. Tách tỷ lệ khách đăng ký chưa mua.",
+      "customers:": "Quy định tần suất mua và khoảng cách giữa các lần mua. Phân biệt tham số đo được với giả định qua trường source.",
+      "products:": "Cấu hình độ phổ biến, tỷ trọng danh mục, số biến thể và khoảng giá.",
+      "baskets:": "Quy định số loại sản phẩm, SKU và lượng mỗi dòng trong giỏ.",
+      "calendar:": "Phân bố đơn theo ngày, giờ và thay đổi cường độ quanh dịp sale, Tết.",
+      "fulfilment:": "Đặt phân phối giao đúng hạn và trễ, sau đó liên hệ độ trễ với điểm đánh giá.",
+      "outcomes:": "Đặt khả năng hủy, giao COD thất bại, trả và đổi hàng, cùng tỷ lệ dùng mã khuyến mãi.",
+      "locations:": "Phân bổ địa bàn, quy mô POS, khách vãng lai và phương thức thanh toán.",
+      "policies:": "Áp dụng các quy tắc chi tiết cho thời gian, kho, phí, giá, đổi trả và tương tác với giỏ."
+    }
+  },
+  "generator/oltp/configs/50m.yml": {
+    "purpose": "Điều khiển lượt sinh lịch sử bán lẻ ở quy mô 50m.",
+    "output": "Cấu hình đầu vào cho OltpPreset. Số đơn thực tế còn phụ thuộc phân phối và seed.",
+    "inputs": [
+      [
+        "datagen",
+        "Chọn preset 50m khi sinh hoặc kiểm tra lịch sử."
+      ]
+    ],
+    "steps": {
+      "schema_version": "Chốt phiên bản cấu trúc, định danh kịch bản, seed, mốc kết thúc, số tháng và múi giờ.",
+      "scale:": "Đặt 13.000.000 khách mua, 2.000 sản phẩm và 50 cửa hàng. Tách tỷ lệ khách đăng ký chưa mua.",
+      "customers:": "Quy định tần suất mua và khoảng cách giữa các lần mua. Phân biệt tham số đo được với giả định qua trường source.",
+      "products:": "Cấu hình độ phổ biến, tỷ trọng danh mục, số biến thể và khoảng giá.",
+      "baskets:": "Quy định số loại sản phẩm, SKU và lượng mỗi dòng trong giỏ.",
+      "calendar:": "Phân bố đơn theo ngày, giờ và thay đổi cường độ quanh dịp sale, Tết.",
+      "fulfilment:": "Đặt phân phối giao đúng hạn và trễ, sau đó liên hệ độ trễ với điểm đánh giá.",
+      "outcomes:": "Đặt khả năng hủy, giao COD thất bại, trả và đổi hàng, cùng tỷ lệ dùng mã khuyến mãi.",
+      "locations:": "Phân bổ địa bàn, quy mô POS, khách vãng lai và phương thức thanh toán.",
+      "policies:": "Áp dụng các quy tắc chi tiết cho thời gian, kho, phí, giá, đổi trả và tương tác với giỏ."
+    }
+  },
+  "generator/oltp/notebooks/purchase_behavior_eda.ipynb": {
+    "purpose": "Từ dữ liệu quan sát, ước lượng tham số hành vi dùng trong preset của bộ sinh.",
+    "output": "Biểu đồ, bảng phân tích và JSON tham số được in ở ô cuối. Atlas chỉ hiển thị mã các ô, số dòng tính trên phần mã đã ghép.",
+    "inputs": [
+      [
+        "H&M",
+        "Giao dịch và sản phẩm để phân tích tần suất, mức cầu và giỏ."
+      ],
+      [
+        "Olist",
+        "Đơn, thời gian giao và đánh giá để phân tích giờ mua và độ trễ."
+      ]
+    ],
+    "steps": {
+      "%matplotlib inline": "Chuẩn bị thư viện, đường dẫn và cách hiển thị biểu đồ trong notebook.",
+      "hm = (": "Chuẩn hóa giao dịch và thông tin sản phẩm làm dữ liệu nền cho các phép đo.",
+      "def customer_days": "Gom ngày mua của từng người. So sánh tần suất theo độ dài cửa sổ để tránh dùng trực tiếp tỷ lệ của một năm cho kỳ ngắn hơn.",
+      "gaps = (": "Đo khoảng cách giữa các lần mua rồi so với cách sinh thời gian dự kiến theo số đơn từng khách.",
+      "product_sales = (": "Đo phân bố số bán và tỷ trọng của nhóm bán chạy. Xem thêm tương quan hạng với giá và cơ cấu danh mục.",
+      "lines = hm.group_by": "Tách số sản phẩm, biến thể và số lượng mỗi biến thể để mô phỏng cấu trúc giỏ.",
+      "def daily_counts": "Đếm theo ngày, giờ và các sự kiện bán. So ngày thường với ngày sale để hiệu chỉnh cường độ mua.",
+      "reviews = (": "Gắn độ trễ giao với xác suất khách cho từng mức sao.",
+      "parameters =": "Tổng hợp các ước lượng thành JSON để đối chiếu với preset, tách khỏi các chính sách do người thiết kế giả định."
+    }
+  },
+  "generator/pyproject.toml": {
+    "purpose": "Đóng gói chương trình sinh dữ liệu thành lệnh datagen.",
+    "output": "Package data-generator được cài từ thư mục src và có điểm vào CLI.",
+    "inputs": [
+      [
+        "setuptools",
+        "Backend tạo gói."
+      ],
+      [
+        "Python 3.11",
+        "Môi trường chạy bộ sinh."
+      ]
+    ],
+    "steps": {
+      "[build-system]": "Chọn backend dựng gói và phiên bản Python.",
+      "dependencies =": "Dùng NumPy và Polars cho dữ liệu, Pydantic và YAML để kiểm tra preset, psycopg2 để ghi PostgreSQL.",
+      "[project.scripts]": "Ánh xạ lệnh datagen tới datagen.cli.main và chỉ ra thư mục tìm module."
+    }
+  },
+  "infrastructure/airflow/Dockerfile": {
+    "purpose": "Dựng môi trường thực thi DAG từ ảnh Airflow đã chọn.",
+    "output": "Image có mã lakehouse cùng provider và thư viện batch cần thiết.",
+    "inputs": [
+      [
+        "airflow/pyproject.toml",
+        "Phụ thuộc package pipeline."
+      ],
+      [
+        "airflow/lakehouse",
+        "Mã dùng chung cho các task."
+      ]
+    ],
+    "steps": {
+      "FROM apache": "Dùng Airflow với Python 3.11 và chép mã package dưới quyền người dùng airflow.",
+      "RUN python": "Cài provider và package nội bộ cùng phiên bản Airflow cố định. pip check làm build thất bại nếu phụ thuộc không tương thích.",
+      "WORKDIR": "Đặt thư mục làm việc cho các đường dẫn dự án khi chạy."
+    }
+  },
+  "infrastructure/minio/init.sh": {
+    "purpose": "Chuẩn bị bucket và danh tính lưu trữ mà Polaris sẽ dùng.",
+    "output": "Bucket cùng tài khoản MinIO được gắn policy lakehouse-polaris.",
+    "inputs": [
+      [
+        "MINIO_LAKEHOUSE_BUCKET",
+        "Bucket lưu dữ liệu Iceberg."
+      ],
+      [
+        "mc",
+        "Công cụ quản trị MinIO dùng trong container khởi tạo."
+      ]
+    ],
+    "steps": {
+      "mc alias": "Cấu hình đích MinIO và tạo bucket nếu chưa có. Script dừng khi lỗi hoặc thiếu biến bắt buộc.",
+      "sed ": "Thay tên bucket vào policy mẫu rồi tạo policy thực tế trên máy chủ.",
+      "mc admin user add": "Thiết lập tài khoản dịch vụ Polaris. Kiểm tra liên kết hiện có trước khi gắn policy."
+    }
+  },
+  "infrastructure/minio/policies/lakehouse-polaris.json": {
+    "purpose": "Giới hạn quyền thao tác object của Polaris trong kho lakehouse.",
+    "output": "Policy mẫu để init.sh điền tên bucket và gắn cho tài khoản lưu trữ của Polaris.",
+    "inputs": [
+      [
+        "__MINIO_BUCKET__",
+        "Tên bucket được thay khi khởi tạo."
+      ]
+    ],
+    "steps": {
+      "GetBucketLocation": "Cho phép tra vị trí bucket theo ARN đã chọn.",
+      "ListBucket": "Giới hạn phép liệt kê theo prefix warehouse để khớp vùng lưu bảng.",
+      "s3:GetObject": "Cho phép đọc, ghi, xóa và quản lý các phần upload trong warehouse. Phạm vi đối tượng khác với quyền trên chính bucket."
+    }
+  },
+  "infrastructure/postgres/configure-source-reader.sh": {
+    "purpose": "Thiết lập tài khoản chuyên đọc dữ liệu nguồn cho phân tích.",
+    "output": "Role chỉ được cấp SELECT trên danh sách bảng đã chọn. customer_credentials không nằm trong danh sách cấp quyền.",
+    "inputs": [
+      [
+        "POSTGRES_ECOMMERCE_READER_*",
+        "Thông tin đăng nhập dành cho reader."
+      ],
+      [
+        "PostgreSQL",
+        "Schema nghiệp vụ đã tạo đầy đủ."
+      ]
+    ],
+    "steps": {
+      "set -eu": "Yêu cầu đủ tham số và kết nối với ON_ERROR_STOP để ngăn cấu hình dở dang.",
+      "BEGIN": "Tạo bảng tạm liệt kê các bảng được đọc, kiểm tra đủ 27 bảng trước khi cấp quyền.",
+      "SELECT NOT EXISTS": "Từ chối tái sử dụng role có quyền nâng cao, thành viên role khác hoặc đang sở hữu đối tượng.",
+      "CREATE ROLE": "Tạo hoặc chuẩn hóa role, đặt UTC và mặc định giao dịch chỉ đọc.",
+      "GRANT CONNECT": "Thu hồi quyền rộng trên bảng, sequence và quyền tạo trong public. Chỉ cấp lại quyền sử dụng schema và SELECT cho từng bảng trong danh sách rồi commit."
+    }
+  },
+  "infrastructure/postgres/configure-superset.sh": {
+    "purpose": "Tách tài khoản và database metadata BI khỏi nguồn nghiệp vụ.",
+    "output": "Role và database Superset có chủ sở hữu riêng, sử dụng UTC.",
+    "inputs": [
+      [
+        "SUPERSET_DB_*",
+        "Cấu hình metadata, khác thông tin đăng nhập dashboard."
+      ]
+    ],
+    "steps": {
+      "set -eu": "Yêu cầu mật khẩu và đưa biến kết nối vào psql mà không nhúng trực tiếp trong DDL.",
+      "SELECT :'bi_db'": "Kiểm tra xung đột tên database, tài khoản nguồn, quyền cao và chủ sở hữu hiện tại. Dừng nếu không đủ điều kiện tách biệt.",
+      "CREATE ROLE": "Chỉ tạo role và database còn thiếu, sau đó đặt múi giờ UTC. Lệnh này không đặt lại mật khẩu người dùng web."
+    }
+  },
+  "infrastructure/postgres/init/01-create-multiple-databases.sh": {
+    "purpose": "Khởi tạo database và chủ sở hữu riêng cho từng thành phần khi volume PostgreSQL còn mới.",
+    "output": "Các database nguồn, Polaris, Airflow và schema riêng của Polaris.",
+    "inputs": [
+      [
+        "POSTGRES_USER",
+        "Tài khoản chạy lệnh khởi tạo."
+      ],
+      [
+        "Biến môi trường",
+        "Tên và thông tin đăng nhập riêng từng database."
+      ]
+    ],
+    "steps": {
+      "create_user_and_database()": "Đóng gói thao tác tạo người dùng và database cùng chủ sở hữu. ON_ERROR_STOP ngăn chạy tiếp khi gặp lỗi SQL.",
+      "create_user_and_database \"${POSTGRES_ECOMMERCE_DB": "Gọi lần lượt cho nguồn giao dịch, Polaris rồi Airflow. Các CREATE này dùng cho khởi tạo ban đầu.",
+      "--dbname \"${POLARIS_DB_NAME": "Chuyển sang database Polaris và tạo schema polaris_schema thuộc người dùng tương ứng."
+    }
+  },
+  "infrastructure/superset/Dockerfile": {
+    "purpose": "Bổ sung driver và cấu hình bán lẻ vào image Superset.",
+    "output": "Image BI dùng được PostgreSQL, Trino và mã đồng bộ riêng.",
+    "inputs": [
+      [
+        "requirements.lock",
+        "Danh sách phiên bản và hash đã chốt."
+      ],
+      [
+        "infrastructure/superset",
+        "Cấu hình, trình đồng bộ và logo."
+      ]
+    ],
+    "steps": {
+      "FROM apache": "Chọn phiên bản Superset và quyền cài thư viện trong giai đoạn dựng.",
+      "RUN --mount": "Cài gói vào môi trường Superset với kiểm tra hash và cache khi dựng.",
+      "COPY infrastructure/superset/*.py": "Đưa mã và logo vào ảnh, chỉ ra vị trí cấu hình và chuyển lại người dùng superset trước khi chạy."
+    }
+  },
+  "infrastructure/superset/constraints.txt": {
+    "purpose": "Giới hạn phiên bản phụ thuộc gián tiếp khi biên dịch tệp khóa cho Superset.",
+    "output": "Ràng buộc phiên bản mà uv dùng cùng requirements.in để tạo requirements.lock.",
+    "inputs": [
+      [
+        "Thư viện có sẵn",
+        "Những gói cần tương thích trong môi trường BI."
+      ]
+    ],
+    "steps": {
+      "certifi==": "Cố định thư viện chứng chỉ, mã hóa ký tự và các tiện ích liên quan.",
+      "requests==": "Giữ phiên bản của HTTP client, SQLAlchemy và thành phần hỗ trợ trong phạm vi đã chọn."
+    }
+  },
+  "infrastructure/superset/requirements.in": {
+    "purpose": "Chọn driver mà BI cần ngoài image nền.",
+    "output": "Đầu vào cho quá trình tạo requirements.lock, không phải lệnh cài khi chạy.",
+    "inputs": [
+      [
+        "Trino và PostgreSQL",
+        "Hai hệ cơ sở dữ liệu mà Superset kết nối."
+      ]
+    ],
+    "steps": {
+      "trino[sqlalchemy]": "Nạp tích hợp Trino qua SQLAlchemy để chạy SQL trên lakehouse.",
+      "psycopg2-binary": "Bổ sung driver PostgreSQL cho cơ sở dữ liệu metadata Superset."
+    }
+  },
+  "infrastructure/trino/access-control.properties": {
+    "purpose": "Chọn cách Trino xét quyền truy cập SQL toàn hệ thống.",
+    "output": "Trino đọc chính sách từ access-rules.json.",
+    "inputs": [
+      [
+        "Tệp chính sách",
+        "Đường dẫn được gắn trong container."
+      ]
+    ],
+    "steps": {
+      "access-control.name": "Dùng cơ chế kiểm soát dựa trên tệp.",
+      "security.config-file": "Trỏ tới danh sách quy tắc catalog, schema, bảng và principal."
+    }
+  },
+  "infrastructure/trino/access-rules.json": {
+    "purpose": "Giới hạn câu SQL theo tài khoản Trino, tách truy vấn BI, SQL Lab, dbt và bảo trì.",
+    "output": "Quyết định cấp phép theo catalog, schema, bảng và danh tính. Cần đọc theo thứ tự quy tắc.",
+    "inputs": [
+      [
+        "user",
+        "Tài khoản thực hiện truy vấn."
+      ],
+      [
+        "catalog / schema / table",
+        "Tài nguyên được yêu cầu."
+      ]
+    ],
+    "steps": {
+      "\"catalogs\"": "Cho tài khoản ETL vào catalog ghi. Người xem BI và SQL Lab có phạm vi đọc tách biệt.",
+      "\"schemas\"": "Cho dbt_writer quản lý schema silver và gold trong lakehouse_etl. Quy tắc tiếp theo không cấp quyền sở hữu chung.",
+      "\"tables\"": "Đặt quyền cụ thể theo workload. Chặn analytics_reader đọc trực tiếp các bảng Gold nêu tên trước quy tắc đọc rộng, giới hạn SQL Lab vào hai view đã công bố.",
+      "\"principals\"": "Ghép danh tính được xác thực với tên SQL tương ứng để tránh dùng tên của workload khác."
+    }
+  },
+  "infrastructure/trino/catalog/lakehouse.properties": {
+    "purpose": "Khai báo catalog đọc Iceberg cho báo cáo BI.",
+    "output": "Catalog lakehouse ở chế độ READ_ONLY truy cập cùng warehouse do Polaris quản lý.",
+    "inputs": [
+      [
+        "POLARIS_CLIENT_ID / SECRET",
+        "Danh tính reader xuất bởi start.sh."
+      ],
+      [
+        "POLARIS_REALM",
+        "Phạm vi catalog cần truy cập."
+      ]
+    ],
+    "steps": {
+      "connector.name": "Chọn Iceberg ở chế độ chỉ đọc và tra metadata qua REST của Polaris.",
+      "iceberg.rest-catalog.security": "Dùng OAuth2 với danh tính reader, chọn warehouse và bật cấp thông tin truy cập lưu trữ tạm theo bảng.",
+      "fs.s3.enabled": "Đọc object qua giao thức S3 tại MinIO theo kiểu đường dẫn, dùng vùng cấu hình."
+    }
+  },
+  "infrastructure/trino/catalog/lakehouse_etl.properties": {
+    "purpose": "Tách kết nối dùng để dựng bảng khỏi kết nối đọc báo cáo.",
+    "output": "Catalog lakehouse_etl cho tác vụ ghi. Quyền thực tế còn chịu quy tắc Trino và Polaris.",
+    "inputs": [
+      [
+        "POLARIS_WRITER_CLIENT_ID / SECRET",
+        "Danh tính dành riêng cho tác vụ ghi."
+      ],
+      [
+        "POLARIS_REALM",
+        "Phạm vi Polaris."
+      ]
+    ],
+    "steps": {
+      "connector.name": "Chọn connector Iceberg và ALLOW_ALL tại lớp connector. Quy tắc hệ thống vẫn kiểm tra tài khoản SQL.",
+      "iceberg.rest-catalog.security": "Yêu cầu Polaris cấp quyền theo danh tính writer. Cùng warehouse với catalog đọc nên ghi và đọc cùng bảng vật lý.",
+      "fs.s3.enabled": "Bật hệ tệp S3 và cấu hình đích MinIO để đọc, ghi các tệp Iceberg."
+    }
+  },
+  "infrastructure/trino/config.properties": {
+    "purpose": "Đặt vai trò điều phối, bộ nhớ và cơ chế kết nối của Trino chạy cục bộ.",
+    "output": "Máy chủ có đầu cuối HTTPS, xác thực mật khẩu và cấu hình liên lạc nội bộ.",
+    "inputs": [
+      [
+        "TRINO_INTERNAL_SECRET",
+        "Thông tin dùng chung nội bộ."
+      ],
+      [
+        "server.pem",
+        "Chứng chỉ và khóa của điểm HTTPS."
+      ]
+    ],
+    "steps": {
+      "coordinator=": "Để coordinator cũng thực thi truy vấn trong môi trường một nút. Cấu hình cổng HTTP và dịch vụ khám phá.",
+      "query.max-memory=": "Đặt giới hạn bộ nhớ truy vấn toàn cụm và từng nút.",
+      "http-server.authentication.type": "Chọn xác thực mật khẩu, dùng biến môi trường cho bí mật nội bộ và mở HTTPS trên 8443 với tệp chứng chỉ đã chuẩn bị."
+    }
+  },
+  "infrastructure/trino/password-authenticator.properties": {
+    "purpose": "Chọn nguồn kiểm tra tài khoản SQL trong Trino.",
+    "output": "Bộ xác thực dùng danh sách tài khoản đã chuẩn bị.",
+    "inputs": [
+      [
+        "password.db",
+        "Tệp do bước trino-auth-init cung cấp."
+      ]
+    ],
+    "steps": {
+      "password-authenticator.name": "Chọn bộ xác thực dựa trên tệp.",
+      "file.password-file": "Chỉ định vị trí tệp trong volume của Trino. Phạm vi SQL còn do access-rules.json quyết định."
+    }
+  },
+  "infrastructure/trino/start.sh": {
+    "purpose": "Cấp cho hai catalog Trino các danh tính Polaris khác nhau trước khi khởi động.",
+    "output": "Tiến trình Trino đọc được biến OAuth của nhánh đọc và nhánh ghi.",
+    "inputs": [
+      [
+        "clients.env",
+        "Tệp thông tin dịch vụ do exporter cung cấp ở từng volume."
+      ]
+    ],
+    "steps": {
+      "credential_file=": "Đợi tệp reader có nội dung trong số lần thử giới hạn, báo lỗi nếu chưa sẵn sàng.",
+      ". \"$credential_file\"": "Nạp và kiểm tra cặp thông tin reader trước khi xuất sang tên biến mà catalog lakehouse sử dụng.",
+      ". /run/polaris-writer": "Nạp cặp dành cho writer vào biến riêng của lakehouse_etl rồi dùng exec chuyển quyền điều khiển cho Trino."
+    }
+  },
+  "lakehouse.oltp.sources": {
+    "purpose": "Khai báo hợp đồng trích dữ liệu cho từng bảng từ PostgreSQL vào Staging và Bronze.",
+    "output": "SOURCE_TABLES để DAG sinh task và TABLES_BY_NAME để task tìm đúng đặc tả. Mở từng nút Staging hoặc Bronze trong tệp để xem chiến lược nạp.",
+    "inputs": [
+      [
+        "TableSpec",
+        "Tên bảng, cột thời gian, khóa và danh sách cột được duyệt."
+      ]
+    ],
+    "steps": {
+      "class TableSpec": "Đóng gói cấu hình bất biến. Mặc định full_load=False để bảng đi theo nhánh tăng dần. excluded ghi các cột nguồn đã biết nhưng không trích.",
+      "SOURCE_TABLES =": "Khai báo khách hàng với updated_at và customer_id. Các thay đổi sau khi tạo có thể được đọc lại nhờ con trỏ cập nhật.",
+      "\"categories\",": "Nhóm danh mục, sản phẩm, biến thể, thành phố, cửa hàng dùng full_load=True. Nhân viên giao hàng cũng nạp toàn bộ nhưng bỏ cột phone.",
+      "\"orders\",": "Tách đơn, dòng đơn, thanh toán, tiền hoàn và lịch sử. Đơn dùng updated_at, dòng hàng và lịch sử chỉ đọc theo created_at. Loại tên người nhận, điện thoại và địa chỉ chi tiết khỏi orders.",
+      "\"coupons\",": "Nạp đầy đủ chính sách coupon. Vận đơn, yêu cầu trả, dòng trả và đánh giá dùng mốc cập nhật để bắt những thay đổi trạng thái.",
+      "\"inventory_transactions\",": "Dùng thời điểm tạo cho sổ biến động và chi tiết nhập. Nếu bản ghi chỉ sửa tại chỗ mà không đổi mốc này, trích theo thời gian có thể bỏ qua.",
+      "TABLES_BY_NAME =": "Lập từ điển tra nhanh theo tên để các task nhận cùng một định nghĩa."
+    }
+  },
+  "macro.as_of": {
+    "purpose": "Giữ độ chi tiết thời điểm để loại giao dịch phát sinh sau giờ chốt.",
+    "output": "Biểu thức Trino đọc thời điểm ISO có múi giờ.",
+    "inputs": [
+      [
+        "as_of",
+        "Biến dbt, dự phòng bằng DBT_AS_OF của Airflow."
+      ]
+    ],
+    "steps": {
+      "macro as_of": "Dùng from_iso8601_timestamp để so cả giờ và ngày. Giá trị dự phòng cuối cùng là đầu năm 1970 UTC."
+    }
+  },
+  "macro.business_date": {
+    "purpose": "Tính ngày chốt nghiệp vụ nhất quán cho cả đợt chạy.",
+    "output": "Biểu thức SQL kiểu date theo múi giờ Việt Nam.",
+    "inputs": [
+      [
+        "as_of",
+        "Biến dbt ưu tiên hơn biến môi trường DBT_AS_OF."
+      ]
+    ],
+    "steps": {
+      "macro business_date": "Đọc mốc ISO, đổi sang Asia/Ho_Chi_Minh trước khi cắt phần ngày. Nếu thiếu cả hai mốc thì lấy đầu năm 1970 UTC."
+    }
+  },
+  "macro.floor_allocate": {
+    "purpose": "Tính phần tiền lũy kế đã làm tròn xuống cho các khoản VND không âm.",
+    "output": "Biểu thức bigint. Lấy hiệu hai lũy kế liên tiếp để tính phần của từng dòng mà vẫn giữ tổng.",
+    "inputs": [
+      [
+        "amount",
+        "Tổng tiền cần chia."
+      ],
+      [
+        "running",
+        "Trọng số lũy kế tới dòng đang xét."
+      ],
+      [
+        "total",
+        "Tổng trọng số của nhóm."
+      ]
+    ],
+    "steps": {
+      "macro floor_allocate": "Nhân số tiền với trọng số lũy kế bằng decimal(38,0), tránh phép nhân bằng số thực.",
+      "- mod(": "Trừ phần dư trước khi chia để lấy phần nguyên. Dùng mẫu tối thiểu 1 để tránh chia cho 0, còn điều kiện hợp lệ của trọng số do model gọi kiểm soát."
+    }
+  },
+  "macro.generate_schema_name": {
+    "purpose": "Đặt model vào đúng schema mà Trino và Superset cùng dùng.",
+    "output": "Tên schema đã loại khoảng trắng, mặc định gold.",
+    "inputs": [
+      [
+        "custom_schema_name",
+        "Tên schema trong cấu hình model hoặc thư mục."
+      ],
+      [
+        "node",
+        "Đối tượng dbt truyền theo chữ ký chuẩn, thân macro không đọc."
+      ]
+    ],
+    "steps": {
+      "macro generate_schema_name": "Ưu tiên schema khai báo, ví dụ silver. Nếu thiếu, dùng gold trực tiếp và không ghép tiền tố của target."
+    }
+  },
+  "macro.in_changed": {
+    "purpose": "Dùng cùng một câu SQL cho cả dựng mới và cập nhật theo khóa.",
+    "output": "Điều kiện lọc SQL có thể đặt trực tiếp trong WHERE.",
+    "inputs": [
+      [
+        "column",
+        "Biểu thức khóa của dòng nguồn."
+      ],
+      [
+        "changed",
+        "CTE của model gọi phải có cột key khi chạy tăng dần."
+      ]
+    ],
+    "steps": {
+      "macro in_changed": "Khi cập nhật, chỉ nhận khóa có trong changed. Lần đầu hoặc full refresh trả true nên không cần khai báo CTE này."
+    }
+  },
+  "macro.latest": {
+    "purpose": "Tổng hợp thời điểm cập nhật khi một dòng đích phụ thuộc nhiều bảng.",
+    "output": "Biểu thức SQL lấy thời điểm nạp muộn nhất của dòng.",
+    "inputs": [
+      [
+        "varargs",
+        "Các biểu thức thời gian truyền theo thứ tự từ model."
+      ]
+    ],
+    "steps": {
+      "macro latest": "Sinh một coalesce cho mỗi cột để cột NULL do LEFT JOIN không làm mất mốc còn lại, rồi dùng greatest lấy giá trị lớn nhất."
+    }
+  },
+  "macro.live": {
+    "purpose": "Đọc các bản ghi còn hiệu lực của một model có cơ chế xóa mềm.",
+    "output": "Truy vấn con có thể sử dụng trong FROM hoặc JOIN.",
+    "inputs": [
+      [
+        "model",
+        "Tên model dbt có cột _is_deleted."
+      ]
+    ],
+    "steps": {
+      "macro live": "ref xác định quan hệ và khai báo phụ thuộc. WHERE NOT _is_deleted loại bản ghi đã xóa khỏi phép tính nhưng vẫn giữ nó trong bảng nguồn."
+    }
+  },
+  "macro.publish_gold": {
+    "purpose": "Công bố các snapshot đã kiểm tra cho BI qua một mã kỳ dùng chung.",
+    "output": "Các view gold.bi_* và bảng gold._bi_publication. Nếu dừng giữa vòng lặp, view đã thay có thể rỗng trong khi view cũ còn phục vụ kỳ trước.",
+    "inputs": [
+      [
+        "graph.nodes",
+        "Model có tag oltp và tên mart hoặc thuộc danh sách đầu vào BI."
+      ],
+      [
+        "invocation_id",
+        "Mã duy nhất của lần chạy dbt."
+      ],
+      [
+        "target.database",
+        "Catalog ghi Gold, chứa bảng Iceberg và metadata snapshot."
+      ]
+    ],
+    "steps": {
+      "macro publish_gold": "Xác định tên bảng điều khiển, mã kỳ và bốn bảng đầu vào ngoài mart mà BI cần đọc.",
+      "CREATE TABLE IF NOT EXISTS": "Tạo bảng điều khiển rỗng nếu đây là lần đầu. View sẽ đối chiếu mã kỳ với bảng này.",
+      "for node": "Duyệt model theo alias, lọc mart và bốn đầu vào. Đọc snapshot_id của nhánh main riêng cho từng bảng.",
+      "set view_sql": "Tạo view SECURITY DEFINER ghim FOR VERSION AS OF. Nếu không có snapshot thì điều kiện false chặn dữ liệu. Bốn đầu vào loại thêm dòng xóa mềm.",
+      "SELECT 1 FROM": "Buộc mã kỳ trong view khớp với bảng điều khiển. Thay lần lượt từng view, nên cả nhóm không được thay trong một giao dịch duy nhất.",
+      "set publish_sql": "Sau vòng lặp mới thay bảng điều khiển với mã kỳ, ngày nghiệp vụ và thời điểm xác nhận. Khi mã khớp, các view đủ điều kiện trả dữ liệu.",
+      "do run_query(publish_sql)": "Thực thi lệnh đổi kỳ rồi ghi GOLD_PUBLISHED để tra lại lần công bố."
+    }
+  },
+  "macro.purge_deleted": {
+    "purpose": "Xóa vật lý các dòng đã đánh dấu sau khi phía sử dụng đã nhận biết thay đổi.",
+    "output": "Các bảng được chọn mất dòng có _is_deleted. DAG còn bước riêng dọn Bronze sau macro.",
+    "inputs": [
+      [
+        "graph.nodes",
+        "Model có tag oltp hoặc silver và cột cờ xóa phù hợp."
+      ]
+    ],
+    "steps": {
+      "macro purge_deleted": "Đi từ Gold xuống Silver. Trong Gold chỉ chọn dim và fact, loại dim_date và bỏ qua mart.",
+      "set relation": "Dùng đúng catalog, schema và alias của model. Chỉ xóa dòng đã gắn cờ rồi ghi tên bảng vào log. Chạy quá sớm có thể làm mất tín hiệu cần để cập nhật tầng sau."
+    }
+  },
+  "macro.vn_date": {
+    "purpose": "Quy sự kiện về ngày kinh doanh tại Việt Nam.",
+    "output": "Giá trị SQL kiểu date.",
+    "inputs": [
+      [
+        "column",
+        "Biểu thức thời gian, có thể là kết quả của greatest hoặc coalesce."
+      ]
+    ],
+    "steps": {
+      "macro vn_date": "Chuyển sang giờ Việt Nam rồi mới cắt ngày. Ví dụ 18 giờ UTC thuộc 1 giờ sáng ngày hôm sau ở Việt Nam."
+    }
+  },
+  "macro.vn_hour": {
+    "purpose": "Xếp giao dịch vào khung giờ địa phương của cửa hàng.",
+    "output": "Số giờ từ 0 đến 23 khi có thời điểm.",
+    "inputs": [
+      [
+        "column",
+        "Biểu thức thời gian của sự kiện."
+      ]
+    ],
+    "steps": {
+      "macro vn_hour": "Dùng at_timezone trước khi lấy hour để thống kê ca bán POS theo giờ Việt Nam."
+    }
+  },
+  "macro.watermark": {
+    "purpose": "Tạo mốc phát hiện thay đổi khi cập nhật fact.",
+    "output": "Biểu thức SQL trả timestamp có múi giờ, mặc định đầu năm 1970 nếu bảng đích rỗng.",
+    "inputs": [
+      [
+        "this",
+        "Quan hệ dbt đang được dựng ở lần tăng dần."
+      ]
+    ],
+    "steps": {
+      "macro watermark": "Lấy max(_ingested_at) trên đích để so với thời điểm nạp ở nguồn. Dòng đến sau nhưng có mốc bằng hoặc nhỏ hơn mốc này sẽ không qua điều kiện lớn hơn."
+    }
+  },
+  "platform_app.api.db.session": {
+    "purpose": "Cấp kết nối SQLAlchemy cho các giao dịch của API.",
+    "output": "SessionLocal tạo phiên không tự flush trước truy vấn và không làm hết hạn thuộc tính sau commit.",
+    "inputs": [
+      [
+        "API_DATABASE_URL",
+        "Chuỗi kết nối nguồn do Settings cung cấp."
+      ]
+    ],
+    "steps": {
+      "settings =": "Đọc cấu hình và từ chối backend khác PostgreSQL để bảo đảm hành vi của schema nguồn.",
+      "engine =": "Chọn READ COMMITTED, kiểm tra kết nối trước khi dùng, tái tạo kết nối cũ và cố định UTC cùng schema public.",
+      "SessionLocal =": "Tạo bộ sinh session để dependency cung cấp một phiên cho thao tác. Lưu giao dịch được quyết định ở tầng gọi."
+    }
+  },
+  "platform_app.api.main": {
+    "purpose": "Ghép ứng dụng HTTP từ các nhóm API, cấu hình và xử lý lỗi dùng chung.",
+    "output": "Đối tượng app do Uvicorn phục vụ trên cổng cấu hình trong start.sh.",
+    "inputs": [
+      [
+        "Settings",
+        "Thông tin dịch vụ, quyền hiển thị tài liệu và origin."
+      ],
+      [
+        "Router",
+        "Endpoint ứng dụng và endpoint nội bộ."
+      ]
+    ],
+    "steps": {
+      "settings =": "Đọc cấu hình và khởi tạo log kèm tên, phiên bản dịch vụ.",
+      "app = FastAPI(": "Tạo ứng dụng, điều khiển /docs bằng cấu hình và tắt trang ReDoc.",
+      "app.add_middleware(Request": "Cấp ngữ cảnh yêu cầu và khai báo CORS cho các origin, phương thức và header được cho phép.",
+      "register_exception_handlers(app)": "Dùng chung cách chuyển ngoại lệ thành phản hồi HTTP rồi gắn cả router thông thường và router nội bộ."
+    }
+  },
+  "platform_app.api.routes.router": {
+    "purpose": "Ghép các đường dẫn vào đúng nhóm công khai, quản trị và nội bộ.",
+    "output": "api_router và internal_router được đăng ký với ứng dụng trong main.py.",
+    "inputs": [
+      [
+        "APIRouter",
+        "Router do từng module nghiệp vụ khai báo."
+      ]
+    ],
+    "steps": {
+      "from fastapi": "Import theo bí danh để phân biệt router khách hàng và quản trị có cùng tên.",
+      "api_router =": "Đăng ký health và quản trị truy cập ở cấp ngoài.",
+      "v1_router =": "Thêm tiền tố /api/v1 cho các nhóm giao dịch từ tài khoản, sản phẩm đến đơn, hậu mãi và POS.",
+      "internal_router =": "Đặt thao tác nội bộ của đơn dưới /internal/v1. Quyền gọi còn được kiểm tra ở từng endpoint."
+    }
+  },
+  "pyproject.toml": {
+    "purpose": "Quản lý workspace Python chung cho ba thành phần.",
+    "output": "Cấu hình uv, chuẩn lint và nhóm phụ thuộc phân tích cho notebook.",
+    "inputs": [
+      [
+        "uv",
+        "Trình quản lý workspace và phiên bản môi trường."
+      ]
+    ],
+    "steps": {
+      "[project]": "Đặt dải Python 3.11 và khai báo gốc workspace không phải gói cần cài.",
+      "[tool.uv.workspace]": "Ghép generator, airflow và platform-app để giải phụ thuộc chung nhưng chạy theo từng package.",
+      "[tool.ruff]": "Chọn phiên bản Python đích, độ dài dòng và các nhóm quy tắc lint.",
+      "[dependency-groups]": "Tách thư viện notebook, phân tích số và đồ thị khỏi phụ thuộc cần cho dịch vụ."
+    }
+  },
+  "retail": {
+    "purpose": "Định nghĩa dataset, KPI, bộ lọc, quyền và bố cục của các dashboard bán lẻ.",
+    "output": "Từ điển DATASETS và DASHBOARDS để sync_dashboard dựng tài nguyên Superset.",
+    "inputs": [
+      [
+        "BI views",
+        "Quan hệ đã công bố và dữ liệu vận hành."
+      ],
+      [
+        "SUPERSET_HISTORY_END",
+        "Mốc tùy chọn để giới hạn kỳ dữ liệu kinh doanh."
+      ]
+    ],
+    "steps": {
+      "SNAPSHOT_DATASETS =": "Phân biệt chỉ số chốt tại ngày với số đo có thể cộng theo khoảng. Đặt quy ước đơn vị triệu đồng và quy tắc đặt nhãn.",
+      "class FilterSpec": "Mô tả bộ lọc, câu SQL và cấu trúc dashboard. DashboardSpec duyệt được cả hàng thông thường lẫn biểu đồ trong tab.",
+      "def sums": "Tạo biểu thức tổng, tỷ lệ và giới hạn lịch sử. Cần kiểm tra mẫu số rỗng và cách cắt ngày trước khi so số liệu.",
+      "def _inventory_source": "Xác định nguồn tồn kho, cách đổi đơn vị và truy vấn tình trạng vận hành Bronze, Gold.",
+      "def dataset(": "Đặt cột thời gian là DATE và tạo câu SELECT từ các cột đã khai báo. Nếu không chỉ định nguồn riêng thì dùng quan hệ bi_mart_* đã công bố.",
+      "DATASETS = {": "Lấy định nghĩa bán hàng gốc, thêm nhãn điểm bán, giữ cột ngày và chỉ số phù hợp với từng dataset.",
+      "order_status =": "Đưa số đơn theo trạng thái vào orders. Với sales, thêm tháng doanh thu và số đơn ghi nhận. Với products, tách phần hoàn để tính doanh thu thuần và biên gộp.",
+      "DATASETS.update(": "Mở rộng phân tích sản phẩm và tách lãi gộp thành các phần có dấu cộng hoặc trừ để vẽ cầu nối lợi nhuận.",
+      "refunds=dataset(": "Hoàn tiền, hủy và trả hàng có trục ngày khác nhau. Hủy được phân nhóm theo lý do, còn trả hàng dùng ngày khách yêu cầu.",
+      "delivery=dataset(": "Dùng số vận đơn ở từng trạng thái để tính tỷ lệ giao. Tồn đọng lại được chia theo thời gian đã chờ và công đoạn.",
+      "inventory=dataset(": "Đọc số dư tại thời điểm chụp và nhận biết các SKU thiếu hàng. Phân biệt giá trị tồn với tỷ lệ hết hàng.",
+      "pos=dataset(": "Tổng hợp doanh số tại quầy theo thời điểm bán, địa điểm và nhân viên.",
+      "cohort=dataset(": "Dùng số khách hoạt động ở tháng đầu làm quy mô gốc để tính tỷ lệ hoạt động. Dataset khách hàng xác định tỷ lệ mua lặp lại riêng.",
+      "coupons=dataset(": "Phân biệt mức giảm trên đơn ghi nhận với đơn hủy, sau đó tạo chỉ tiêu đánh giá theo điểm và tình trạng giao.",
+      "store_pos=dataset(": "Tạo ba dataset có store_key để Superset áp dụng bộ lọc theo chi nhánh cho POS, số dư và tình trạng tồn.",
+      "lakehouse_layers=dataset(": "Chuẩn bị dữ liệu theo dõi nền tảng từ danh mục bảng, tình trạng Bronze và lịch sử snapshot Gold.",
+      "gold_publication=dataset(": "Đọc ngày nghiệp vụ và verified_at của kỳ công bố, quy về giờ Việt Nam và đánh dấu trễ khi ngày nghiệp vụ trước hôm qua.",
+      "DATASETS = {name: replace": "Đổi định dạng hiển thị tiền sang triệu đồng. Khi cấu hình ngày cuối lịch sử, giới hạn các dataset ngoài nhóm vận hành nền tảng.",
+      "STORE_SCOPED_DATASETS =": "Chọn tập cần lọc theo chi nhánh. DASHBOARD_ROLES xác định ai được mở từng dashboard, ví dụ bi_sales_manager xem sales và pos.",
+      "def chart(": "Định nghĩa các hàm tạo biểu đồ và thẻ kỳ công bố để tái sử dụng cấu hình trình bày.",
+      "DASHBOARDS = {": "Dashboard bán hàng tách chỉ số đơn theo ngày đặt và doanh thu theo ngày ghi nhận. Kênh, điểm bán và danh mục có phạm vi lọc khác nhau.",
+      "\"executive\": DashboardSpec": "Tổng quan điều hành đặt các thẻ so sánh tháng cạnh xu hướng. Chỉ số doanh thu, giao hàng và tồn kho dùng mốc ngày của từng nghiệp vụ.",
+      "\"operations\": DashboardSpec": "Vận hành đơn hàng theo dõi giao vận, đơn đang chờ, hủy và đổi trả. Đọc trục thời gian của từng biểu đồ trước khi so sánh.",
+      "\"inventory\": DashboardSpec": "Màn hình tồn kho dùng số liệu chốt theo SKU và điểm lưu. Phân tích hàng đã hết hoặc chỉ còn đủ bán trong thời gian ngắn.",
+      "\"my_store\": DashboardSpec": "Dashboard cửa hàng dùng các dataset theo store_key. Bộ lọc RLS gắn ở bước đồng bộ quyền mới quyết định người xem thấy chi nhánh nào.",
+      "\"pos\": DashboardSpec": "Tách doanh thu POS theo cửa hàng, tháng, giờ địa phương và nhân viên để so sánh hoạt động tại quầy.",
+      "\"customers\": DashboardSpec": "Các tab khách hàng và marketing nhóm cohort theo tháng mua đầu, tách hiệu quả mã giảm giá và phân bố đánh giá.",
+      "\"platform_ops\": DashboardSpec": "Báo cáo quản trị nền tảng về số bảng từng tầng, dòng xóa mềm Bronze, độ mới và snapshot Gold.",
+      "def _with_publication": "Chèn dòng hiển thị kỳ Gold vào đầu các dashboard nghiệp vụ và bổ sung ngày chốt lịch sử nếu có. Riêng platform_ops giữ nguyên."
+    }
+  },
+  "services/platform-app/Dockerfile": {
+    "purpose": "Đóng gói ứng dụng giao dịch và giao diện Streamlit trong cùng image.",
+    "output": "Container dùng start.sh để chạy API và Console trên hai cổng riêng.",
+    "inputs": [
+      [
+        "uv.lock",
+        "Phiên bản phụ thuộc của workspace."
+      ],
+      [
+        "src và database",
+        "Mã dịch vụ và tài nguyên khởi tạo dữ liệu."
+      ]
+    ],
+    "steps": {
+      "FROM cgr": "Lấy công cụ mc qua giai đoạn trung gian. Dùng Python slim làm ảnh chạy và chép uv.",
+      "ENV PYTHONDONT": "Đặt môi trường Python, vị trí virtualenv và đường dẫn dữ liệu kịch bản.",
+      "COPY pyproject": "Chép trước các tệp khai báo workspace, cài phụ thuộc của platform-app để tận dụng cache khi chỉ đổi mã.",
+      "COPY services/platform-app/src": "Chép mã, schema và script. Cài lại đúng gói ứng dụng ở chế độ không editable, kiểm tra khóa phụ thuộc.",
+      "EXPOSE": "Khai báo cổng 8000 và 8501, đặt lệnh mặc định chạy script khởi động."
+    }
+  },
+  "services/platform-app/pyproject.toml": {
+    "purpose": "Định nghĩa gói cung cấp API, Console và công cụ khởi tạo.",
+    "output": "Package platform-app có lệnh khởi động Streamlit. FastAPI do Uvicorn khởi động riêng.",
+    "inputs": [
+      [
+        "Python 3.11",
+        "Dải phiên bản tương thích của dịch vụ."
+      ]
+    ],
+    "steps": {
+      "[build-system]": "Đặt backend dựng gói và tên package dùng trong uv.",
+      "dependencies =": "Cố định thư viện giao diện, máy chủ, xác thực, ORM và client HTTP để các module dùng cùng phiên bản.",
+      "[project.scripts]": "Đăng ký lệnh platform-app trỏ tới launcher của Console và tìm module trong src."
+    }
+  },
+  "services/platform-app/start.sh": {
+    "purpose": "Quản lý vòng đời FastAPI và Console trong một container.",
+    "output": "Khi một tiến trình kết thúc, script dừng tiến trình còn lại và chuyển mã thoát ra ngoài.",
+    "inputs": [
+      [
+        "Uvicorn",
+        "Máy chủ API."
+      ],
+      [
+        "platform-app",
+        "Lệnh Console từ pyproject.toml."
+      ]
+    ],
+    "steps": {
+      "trap ": "Đăng ký xử lý khi thoát, TERM và INT để thu dọn tiến trình con.",
+      "uvicorn ": "Chạy API nền ở cổng 8000 và giữ PID. Khởi chạy Console cổng 8501 độc lập.",
+      "set +e": "Đợi tiến trình đầu tiên kết thúc, lấy mã thoát rồi để trap dọn phần còn lại."
+    }
+  },
+  "superset_config": {
+    "purpose": "Cấu hình Superset cho metadata, phân quyền dashboard và giao diện báo cáo.",
+    "output": "Cấu hình được Superset nạp lúc khởi động, gồm kết nối PostgreSQL và cờ DASHBOARD_RBAC.",
+    "inputs": [
+      [
+        "SUPERSET_SECRET_KEY",
+        "Khóa ứng dụng đọc từ môi trường."
+      ],
+      [
+        "SUPERSET_DB_*",
+        "Các tham số cho database metadata."
+      ]
+    ],
+    "steps": {
+      "SECRET_KEY =": "Kiểm tra chiều dài khóa bí mật và mật khẩu database trước khi tạo kết nối.",
+      "SQLALCHEMY_DATABASE_URI =": "Tạo URL PostgreSQL lưu metadata Superset. Kết nối Trino cho dữ liệu báo cáo được quản lý riêng.",
+      "WTF_CSRF_ENABLED": "Bật bảo vệ CSRF và đặt chính sách cookie, HTTPS cùng tùy chọn khi chạy sau proxy.",
+      "FEATURE_FLAGS =": "Bật DASHBOARD_RBAC để giới hạn dashboard theo role. Bộ lọc dòng theo chi nhánh được cấu hình trong access_sync.py.",
+      "CACHE_CONFIG =": "Đặt cache, giới hạn số dòng và thời gian phản hồi. Tên ứng dụng và bảng màu nằm ở phần còn lại.",
+      "THEME_DEFAULT =": "Thiết lập màu, kiểu trình bày và các dải màu cho biểu đồ."
+    }
+  },
+  "tools/codegraph/explorer.js": {
+    "purpose": "Tạo các màn hình học hệ thống, tra cứu dữ liệu và phân tích ảnh hưởng trong Atlas.",
+    "output": "Giao diện ngoại tuyến điều hướng qua URL và mở đúng đối tượng ở trình đọc mã.",
+    "inputs": [
+      [
+        "graph.atlas",
+        "Metadata do Python trích và các hướng dẫn từ study.js."
+      ],
+      [
+        "location.hash",
+        "Trang và đối tượng được chọn trong URL."
+      ]
+    ],
+    "steps": {
+      "const {catalog": "Khai báo menu, đường dẫn và các hàm tạo thành phần hiển thị.",
+      "function studyPage": "Ghép lộ trình học và tình huống phục hồi với các nút có mã nguồn.",
+      "function dependencyMap": "Phân biệt cạnh phụ thuộc và hướng duyệt để lần từ một thay đổi đến nơi có thể bị ảnh hưởng.",
+      "function walk(": "Duyệt theo từng lớp quan hệ, giữ nút cha đã gặp để lần lại đường đi và tránh duyệt vòng.",
+      "function family(": "Nhóm các loại nút, tên rút gọn và thông tin hiển thị để phân biệt API, bảng, phép kiểm tra và dashboard.",
+      "function buildImpactGraph": "Gom các đối tượng bị tác động, bố trí và tạo bảng chi tiết tương ứng.",
+      "function computeImpactLayout": "Đặt nút theo khoảng cách tới điểm bắt đầu để phân biệt phụ thuộc trực tiếp với các bước xa hơn.",
+      "function impactInspectorHtml": "Dựng thông tin của đối tượng được chọn, đường dẫn từ nguồn thay đổi và các thành phần nhận ảnh hưởng tiếp theo.",
+      "function inspect(": "Chuẩn bị phần chọn đối tượng đầu và bố cục vùng xem phạm vi ảnh hưởng.",
+      "function mountImpact": "Gắn sự kiện chọn, tìm kiếm, kéo và phóng trên sơ đồ ảnh hưởng.",
+      "const fitView=": "Căn sơ đồ theo vùng nhìn, phóng quanh con trỏ và đổi kiểu các nút khi thay đổi lựa chọn.",
+      "const updateEdgesFor=": "Tính lại đường nối và trạng thái bộ lọc theo các nút đang hiển thị.",
+      "const rebuild=(resetLayout=false,shouldFit=false)=>{": "Tính lại đồ thị ảnh hưởng, vẽ nút và liên kết, giữ lựa chọn khi người đọc đổi bộ lọc.",
+      "const endResize=()=>{if(!resizing)": "Xử lý kéo cạnh bảng chi tiết, di chuyển nút, kéo khung và thu phóng trong vùng sơ đồ.",
+      "const renderSearch=": "Tìm đối tượng theo nhãn, điều hướng tới kết quả và thu dọn các trình xử lý sự kiện khi chuyển trang.",
+      "const columnNotes=": "Ghép nghĩa cột với ngữ cảnh của bảng và biểu thức SQL để dùng trong danh mục.",
+      "function quality": "Tổng hợp các phép kiểm tra theo bảng và loại vi phạm, rồi gắn bộ lọc để tra cứu.",
+      "function mountQuality": "Kết nối bộ chọn tầng, bảng, quy tắc và chuỗi tìm kiếm với danh sách kiểm tra.",
+      "const kpiCategories": "Đặt ngữ cảnh nghiệp vụ, ngày tính, công thức và trường hợp cần lưu ý cho từng KPI.",
+      "const kpiGuide=": "Ghi rõ doanh thu, giá vốn, lãi và phần hoàn ở cấp đơn hay sản phẩm. Cần xác định ngày nghiệp vụ và đơn vị trước khi đối chiếu.",
+      "'orders.orders':": "Phân biệt các chỉ số theo trạng thái đơn, giao dịch tại quầy và doanh thu được lọc theo một cửa hàng.",
+      "'delivery.on_time_rate':": "Giải thích mẫu số của tỷ lệ giao đúng hạn và cách phân nhóm đơn tồn đọng theo số ngày chờ.",
+      "'inventory.stock_value_vnd':": "Tách giá trị số dư, số SKU hết hàng, số SKU cần bổ sung và tỷ lệ ở từng cấp cửa hàng.",
+      "'cohort.retention_rate':": "Giải thích quy mô cohort, tỷ lệ mua lại, số đơn dùng coupon và phần giảm giá được ghi nhận hoặc bị hủy.",
+      "'returns.quantity':": "Gom hướng dẫn về lượng hàng yêu cầu trả và phân bố điểm đánh giá từ một tới năm sao.",
+      "'lakehouse_layers.table_count':": "Đặt chỉ số nền tảng cạnh các chỉ số kinh doanh. Số bảng, dòng xóa mềm và snapshot cho biết trạng thái kỹ thuật khác nhau.",
+      "function kpiCategoryOf": "Ánh xạ chỉ số vào nhóm và tạo danh sách điều hướng có thể tìm kiếm.",
+      "function kpi(page": "Kết nối danh sách chỉ số với model, biểu đồ và hướng dẫn kỹ thuật.",
+      "function health": "Đếm độ phủ và kiểm tra liên kết từ dữ liệu đã dựng.",
+      "const canvasLayers": "Mô tả các tầng dữ liệu, cách biểu diễn bảng, lược đồ sao và các nhóm nghiệp vụ.",
+      "function goldColType": "Suy kiểu của cột Gold và rút gọn kiểu SQL để hiển thị vừa trong hộp bảng.",
+      "function umlTableSpec": "Chọn các cột, khóa và dòng bị thu gọn cho từng bảng trước khi tính chiều cao hộp trên sơ đồ.",
+      "function canvasLayerOf": "Xác định tầng dữ liệu, nhãn và phần mô tả cho từng loại nút.",
+      "function buildCanvasModel": "Tạo đồ thị dữ liệu và dẫn xuất tập nút, cạnh cần vẽ theo góc nhìn đang chọn.",
+      "function activeCanvasGraph": "Lọc nút và cạnh ứng với góc nhìn hiện tại, sau đó lấy đường nguồn và nơi sử dụng theo nút được chọn.",
+      "function computeCanvasLayout": "Tính vị trí và đường nối, xử lý vùng trống cho nhãn để đọc sơ đồ dễ hơn.",
+      "function orthoPath": "Dựng đường nối theo các đoạn vuông góc, chuẩn bị tính điểm vào và ra của liên kết UML.",
+      "function computeUmlEdges": "Tính lộ trình cạnh giữa các bảng để đường nối thể hiện quan hệ mà tránh che nội dung hộp.",
+      "function computeCanvasEdges": "Tính hình học cho các cạnh của sơ đồ dữ liệu theo vị trí nút và tầng.",
+      "function resolveLabelBoxes": "Điều chỉnh vị trí nhãn và đồng bộ vùng vẽ SVG với tọa độ hiện tại của khung.",
+      "function canvasInspectorHtml": "Hiện thông tin chi tiết, quan hệ và các liên kết về mã nguồn của nút được chọn.",
+      "function canvasPage": "Dựng khung danh mục, bộ chọn góc nhìn, tìm kiếm và bảng chi tiết trước khi gắn sự kiện.",
+      "function mountCanvas": "Khởi tạo trạng thái tương tác, quản lý tỷ lệ thu phóng và căn sơ đồ vào vùng nhìn.",
+      "const updateInspector=": "Khi đổi lựa chọn, cập nhật bảng bên cạnh và làm nổi quan hệ với đối tượng đang xét.",
+      "const updateEdgesFor=()=>": "Chọn cách tính đường nối UML hoặc sơ đồ dữ liệu rồi cập nhật tọa độ và nút lọc mỗi khi các hộp thay đổi vị trí.",
+      "const rebuild=": "Dựng lại sơ đồ từ dữ liệu đã lọc, tạo hộp bảng, cạnh và nhãn theo bố cục hiện hành.",
+      "const endResize=": "Giữ đồng bộ kích thước bảng chi tiết và phản hồi thao tác kéo, thả hoặc phóng của người dùng.",
+      "const jumpTo=": "Đi tới kết quả tìm kiếm, xử lý phím tắt và tháo các trình xử lý khi rời trang.",
+      "function showPage": "Đọc hash, dọn sự kiện của trang cũ và gắn trang mới. Đường dẫn cũ lineage chuyển đến catalog."
+    }
+  },
+  "tools/codegraph/study.js": {
+    "purpose": "Gắn câu chuyện nghiệp vụ vào đúng định danh mã nguồn của Code Atlas.",
+    "output": "Nội dung kiến trúc, kịch bản, tình huống lỗi và quy tắc mà explorer.js trình bày.",
+    "inputs": [
+      [
+        "Khóa nút",
+        "Định danh hàm, bảng, macro và model trong graph."
+      ]
+    ],
+    "steps": {
+      "const dag =": "Chuẩn hóa đường dẫn cho DAG, Silver, Gold, API và test để các bước có thể mở mã.",
+      "const architecture =": "Sắp thứ tự đọc theo dữ liệu, điều phối hoặc phân quyền.",
+      "const businesses =": "Nối các tệp theo từng nghiệp vụ từ giao dịch đến số liệu báo cáo.",
+      "const failures =": "Mô tả cách nhận biết sự cố, phạm vi ảnh hưởng và điều kiện kiểm tra sau phục hồi.",
+      "const ruleText =": "Gắn loại chất lượng và điều kiện vi phạm vào tên kiểm tra."
+    }
+  },
+  "tools/codegraph/template.html": {
+    "purpose": "Ghép giao diện, dữ liệu và JavaScript thành trang Code Atlas đọc ngoại tuyến.",
+    "output": "Trang HTML tự chứa, có tìm kiếm, lộ trình, sơ đồ và mã được tô sáng theo từng bước.",
+    "inputs": [
+      [
+        "GRAPH",
+        "Biểu đồ, nội dung tệp, quan hệ và hướng dẫn do build.py chèn."
+      ],
+      [
+        "EXPLORER",
+        "Hai script giao diện được nhúng khi dựng."
+      ]
+    ],
+    "steps": {
+      "<!doctype html>": "Khai báo tiếng Việt, chính sách nội dung và các quy tắc hiển thị chung.",
+      "#map{": "Định dạng nút trung tâm, nơi sử dụng và phần mã có số dòng đi kèm lời giải thích.",
+      "#menu{": "Bố trí các thành phần menu, trang học, danh mục và vùng tương tác phù hợp kích thước màn hình.",
+      "#study.canvas-mode{": "Dành vùng hiển thị riêng cho sơ đồ dữ liệu, bố trí thanh lọc và vùng tìm kiếm.",
+      ".cv-node-top{": "Trình bày các thành phần trong hộp bảng, phần điều khiển khung và bảng chi tiết quan hệ.",
+      ".kpi-layout{": "Bố trí danh sách KPI, trang chi tiết, các bộ lọc chất lượng và đường ảnh hưởng.",
+      "@media(min-width:781px){": "Trên màn hình rộng cho phép thu gọn thanh bên. Trên màn hình nhỏ chuyển menu thành vùng cuộn.",
+      "<aside>": "Tạo điều hướng, khu vực tìm kiếm, lộ trình và hai phần giải thích với mã nguồn.",
+      "const graph=": "Nhận dữ liệu được chèn khi build. Lập chỉ mục theo tệp và hai hướng tham chiếu trước khi điều hướng.",
+      "const fileGroups=": "Xếp mỗi đường dẫn vào nhóm có tiền tố khớp đầu tiên, rồi liên kết các bộ chọn khu vực, tệp và phần tử trong tệp.",
+      "function search()": "Ưu tiên tên, rồi đến nội dung giải thích và tùy chọn tìm trong mã nguồn. go ghi trạng thái lên URL để có thể quay lại.",
+      "function trace()": "Tìm đường đi ngắn theo tham chiếu rồi vẽ những quan hệ trực tiếp với nút đang đọc.",
+      "function selectSource": "Tìm bước chứa dòng được chọn, đồng bộ đoạn tô sáng với lời giải thích và vị trí cuộn.",
+      "function sourceGuide": "Hiển thị mục đích, đầu vào, các bước và đầu ra. Mỗi bước mở được mã và có thể dẫn tới lớp hoặc hàm con tại cùng vị trí.",
+      "function readingPath": "Giữ lộ trình đang đọc nếu phù hợp, tìm lộ trình chứa mục đang xem hoặc ẩn các bước không liên quan.",
+      "function render()": "Chọn trang học hay trình đọc theo URL. Tạo lại hướng dẫn, liên kết và sự kiện theo đối tượng đang mở.",
+      "const sideEl=": "Ghi nhớ lựa chọn ghim menu, nạp các trang khám phá và dựng trạng thái ban đầu."
+    }
+  }
+}
