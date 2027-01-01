@@ -1872,7 +1872,7 @@
     "steps": {
       "html =": "Đọc dữ liệu trong trang ngoại tuyến rồi đối chiếu với nội dung hiện tại của các tệp nguồn.",
       "definitions =": "Đếm các lớp và hàm Python để kiểm tra sơ đồ đã ghi nhận đủ định nghĩa.",
-      "purposes =": "Đối chiếu danh sách hàm, nội dung tệp và ghi chú các khối cấu hình với bản HTML.",
+      "purposes =": "Đối chiếu danh sách hàm, nội dung tệp và ghi chú các khối cấu hình với bản HTML. Kiểm tra lời giải thích và công thức khớp đúng ô hoặc đề mục của notebook.",
       "for key, node in nodes.items()": "Kiểm tra mục đích, đầu vào, đầu ra và phạm vi từng bước của mọi thành phần. Chỉ tệp đánh dấu gói rỗng mới không có bước đọc.",
       "extract =": "Kiểm tra các trường hợp dễ sai như đoạn đọc bù và những tham số hàm con lấy từ hàm ngoài.",
       "paths =": "Lần theo các luồng mẫu và kiểm tra quan hệ giữa API, tác vụ và bảng dữ liệu."
@@ -3825,6 +3825,7 @@
     "steps": {
       "lines = {name: text.splitlines() or [\"\"] for name, text in files.items()}": "Chuẩn bị dòng mã theo tệp và quan hệ đi ra từ từng thành phần.",
       "for key, item in nodes.items": "Ưu tiên hướng dẫn đã biên soạn cho tệp hoặc macro. Ghép thêm đầu vào phát hiện được qua ref và live.",
+      "if kind == \"Notebook\"": "Gắn công thức với dòng đầu của từng ô mã, giữ lời giải thích dùng chung với trình đọc mã và các ghi chú theo tiêu đề Markdown.",
       "elif kind in": "Với bảng, nhóm dbt và lớp Python, kết hợp cấu trúc hiện tại với mô tả nghiệp vụ dùng chung.",
       "if item[\"kind\"] == \"Module\" and key not in LESSONS:": "Cuối cùng tạo tổng quan module từ các lớp và hàm đã được giải thích."
     }

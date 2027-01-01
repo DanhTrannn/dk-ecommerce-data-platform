@@ -266,6 +266,10 @@ def explain_sources(nodes, files, edges, definitions, atlas):
                         [nodes[target]["name"], "Chỉ dòng chưa xóa" if relation == "live" else "Quan hệ qua ref"]
                     )
             starts = guide_steps(item["start"], item["end"], source, lesson, key)
+            if kind == "Notebook":
+                item["math"] = {line: note["math"] for line, note in starts}
+                item["sections"] = lesson["sections"]
+                starts = [(line, note["text"]) for line, note in starts]
             apply_guide(item, source, lesson["purpose"], inputs, lesson["output"], starts)
             item["authored"] = True
         elif kind in ("PostgreSQL", "Staging", "Bronze", "Silver"):

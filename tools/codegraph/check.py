@@ -54,8 +54,18 @@ def check():
     assert set(guides) == functions, functions.symmetric_difference(guides)
     assert set(LESSONS) <= nodes.keys(), set(LESSONS) - nodes.keys()
     for key, lesson in LESSONS.items():
-        assert nodes[key]["purpose"] == lesson["purpose"] and nodes[key]["output"] == lesson["output"], key
-        assert [s[2] for s in nodes[key]["steps"]] == list(lesson["steps"].values()), key
+        node = nodes[key]
+        assert node["purpose"] == lesson["purpose"] and node["output"] == lesson["output"], key
+        steps = list(lesson["steps"].values())
+        if node["kind"] == "Notebook":
+            cells = node["notebook"]["cells"]
+            lines = [c["start"] for c in cells if c["type"] == "code"]
+            assert lines == [s[0] for s in node["steps"]], key
+            assert node["math"] == {str(line): step["math"] for line, step in zip(lines, steps, strict=True)}, key
+            headings = {line for c in cells if c["type"] == "markdown" for line in c["source"].splitlines()}
+            assert node["sections"] == lesson["sections"] and node["sections"].keys() <= headings, key
+            steps = [step["text"] for step in steps]
+        assert [s[2] for s in node["steps"]] == steps, key
     for key, note in SUBJECTS["sections"].items():
         module, _, name = key.rpartition(".")
         assert any(text == name + " · " + note for _, _, text in nodes[module]["steps"]), key

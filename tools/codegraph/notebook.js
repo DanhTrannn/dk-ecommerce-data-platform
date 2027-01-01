@@ -11,7 +11,7 @@ function nbTable(rows,format){
   }).join('')+'</table></div>';
 }
 
-function nbMarkdown(source){
+function nbMarkdown(source,sections={}){
   const lines=source.split(/\r?\n/);
   let html='';
   for(let i=0;i<lines.length;i++){
@@ -22,6 +22,8 @@ function nbMarkdown(source){
     if(heading){
       const tag='h'+heading[1].length;
       html+='<'+tag+'>'+nbInline(heading[2])+'</'+tag+'>';
+      const note=sections[line];
+      if(note)html+=nbGuide(note.text,note.math);
     }else if(line.startsWith('|')&&/^\|\s*:?-+/.test(lines[i+1])){
       const split=row=>row.trim().slice(1,-1).split('|').map(v=>v.trim());
       const rows=[split(line)];
@@ -61,18 +63,26 @@ function nbIcon(path){
   return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+path+'"/></svg>';
 }
 
+function nbGuide(text,math){
+  const [question,...answer]=text.split('\n');
+  return '<div class="nb-note"><strong>'+esc(question)+'</strong>'+
+    answer.map(p=>'<p>'+esc(p)+'</p>').join('')+
+    '<details class="nb-math"><summary>Cơ sở toán học</summary>'+
+    math.map(p=>'<p>'+nbInline(p)+'</p>').join('')+'</details></div>';
+}
+
 function nbCodeCell(cell,node){
   const lines=src[node.path].slice(cell.start-1,cell.end);
   const guide=node.steps.find(([start,end])=>start<=cell.start&&cell.start<=end);
   const code=lines.map((line,i)=>'<span class="nb-line" data-number="'+(i+1)+'">'+nbPython(line)+'</span>').join('\n');
-  return '<details open class="nb-input"><summary aria-label="Thu gọn hoặc mở mã"><span class="nb-count">['+
+  return '<div class="nb-editor"><details open class="nb-fold nb-input"><summary aria-label="Thu gọn hoặc mở mã"><span class="nb-count">['+
     esc(cell.execution??' ')+']</span><code>'+esc(lines[0])+' …</code></summary>'+
-    '<div class="nb-editor"><pre>'+code+'</pre><div class="nb-actions">'+
+    '<pre>'+code+'</pre></details><div class="nb-actions">'+
     (guide?'<button class="nb-explain" aria-expanded="false">'+nbIcon('M2 2h12v9H7l-4 3v-3H2zM5 5h6M5 8h4')+'Giải thích</button>':'')+
     '<button class="nb-copy">'+nbIcon('M5 5h8v9H5zM3 11H2V2h8v1')+'Sao chép</button>'+
     '<span>'+esc(node.notebook.language)+'</span></div>'+
-    (guide?'<p class="nb-guide" hidden>'+esc(guide[2])+'</p>':'')+'</div></details>'+
-    (cell.outputs.length?'<details open class="nb-output"><summary aria-label="Thu gọn hoặc mở kết quả"><code>Kết quả đã ẩn</code></summary>'+
+    (guide?'<div class="nb-guide" hidden>'+nbGuide(guide[2],node.math[cell.start])+'</div>':'')+'</div>'+
+    (cell.outputs.length?'<details open class="nb-fold nb-output"><summary aria-label="Thu gọn hoặc mở kết quả"><code>Kết quả đã ẩn</code></summary>'+
       cell.outputs.map(nbOutput).join('')+'</details>':'');
 }
 
@@ -89,7 +99,7 @@ function renderNotebook(node,line){
     '<span class="nb-runtime">'+esc(language+' '+version)+'</span></div>'+
     '<div class="nb-workspace"><nav id="nbOutline" aria-label="Mục lục notebook"></nav>'+
     '<div id="nbSurface" tabindex="0">'+cells.map((cell,i)=>{
-      const content=cell.type==='code'?nbCodeCell(cell,node):cell.type==='markdown'?nbMarkdown(cell.source):'<pre>'+esc(cell.source)+'</pre>';
+      const content=cell.type==='code'?nbCodeCell(cell,node):cell.type==='markdown'?nbMarkdown(cell.source,node.sections):'<pre>'+esc(cell.source)+'</pre>';
       return '<article class="nb-cell '+(cell.type==='code'?'nb-code':'nb-prose')+'" data-cell="'+i+'">'+content+'</article>';
     }).join('')+'</div></div>'+
     '<div class="nb-status"><span>Chỉ đọc · Kết quả đã lưu</span><span>'+cells.length+' ô · '+codeCells.length+' ô mã</span></div>'+
