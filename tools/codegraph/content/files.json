@@ -1319,191 +1319,738 @@
     "steps": {
       "%matplotlib inline": {
         "text": "Vì sao phải chuẩn bị trước khi đếm đơn?\nĐồ án cần đọc các bảng bán hàng, tính tỷ lệ và vẽ biểu đồ. Ô này chuẩn bị các công cụ đó và chỉ cho chương trình tìm dữ liệu ở đâu.\nKhi thử tạo một cửa hàng giả lập, chương trình sẽ chọn hàng ngẫu nhiên. Số 20260724 giúp lặp lại cùng dãy lựa chọn nếu chạy lại từ đầu trong cùng điều kiện.",
-        "math": [
-          "Một tỷ lệ trả lời câu hỏi “cứ 100 trường hợp thì có bao nhiêu trường hợp như thế?”.",
-          "`Tỷ lệ (%) = số trường hợp cần đếm ÷ tổng số trường hợp × 100`.",
-          "Ví dụ, nếu có 21 trong 50 khách chỉ mua một lần thì `21 ÷ 50 × 100 = 42%`. Hàm `percent` nhận phần 0,42 đã tính sẵn, nhân với 100 và làm tròn đến một chữ số sau dấu phẩy."
-        ]
+        "math": {
+          "kind": "method",
+          "model": "NumPy · default_rng & round",
+          "libs": [
+            "numpy.random.default_rng(20260724)",
+            "np.round(values * 100, 1)"
+          ],
+          "points": [
+            "Khởi tạo seed cố định `20260724` để chạy lại luôn cho cùng dãy số ngẫu nhiên.",
+            "`percent()` nhận tỷ lệ `0..1` (ví dụ `21 ÷ 50 = 0,42`), nhân `100` và làm tròn 1 chữ số thập phân (`42,0%`)."
+          ]
+        }
       },
       "hm = (": {
         "text": "Bảng H&M ghi lại món hàng hay đơn hàng?\nMỗi dòng là một món đã bán. Một khách mua ba chiếc áo sẽ tạo ra ba dòng, dù có thể chỉ thanh toán một lần.\nSau khi chỉ giữ các giao dịch trực tuyến năm 2019, bảng còn 11.397.400 dòng. Hai cột ngày mua và giá đều có đủ dữ liệu. Giá đã được H&M đổi thang đo nên không thể đọc trực tiếp thành tiền Việt.",
-        "math": [
-          "Đọc dòng `count` để biết có bao nhiêu giá trị và dòng `null_count` để biết có bao nhiêu chỗ trống. Với cột giá, tỷ lệ thiếu là `0 ÷ 11.397.400 × 100 = 0%`.",
-          "`mean` là tổng các giá chia cho số món. Mỗi món có một lượt tính nên mẫu áo bán 100 chiếc góp vào trung bình nhiều hơn mẫu chỉ bán một chiếc.",
-          "`50%` là trung vị, tức mức ở giữa khi xếp các giá từ thấp đến cao. Ví dụ, với 10, 12 và 80, trung vị là 12 dù trung bình là 34. Mốc này ít bị kéo lên bởi một vài giá rất cao."
-        ]
+        "math": {
+          "kind": "method",
+          "model": "Polars · scan_csv & describe()",
+          "libs": [
+            "pl.scan_csv(...).collect(engine='streaming')",
+            ".describe()"
+          ],
+          "points": [
+            "Đọc streaming lọc giao dịch online năm 2019 của H&M (`11.397.400` dòng món).",
+            "`.describe()` tự tính `count`, `null_count` (`0%` thiếu ở cột giá), `mean` (mỗi món 1 lượt) và trung vị `50%` (ít bị kéo lệch bởi ngoại lệ như `{10, 12, 80}` → trung vị `12` vs TB `34`)."
+          ],
+          "note": "Giá trong bộ H&M đã đổi thang đo nên không đọc trực tiếp thành tiền VND."
+        }
       },
       "articles = (": {
         "text": "Tại sao hơn 11 triệu món lại chỉ còn khoảng 2,68 triệu đơn?\nH&M không ghi mã đơn. Nếu Lan mua hai áo sáng thứ Hai, một quần chiều thứ Hai và một váy thứ Ba, đồ án đếm hai ngày mua, tức hai đơn ước tính. Cách này có thể gộp nhầm hai lần thanh toán trong cùng ngày.\nOlist có mã đơn riêng. 45.101 đơn Olist được phân tích riêng để tìm hiểu giờ đặt hàng và việc giao hàng.",
-        "math": [
-          "Mỗi cặp **khách hàng và ngày mua** chỉ được tính một lần. Lệnh `unique()` giữ một bản của mỗi cặp, nên số cặp khác nhau chính là số đơn H&M ước tính.",
-          "`Số món trung bình mỗi đơn = 11.397.400 ÷ 2.682.063 ≈ 4,25`.",
-          "Mua hai áo cùng mẫu vẫn là hai món trong phép tính này. Khi đếm số **mẫu khác nhau** ở ô 11, hai áo đó chỉ được tính một lần."
-        ]
+        "math": {
+          "kind": "method",
+          "model": "Polars · unique()",
+          "libs": [
+            "hm.select('customer', 't_dat').unique()",
+            "pl.read_csv(olist)"
+          ],
+          "points": [
+            "H&M thiếu `order_id` nên dùng `.unique()` gộp theo cặp `(customer, t_dat)` để ước tính `2.682.063` đơn (`11.397.400 ÷ 2.682.063 ≈ 4,25` món/đơn).",
+            "Mua 2 áo cùng mẫu tính là **2 món** ở đây nhưng chỉ **1 mẫu** khi đếm `product_code` ở ô 11; Olist đọc thẳng `45.101` đơn có mã riêng."
+          ],
+          "note": "Nếu cùng 1 khách thanh toán 2 lần trong cùng ngày, phép `unique()` sẽ gộp nhầm thành 1 đơn."
+        }
       },
       "def customer_days": {
         "text": "Có thể cho mọi khách mua đều như nhau không?\nTrong 100 khách H&M đã mua hàng năm 2019, khoảng 42 người chỉ mua một lần. Một số ít quay lại rất nhiều lần, kéo mức trung bình lên 3,57 đơn mỗi người.\nTrên biểu đồ, cột xám là dữ liệu thật. Đường xanh bám sát các cột hơn đường đỏ. Đồ án dùng cách tính của đường xanh để tạo nhiều khách mua một lần và một nhóm nhỏ khách mua thường xuyên.",
-        "math": [
-          "Gọi `K` là số đơn của một khách đã mua. `P(K = k)` là cơ hội khách đó có đúng k đơn. Không có nhóm 0 đơn trong mẫu này. Trung bình quan sát được là `2.682.063 ÷ 751.398 ≈ 3,57`.",
-          "**Đường xanh · Log-series.** Với `k = 1, 2, …` và `0 < θ < 1`, công thức là `P(K = k) = −θᵏ / [k × ln(1 − θ)]`. Ký hiệu ln là logarit tự nhiên. Tăng θ sẽ làm nhóm mua nhiều lần phổ biến hơn.",
-          "Chương trình tìm θ sao cho trung bình `−θ / [(1 − θ) × ln(1 − θ)]` bằng trung bình quan sát. Kết quả `θ ≈ 0,886` cho tỷ lệ mua đúng một lần khoảng 41%.",
-          "**Đường đỏ · Poisson.** Giả sử mọi khách có cùng tốc độ mua λ. Sau khi loại trường hợp 0 đơn, `P(K = k) = λᵏ / [k! × (exp(λ) − 1)]`. Ở đây `k! = 1 × 2 × … × k`, còn `exp(x)` là e mũ x. Chương trình giải `λ / [1 − exp(−λ)] ≈ 3,57` và tìm được `λ ≈ 3,457`. Mô hình này dự báo chỉ 11,3% khách mua một lần, thấp hơn nhiều so với 42% quan sát được.",
-          "Với mỗi nhóm từ 1 đến 9 và nhóm 10 đơn trở lên, lấy chênh lệch tuyệt đối giữa hai tỷ lệ. Chênh lệch lớn nhất là **1,1 điểm phần trăm** với đường xanh và **30,7 điểm** với đường đỏ. Đây là mức khớp trên dữ liệu đã dùng để chọn hai đường."
-        ]
+        "math": {
+          "model": "R01 · Zero-truncated Log-series",
+          "code": "log_series_theta() · rng.logseries(theta)",
+          "intuition": "Tập mẫu chỉ gồm khách **đã mua ít nhất 1 đơn** (`k ≥ 1`). Thay vì giả định mọi khách có tốc độ mua giống nhau (Poisson), Log-series tạo được đúng thực tế: rất nhiều khách mua 1 lần và một đuôi dài khách mua rất nhiều lần.",
+          "formulas": [
+            {
+              "label": "Log-series (Mô hình chọn · Đường xanh)",
+              "tone": "primary",
+              "expr": "P(K = k) = \\frac{-\\theta^{k}}{k \\cdot \\ln(1 - \\theta)}, \\quad k = 1, 2, \\dots \\quad (0 < \\theta < 1)",
+              "code": "-(theta**k) / (k * np.log1p(-theta))"
+            },
+            {
+              "label": "Trung bình dùng để giải tìm θ",
+              "tone": "primary",
+              "expr": "\\mathbb{E}[K] = \\frac{-\\theta}{(1 - \\theta) \\cdot \\ln(1 - \\theta)} = \\bar{k}",
+              "code": "optimize.brentq(lambda t: -t/((1-t)*np.log1p(-t)) - mean, ...)"
+            },
+            {
+              "label": "Poisson cắt 0 (Đối chiếu · Đường đỏ)",
+              "tone": "warn",
+              "expr": "P(K = k) = \\frac{\\lambda^{k}}{k! \\cdot (\\exp(\\lambda) - 1)}",
+              "code": "stats.poisson.pmf(k, same_rate) / (1 - np.exp(-same_rate))"
+            }
+          ],
+          "visual": "logseries_vs_poisson",
+          "vars": [
+            [
+              "K",
+              "orders_per_customer",
+              "Số đơn của một khách đã mua trong năm 2019 (`k ≥ 1`)."
+            ],
+            [
+              "\\bar{k}",
+              "orders_per_customer.mean()",
+              "Trung bình quan sát: `2.682.063 ÷ 751.398 ≈ 3,57` đơn/khách."
+            ],
+            [
+              "\\theta",
+              "theta12",
+              "Tham số tập trung (`0 < θ < 1`). Càng gần 1 thì nhóm mua nhiều lần càng lớn."
+            ],
+            [
+              "\\lambda",
+              "same_rate",
+              "Tốc độ mua chung giả định của mô hình Poisson (`λ ≈ 3,457`)."
+            ]
+          ],
+          "compare": [
+            {
+              "name": "✓ Log-series (Được chọn)",
+              "tone": "good",
+              "formula": "\\theta \\approx 0,886",
+              "pred": "Dự báo mua 1 lần: **~41%** (thực tế H&M: **42%**).",
+              "err": "Sai lệch lớn nhất (nhóm 1–9 và 10+): **1,1 điểm %**."
+            },
+            {
+              "name": "✗ Poisson cùng tốc độ (Loại)",
+              "tone": "bad",
+              "formula": "\\lambda \\approx 3,457",
+              "pred": "Dự báo mua 1 lần: **11,3%** (quá thấp so với **42%**).",
+              "err": "Sai lệch lớn nhất: **30,7 điểm %**."
+            }
+          ],
+          "steps": [
+            [
+              "Đo trung bình thực tế",
+              "`2.682.063 ÷ 751.398 ≈ 3,57` đơn/khách trên H&M 2019."
+            ],
+            [
+              "Giải phương trình bằng brentq",
+              "Dò tìm nghiệm `θ ≈ 0,886` để trung bình lý thuyết bằng đúng `3,57`."
+            ],
+            [
+              "Đưa vào generator",
+              "Trong `customers.py`, mỗi buyer bốc số đơn qua `rng.logseries(theta, count)`."
+            ]
+          ],
+          "note": "Thư viện dùng lại: `scipy.optimize.brentq` tự dò nghiệm `θ` / `λ` trên khoảng tìm kiếm, còn `scipy.stats.poisson.pmf` tính sẵn phân bố Poisson để đối chiếu."
+        }
       },
       "windows =": {
         "text": "Xem ba tháng và xem cả năm có khác nhau không?\nLan mua áo vào tháng 2 rồi quay lại vào tháng 8. Nếu chỉ xem ba tháng đầu năm, ta thấy Lan mua một lần. Xem cả năm thì thấy hai lần.\nỞ H&M, cứ 100 người đã mua trong từng khoảng, khoảng 58 người mua một lần nếu xem ba tháng và 42 người nếu xem cả năm. Vì vậy đồ án điều chỉnh cách tạo đơn theo số tháng cần mô phỏng.",
-        "math": [
-          "Gọi T là thời gian quan sát tính bằng năm. θ điều khiển số lần mua ở ô 4. Đồ án dùng `θ = T / (α + T)`, trong đó α là mốc thời gian chung để điều chỉnh θ. Nhân hai vế với `α + T` rồi giải ngược được `α = T × (1 − θ) / θ`.",
-          "Từ 6 tháng đầu, `T = 0,5` và `θ ≈ 0,814`, suy ra `α ≈ 0,1141 năm` khi dùng số chưa làm tròn. Với 12 tháng, `θ = 1 / (0,1141 + 1) ≈ 0,898`.",
-          "Thế k = 1 vào công thức ô 4 được `P(K = 1) = −θ / ln(1 − θ)`. Dự báo cả năm là 39,4%, so với 42,0% quan sát được, lệch 2,6 điểm phần trăm. Với 3 tháng, dự báo 59,2% so với 57,9%, lệch 1,3 điểm.",
-          "Ô 4 dùng cả năm để chọn θ. Ô này chỉ dùng sáu tháng đầu để chọn α rồi suy ra θ cho kỳ khác. Các khoảng thời gian có tháng trùng nhau nên đây chưa phải phép thử trên một năm hoàn toàn mới."
-        ]
+        "math": {
+          "model": "R01 · Quy đổi θ theo độ dài lịch sử T",
+          "code": "log_series_theta(alpha_years, history_years)",
+          "intuition": "Cùng một khách hàng, xem **3 tháng** sẽ thấy tỷ lệ mua 1 lần cao hơn xem **12 tháng**. Công thức này rút ra hằng số thời gian `α` từ 6 tháng đầu để tự điều chỉnh `θ` khi generator sinh kịch bản dài ngắn khác nhau.",
+          "formulas": [
+            {
+              "label": "Công thức sinh θ theo T (dùng trong distributions.py)",
+              "tone": "primary",
+              "expr": "\\theta(T) = \\frac{T}{\\alpha + T}",
+              "code": "history_years / (alpha_years + history_years)"
+            },
+            {
+              "label": "Giải ngược tìm α từ mốc 6 tháng",
+              "tone": "muted",
+              "expr": "\\alpha = \\frac{T \\cdot (1 - \\theta)}{\\theta}",
+              "code": "alpha_years = 0.5 * (1 - measured['6 tháng']) / measured['6 tháng']"
+            },
+            {
+              "label": "Xác suất chỉ mua 1 lần (k = 1)",
+              "tone": "muted",
+              "expr": "P(K = 1) = \\frac{-\\theta}{\\ln(1 - \\theta)}",
+              "code": "log_series_pmf(1, predicted[n])"
+            }
+          ],
+          "visual": "theta_horizon",
+          "vars": [
+            [
+              "T",
+              "history_years",
+              "Độ dài lịch sử tính theo năm (`0,25` = 3 tháng, `0,5` = 6 tháng, `1,0` = 12 tháng)."
+            ],
+            [
+              "\\alpha",
+              "alpha_years",
+              "Hằng số thời gian chung (`≈ 0,1141` năm) lưu trong preset `1m.yml`."
+            ],
+            [
+              "\\theta(T)",
+              "predicted[n]",
+              "Tham số Log-series tương ứng với kỳ quan sát `T`."
+            ]
+          ],
+          "steps": [
+            [
+              "Ước lượng α từ 6 tháng đầu",
+              "`T = 0,5`, `θ ≈ 0,814` ⇒ `α ≈ 0,1141` năm (dùng số chưa làm tròn)."
+            ],
+            [
+              "Ngoại suy sang 12 tháng",
+              "`θ = 1 / (0,1141 + 1) ≈ 0,898` → dự báo mua 1 lần **39,4%** vs thực tế **42,0%** (lệch **2,6 điểm %**)."
+            ],
+            [
+              "Kiểm lại ở 3 tháng",
+              "Dự báo **59,2%** vs thực tế **57,9%** (lệch **1,3 điểm %**)."
+            ]
+          ],
+          "note": "Lưu ý: các khoảng 3, 6 và 12 tháng đều tính từ `01/01/2019` nên có phần tháng trùng nhau — đây chưa phải phép thử trên một năm hoàn toàn mới."
+        }
       },
       "gaps = (": {
         "text": "Khách mua hai lần trong năm thường chờ bao lâu mới quay lại?\nNếu chọn ngẫu nhiên hai ngày trong năm, khoảng cách trung bình là gần 122 ngày. Khách H&M mua hai lần lại cách nhau khoảng 90 ngày.\nĐồ án rút ngắn khoảng chờ nhiều hơn cho người mua ít lần. Người mua thường xuyên chỉ cần điều chỉnh một chút vì các lần mua của họ vốn đã gần nhau.",
-        "math": [
-          "Xếp ngày mua của từng người từ sớm tới muộn rồi lấy ngày sau trừ ngày trước. Một khách có k đơn cho `k − 1` khoảng chờ giữa các đơn.",
-          "Nếu chọn đều ngẫu nhiên k thời điểm trên một năm, tính cả khoảng từ đầu năm tới đơn đầu và từ đơn cuối tới cuối năm thì có `k + 1` đoạn đối xứng. Mỗi đoạn dài trung bình `365 / (k + 1)` ngày.",
-          "Đồ án điều chỉnh thành `μ = 365 × (1 − c/k) / (k + 1)`. Với `c = 0,518` và `k = 2`, khoảng chờ trung bình là `365 × (1 − 0,518/2) / 3 ≈ 90,2 ngày`.",
-          "**Tìm c như thế nào?** Với mỗi nhóm từ 2 đến 30 đơn, đặt `x = 1/k`, `y = trung bình thực tế × (k + 1) / 365` và w là số khoảng chờ. Chọn c để tổng `Σ w × [y − (1 − cx)]²` nhỏ nhất. Bình phương giúp sai số âm và dương không triệt tiêu nhau, còn w giúp nhóm có nhiều quan sát được tính nhiều hơn.",
-          "Cho đạo hàm theo c bằng 0 thu được `c = Σ[w × x × (1 − y)] / Σ[w × x²]`. Dấu Σ nghĩa là cộng qua các nhóm. Sai lệch tương đối lớn nhất giữa các trung bình dự báo và quan sát là 1,9%."
-        ]
+        "math": {
+          "model": "R02 · Co ngắn khoảng chờ (Weighted Least Squares)",
+          "code": "repeat_gap_mean_days(history_days, k, shrink_c)",
+          "intuition": "Nếu rải đều ngẫu nhiên `k = 2` đơn trong 365 ngày thì khoảng cách trung bình là `121,7 ngày`. Thực tế khách H&M chỉ cách nhau `~90 ngày`, nên mô hình nhân thêm hệ số co ngắn `(1 − c/k)`.",
+          "formulas": [
+            {
+              "label": "Khoảng chờ trung bình có điều chỉnh",
+              "tone": "primary",
+              "expr": "\\mu(k) = \\frac{T \\cdot (1 - \\frac{c}{k})}{k + 1}",
+              "code": "history_days * (1 - shrink_c / k) / (k + 1)"
+            },
+            {
+              "label": "Hàm sai số bình phương có trọng số",
+              "tone": "muted",
+              "expr": "\\min_{c} \\sum w_k \\cdot [y_k - (1 - c x_k)]^{2}",
+              "code": "x, y = 1 / k_values, mean_gap * (k_values + 1) / 365"
+            },
+            {
+              "label": "Nghiệm đóng khi đạo hàm bằng 0",
+              "tone": "primary",
+              "expr": "c = \\frac{\\sum w_k \\cdot x_k \\cdot (1 - y_k)}{\\sum w_k \\cdot x_k^{2}}",
+              "code": "shrink_c = -(weight * x * (y - 1)).sum() / (weight * x * x).sum()"
+            }
+          ],
+          "visual": "gap_shrink",
+          "vars": [
+            [
+              "k",
+              "k_values",
+              "Tổng số đơn của khách (mô hình khớp trên nhóm `k = 2..30`)."
+            ],
+            [
+              "x_k, y_k",
+              "x, y",
+              "Đặt `x = 1/k` và `y = mean_gap × (k+1) / 365` để biến bài toán về đường thẳng `y = 1 − cx`."
+            ],
+            [
+              "w_k",
+              "weight",
+              "Số khoảng chờ của nhóm `k` (nhóm đông khách được ưu tiên hơn)."
+            ],
+            [
+              "c",
+              "shrink_c",
+              "Hệ số co ngắn (`c = 0,518`). `k` càng lớn thì `c/k` càng nhỏ."
+            ]
+          ],
+          "steps": [
+            [
+              "Đo từng khoảng chờ liên tiếp",
+              "Một khách có `k` đơn tạo ra `k − 1` khoảng chờ giữa 2 ngày đặt kề nhau."
+            ],
+            [
+              "Mốc rải đều ngẫu nhiên",
+              "`k` điểm chia năm thành `k + 1` đoạn đối xứng, mỗi đoạn dài `365 / (k + 1)` ngày."
+            ],
+            [
+              "Thế c = 0,518 cho k = 2",
+              "`μ(2) = 365 × (1 − 0,518/2) / 3 ≈ 90,2 ngày`. Sai lệch tương đối lớn nhất (`k = 2..30`) chỉ **1,9%**."
+            ]
+          ]
+        }
       },
       "rows = []": {
         "text": "Biết khách chờ trung bình 90 ngày có đủ để đoán bao nhiêu người quay lại trong 30 ngày không?\nHai người cùng chờ 90 ngày và hai người chờ lần lượt 10 và 170 ngày đều có trung bình 90 ngày. Chỉ nhóm sau có người mua lại trong 30 ngày.\nTrong 100 khách H&M mua đúng hai lần, khoảng 34 người quay lại trong 30 ngày. Cách đã điều chỉnh dự báo khoảng 28 người, còn cách ban đầu dự báo 22. Kết quả gần hơn nhưng vẫn đánh giá thấp số người quay lại sớm.",
-        "math": [
-          "Trong mỗi nhóm có cùng số đơn k, tỷ lệ thực tế là `số khoảng chờ ≤ 30 ngày ÷ tổng số khoảng chờ`. Với k lớn hơn 2, một người đóng góp nhiều khoảng chờ.",
-          "Gọi D là số ngày chờ, μ là trung bình ở ô 6. Mô hình mũ giả định cơ hội quay lại trong một ngày tới không đổi dù đã chờ bao lâu. Xác suất vẫn đang chờ sau t ngày là `exp(−t/μ)`. Lấy phần còn lại được `P(D ≤ t) = 1 − exp(−t/μ)`.",
-          "Với k = 2, `1 − exp(−30/90,2) ≈ 28,3%`. So với 33,7% quan sát được, còn thiếu 5,4 điểm phần trăm. Cột cuối dùng cùng công thức nhưng thay μ bằng `365 / (k + 1)`, cho 21,9%."
-        ]
+        "math": {
+          "model": "R02 · Phân phối mũ cho khoảng chờ D",
+          "code": "rng.exponential(mean_gap) · CDF 1 - exp(-30 / μ)",
+          "intuition": "Cùng trung bình 90 ngày nhưng `{10, 170}` vẫn có người quay lại trong 30 ngày còn `{90, 90}` thì không. Code dùng phân phối **mũ (Exponential)** để mô phỏng sự biến thiên đó.",
+          "formulas": [
+            {
+              "label": "Xác suất quay lại trong vòng t ngày (CDF)",
+              "tone": "primary",
+              "expr": "P(D \\le t) = 1 - \\exp(-\\frac{t}{\\mu})",
+              "code": "1 - np.exp(-30 / model_mean)"
+            },
+            {
+              "label": "Đối chiếu khi rải đều cả năm",
+              "tone": "muted",
+              "expr": "P(D \\le 30) = 1 - \\exp(-\\frac{30 \\cdot (k + 1)}{365})",
+              "code": "1 - np.exp(-30 * (k_value + 1) / 365)"
+            }
+          ],
+          "visual": "exp_cdf",
+          "vars": [
+            [
+              "D",
+              "g",
+              "Số ngày chờ giữa 2 đơn liên tiếp của cùng một khách."
+            ],
+            [
+              "\\mu",
+              "model_mean",
+              "Khoảng chờ trung bình ở ô 6 (`μ = 90,2 ngày` với `k = 2`)."
+            ],
+            [
+              "t",
+              "30",
+              "Ngưỡng kiểm tra: khách quay lại mua trong vòng 30 ngày."
+            ]
+          ],
+          "compare": [
+            {
+              "name": "✓ Mô hình mũ + co ngắn",
+              "tone": "good",
+              "formula": "1 - \\exp(-30 / 90,2) \\approx 28,3\\%",
+              "pred": "Gần hơn với thực tế H&M (**33,7%**).",
+              "err": "Còn thấp hơn **5,4 điểm %**."
+            },
+            {
+              "name": "✗ Rải đều cả năm",
+              "tone": "bad",
+              "formula": "1 - \\exp(-90 / 365) \\approx 21,9\\%",
+              "pred": "Đánh giá quá thấp khách quay lại sớm.",
+              "err": "Thấp hơn thực tế **11,8 điểm %**."
+            }
+          ],
+          "steps": [
+            [
+              "Hiểu giả định không nhớ",
+              "Phân phối mũ giả định xác suất mua lại vào ngày kế tiếp không đổi dù đã chờ bao lâu."
+            ],
+            [
+              "Lấy phần bù",
+              "Cơ hội vẫn đang chờ sau 30 ngày là `exp(−30/μ)`, nên cơ hội đã mua lại là `1 − exp(−30/μ)`."
+            ],
+            [
+              "Áp dụng trong orders.py",
+              "`draw_order_times()` sinh khoảng chờ từ `np.maximum(rng.exponential(mean_gap), 1.0)`."
+            ]
+          ]
+        }
       },
       "product_sales = (": {
         "text": "Làm sao phân biệt một mẫu bán chậm với một mẫu vừa ra mắt?\nMột chiếc váy mới lên kệ tháng 12 có ít thời gian để bán hơn chiếc váy có mặt từ tháng 1. Nếu chỉ so số chiếc bán cả năm, ta dễ cho rằng mẫu mới ít được ưa chuộng.\nBiểu đồ bên phải chỉ giữ các mẫu thời trang nữ bán được hàng trong đủ 12 tháng. Đồ án dùng nhóm này để ước lượng mức chênh lệch giữa mẫu bán chạy và mẫu bán chậm.",
-        "math": [
-          "Gọi u là số chiếc một mẫu bán được. Đặt `z = ln(u)`. Đổi sang logarit giúp so theo số lần tăng. Từ 10 lên 100 và từ 100 lên 1.000 đều tăng gấp 10, nên hai khoảng cách trên trục log bằng nhau.",
-          "Với n mẫu, tính z trung bình rồi đo độ phân tán bằng `σ = √[Σ(z − z trung bình)² / n]`. Dấu Σ là cộng qua tất cả mẫu, √ là căn bậc hai. Ô này chia cho n đúng như `std()` của NumPy ở đây.",
-          "Dữ liệu cho `σ ≈ 1,35`. Trên thang số chiếc, chênh 1,35 đơn vị log tương ứng với hệ số `exp(1,35) ≈ 3,86`. σ càng lớn thì mức bán giữa các mẫu càng chênh nhau.",
-          "Vì biểu đồ log bên phải gần hình chuông, đồ án thử tạo độ phổ biến theo phân phối log-normal. Cụ thể, chọn Z theo phân phối chuẩn có trung bình 0 và độ lệch chuẩn 1,35 rồi đặt `độ phổ biến = exp(Z)`. Ô sau kiểm tra lựa chọn này."
-        ]
+        "math": {
+          "model": "R03 · Độ phổ biến sản phẩm Log-normal",
+          "code": "rng.lognormal(0.0, sigma, count)",
+          "intuition": "Lọc riêng mẫu **bán đủ 12 tháng** để mẫu mới ra mắt không bị hiểu nhầm là bán ế. Lấy `ln(số bán)` chuyển trục sang **số lần tăng** (10→100 và 100→1000 cách đều nhau).",
+          "formulas": [
+            {
+              "label": "Độ lệch chuẩn trên thang log (chia n)",
+              "tone": "primary",
+              "expr": "\\sigma = \\sqrt{\\frac{\\sum (z_i - \\bar{z})^{2}}{n}}, \\quad z_i = \\ln(u_i)",
+              "code": "log_units = np.log(full_year); sigma_popularity = log_units.std()"
+            },
+            {
+              "label": "Sinh độ phổ biến trong generator",
+              "tone": "primary",
+              "expr": "\\text{weight} = \\exp(Z), \\quad Z \\sim N(0, \\sigma^{2})",
+              "code": "rng.lognormal(0.0, preset.products.popularity.sigma, count)"
+            }
+          ],
+          "visual": "lognormal_skew",
+          "vars": [
+            [
+              "u_i",
+              "full_year",
+              "Số chiếc bán được cả năm của từng mẫu có mặt đủ 12 tháng."
+            ],
+            [
+              "z_i",
+              "log_units",
+              "Logarit tự nhiên của số bán (`np.log`)."
+            ],
+            [
+              "\\sigma",
+              "sigma_popularity",
+              "Độ lệch chuẩn đo độ chênh giữa mẫu bán chạy và bán chậm (`σ ≈ 1,35`)."
+            ]
+          ],
+          "steps": [
+            [
+              "Chặn thiên lệch thời gian bán",
+              "Chỉ giữ nhóm `Ladieswear`/`Divided` bán đủ 12 tháng để so công bằng."
+            ],
+            [
+              "Đọc ý nghĩa σ = 1,35",
+              "Trên thang số chiếc, chênh `+1σ` trên trục log tương ứng nhân `exp(1,35) ≈ 3,86` lần lượt bán."
+            ],
+            [
+              "Chọn phân phối",
+              "Do biểu đồ log gần hình chuông chuẩn, generator dùng `rng.lognormal(0.0, sigma)`."
+            ]
+          ]
+        }
       },
       "def top_share": {
         "text": "Nếu cửa hàng có 60 mẫu, sáu mẫu bán chạy nhất bán được bao nhiêu hàng?\nTrong các lần chọn thử 60 mẫu H&M, sáu mẫu đứng đầu chiếm trung bình 52,7% số chiếc bán ra. Cửa hàng giả lập cho kết quả 49,4%. Có thể hình dung cứ 100 chiếc bán ra thì khoảng một nửa thuộc sáu mẫu đó.\nPhép thử này xem cửa hàng giả lập có tạo được một vài mẫu bán vượt trội như ở H&M hay không.",
-        "math": [
-          "Xếp các mẫu từ bán nhiều đến bán ít. Lấy `60 × 10% = 6` mẫu đầu. Tỷ trọng của nhóm này bằng `tổng số chiếc của 6 mẫu đầu ÷ tổng số chiếc của cả 60 mẫu`. Ở phía mô phỏng, chương trình dùng độ phổ biến thay số chiếc.",
-          "Với mỗi quy mô 60 và 200 mẫu, chương trình thử 500 lần ở mỗi phía. Trong một lần chọn mẫu H&M, một mẫu không được chọn hai lần. Lấy tổng các tỷ trọng chia 500 để giảm tác động của một lần chọn may rủi.",
-          "Với 60 mẫu, chênh lệch của nhóm 10% đầu là `52,7 − 49,4 = 3,3 điểm phần trăm`. Đây là tỷ trọng theo **số chiếc**. Muốn tính tỷ trọng tiền bán hàng còn cần giá từng chiếc."
-        ]
+        "math": {
+          "model": "R03 · Kiểm chứng tỷ trọng Top-k% (Monte Carlo)",
+          "code": "top_share() · lognormal_top_share(sigma, 0.10)",
+          "intuition": "Kiểm tra xem `LogNormal(0, σ = 1,35)` có tái tạo được mức độ **một vài mẫu bán vượt trội** như H&M thật hay không, qua 500 lần bốc mẫu ngẫu nhiên.",
+          "formulas": [
+            {
+              "label": "Tỷ trọng số chiếc của nhóm top f",
+              "tone": "primary",
+              "expr": "\\text{TopShare}(w, f) = \\frac{\\sum_{i=1}^{m} w_{(i)}}{\\sum_{j=1}^{n} w_{(j)}}, \\quad m = \\max(1, \\lfloor n \\cdot f \\rfloor)",
+              "code": "w[:max(1, int(len(w) * fraction))].sum() / w.sum()"
+            }
+          ],
+          "visual": "top_share_pareto",
+          "steps": [
+            [
+              "Bốc mẫu không lặp",
+              "Ở phía H&M, dùng `rng.choice(full_year, n, replace=False)` để 1 mẫu không xuất hiện 2 lần."
+            ],
+            [
+              "So sánh 60 mẫu, top 10% (6 mẫu)",
+              "H&M thực tế **52,7%** vs Log-normal **49,4%** (lệch chỉ **3,3 điểm %**)."
+            ],
+            [
+              "Phân biệt chiếc vs tiền",
+              "Phép đo này tính trên **số chiếc** bán ra; muốn ra tỷ trọng doanh thu phải nhân thêm giá từng chiếc."
+            ]
+          ],
+          "note": "Trong `verify/rules.py`, công thức đóng `lognormal_top_share()` dùng `NormalDist.cdf` để kiểm tra dữ liệu đã sinh."
+        }
       },
       "print(\"Tương quan hạng": {
         "text": "Cửa hàng nên cho khách chọn quần thường xuyên đến mức nào?\nTrong tám nhóm hàng được giữ lại, quần chiếm khoảng 14 trong 100 mẫu nhưng bán được 23 trong 100 chiếc. Trung bình một mẫu quần bán được khoảng 1,72 lần mức chung.\nKhi tạo đơn, chương trình tăng cơ hội chọn quần. Còn nếu chỉ nhìn giá, rất khó đoán mẫu nào bán chạy trong bộ dữ liệu này.",
-        "math": [
-          "Với mỗi nhóm, `tỷ trọng mẫu = số mẫu của nhóm / tổng số mẫu` và `tỷ trọng bán = số chiếc của nhóm / tổng số chiếc`. Hai tổng chỉ tính tám nhóm đã chọn. Các nhóm ngoài phạm vi chiếm 20,4% số chiếc trước khi lọc.",
-          "`Hệ số nhóm = tỷ trọng bán / tỷ trọng mẫu`. Với quần, `23,3% / 13,5% ≈ 1,73`. Tính từ số gốc trước khi làm tròn cho 1,723. Độ phổ biến ở ô 8 được nhân với hệ số này trước khi chọn hàng.",
-          "**Giá và sức bán.** Với từng mẫu, lấy giá trung vị như ở ô 2. Sau đó xếp hạng các mẫu theo giá và theo số chiếc bán. Hệ số Spearman `ρ = corr(hạng giá, hạng số bán)` đo hai bảng xếp hạng có đi cùng nhau không.",
-          "Gần 1 nghĩa là hai thứ hạng thường cùng tăng, gần −1 là thường ngược nhau. `ρ = 0,012` gần 0 trên nhóm hàng đang xét. Chỉ từ kết quả này chưa thể kết luận việc tăng giá sẽ ảnh hưởng thế nào đến lượng bán."
-        ]
+        "math": {
+          "kind": "method",
+          "model": "SciPy · spearmanr() & Polars ratio",
+          "libs": [
+            "scipy.stats.spearmanr(price, units)",
+            "demand_share / product_share"
+          ],
+          "points": [
+            "`stats.spearmanr` tự xếp hạng giá trung vị và số bán để đo tương quan thứ hạng (`ρ = 0,012 ≈ 0`, giá hầu như không xếp hạng cùng lượng bán).",
+            "`demand_multiplier` chia tỷ trọng bán cho tỷ trọng mẫu trong 8 nhóm hàng đã lọc (các nhóm loại chiếm `20,4%`). Ví dụ **Quần**: `23,3% / 13,5% ≈ 1,723`, dùng để nhân vào độ phổ biến ở `reference.py`."
+          ]
+        }
       },
       "lines = hm.group_by": {
         "text": "Khách thường chọn bao nhiêu mẫu trong một giỏ?\nHai áo cùng mẫu và một quần là ba món nhưng chỉ có hai mẫu. Khi đếm theo mẫu, mỗi đơn H&M có trung bình 3,37 mẫu, thấp hơn mức 4,25 món ở ô 3.\nĐể tạo giỏ hàng, chương trình bắt đầu với một mẫu. Sau mỗi mẫu, có khoảng 30% khả năng khách dừng và 70% khả năng chọn thêm. Vì vậy có nhiều giỏ nhỏ và một số ít giỏ lớn.",
-        "math": [
-          "Gọi p là xác suất dừng sau mỗi lần chọn. Để có đúng k mẫu, khách cần chọn tiếp `k − 1` lần rồi dừng. Đây là phân phối hình học với `P(K = k) = (1 − p)ᵏ⁻¹ × p`, trong đó K là số mẫu trong giỏ.",
-          "Số mẫu trung bình là `1/p`, nên `p = 1 / số mẫu trung bình ≈ 0,296` khi dùng số liệu chưa làm tròn. Giỏ có đúng hai mẫu cần tiếp tục một lần rồi dừng, tức `0,704 × 0,296 ≈ 20,8%`.",
-          "Trên biểu đồ, đường xanh là dự báo và cột xám là tỷ lệ đơn H&M. Trong các giỏ từ 1 đến 7 mẫu, chênh lệch lớn nhất là 1,6 điểm phần trăm. Hệ số tương quan hạng 0,016 cho thấy người mua thường xuyên chưa chắc chọn nhiều mẫu hơn trong mỗi đơn."
-        ]
+        "math": {
+          "model": "R04 · Kích thước giỏ hàng (Phân phối Hình học)",
+          "code": "rng.geometric(preset.baskets.products.p, order_count)",
+          "intuition": "Mô hình chọn sản phẩm như chuỗi tung đồng xu: bắt đầu bằng 1 mẫu, sau mỗi mẫu khách có xác suất **`p` dừng thanh toán** và **`1 − p` chọn thêm mẫu khác**.",
+          "formulas": [
+            {
+              "label": "Xác suất giỏ có đúng k mẫu khác nhau",
+              "tone": "primary",
+              "expr": "P(K = k) = (1 - p)^{k - 1} \\cdot p",
+              "code": "p_stop * (1 - p_stop) ** (k - 1)"
+            },
+            {
+              "label": "Tìm xác suất dừng p từ trung bình",
+              "tone": "primary",
+              "expr": "\\mathbb{E}[K] = \\frac{1}{p} \\implies p = \\frac{1}{\\bar{k}}",
+              "code": "p_stop = 1 / products.mean()"
+            }
+          ],
+          "visual": "geometric_chain",
+          "vars": [
+            [
+              "K",
+              "products",
+              "Số mã sản phẩm (`product_code`) khác nhau trong 1 đơn hàng."
+            ],
+            [
+              "p",
+              "p_stop",
+              "Xác suất dừng sau mỗi mẫu (`≈ 0,296`, tức `~29,6%`)."
+            ],
+            [
+              "1 - p",
+              "1 - p_stop",
+              "Xác suất bỏ thêm 1 mẫu khác vào giỏ (`~70,4%`)."
+            ]
+          ],
+          "steps": [
+            [
+              "Tính p từ dữ liệu H&M",
+              "Mỗi đơn có trung bình `3,37` mẫu (thấp hơn `4,25` món) ⇒ `p ≈ 1 / 3,37 ≈ 0,296`."
+            ],
+            [
+              "Thế k = 2 mẫu",
+              "`P(K = 2) = 0,704 × 0,296 ≈ 20,8%` (thêm 1 lần rồi dừng)."
+            ],
+            [
+              "Kiểm tra độc lập",
+              "Trong 1–7 mẫu, sai lệch lớn nhất chỉ **1,6 điểm %**; tương quan hạng giữa số mẫu/đơn và số đơn/khách là **`0,016`** (gần 0)."
+            ]
+          ]
+        }
       },
       "def frequency_1_2_3": {
         "text": "Mua hai áo đen và một áo trắng cùng mẫu được tính thế nào?\nGiỏ này có một mẫu, hai màu và ba chiếc. Cột đầu đếm số màu khách chọn cho một mẫu. Cột sau đếm riêng từng màu, ở đây là hai chiếc đen và một chiếc trắng.\nCứ 100 lượt chọn mẫu trong một đơn thì khoảng 92 lượt chỉ chọn một màu. Cứ 100 lượt chọn màu của một mẫu thì khoảng 87 lượt chỉ mua một chiếc.",
-        "math": [
-          "Mỗi cột có một nhóm để đếm riêng. `92,1% = số cặp (đơn, mẫu) có một màu ÷ tổng số cặp (đơn, mẫu) × 100%`. Với 86,9%, ta đếm trên từng bộ (đơn, mẫu, màu) có đúng một chiếc.",
-          "Trong ví dụ trên, mẫu áo đóng góp một lượt vào hàng **2** của cột màu. Áo đen đóng góp một lượt vào hàng **2** và áo trắng một lượt vào hàng **1** của cột số chiếc.",
-          "Hàng `3+` gộp mọi trường hợp từ ba trở lên. Khi mô phỏng, chương trình dùng giá trị 3 cho nhóm này. Do làm tròn, `92,1 + 7,0 + 1,0 = 100,1`. Chương trình chia mỗi số cho tổng 100,1 để xác suất cộng lại đúng bằng 1."
-        ]
+        "math": {
+          "kind": "method",
+          "model": "NumPy · bảng tần suất 1 / 2 / 3+",
+          "libs": [
+            "frequency_1_2_3()",
+            "sample_frequency_table()"
+          ],
+          "points": [
+            "Gom tỷ lệ đúng `1`, đúng `2` và `≥ 3` trên hai cấp đếm độc lập: số màu/mẫu (`92,1%` chọn 1 màu) và số chiếc/màu (`86,9%` mua 1 chiếc).",
+            "Ví dụ `2 áo đen + 1 áo trắng` cùng mẫu → cột màu tăng hàng **2**, cột số lượng tăng hàng **2** (đen) và hàng **1** (trắng).",
+            "Trong generator, `sample_frequency_table()` tự chia tổng (`92,1 + 7,0 + 1,0 = 100,1%`) để chuẩn hóa xác suất và gán nhóm `3+` bằng `3`."
+          ]
+        }
       },
       "def daily_counts": {
         "text": "Black Friday đông khách gấp mấy lần ngày thường?\nH&M có 32.281 đơn ước tính trong ngày giảm giá, cao gấp khoảng 5,55 lần mức thường. Olist có 1.176 đơn, cao gấp 7,24 lần mức thường của chính sàn này.\nSo theo số lần tăng giúp nhìn ra điều hai nơi cùng gặp dù quy mô khác nhau. Cả hai vẫn còn nhiều đơn trong ba ngày sau đợt giảm giá.",
-        "math": [
-          "Sắp số đơn của 28 ngày trước Black Friday từ thấp đến cao. Mức giữa, hay trung vị, là trung bình của số thứ 14 và 15. Hai số ở giữa có thể cho kết quả lẻ như 5.814,5 dù từng ngày đều có số đơn nguyên.",
-          "`Hệ số ngày giảm giá = số đơn Black Friday ÷ trung vị 28 ngày trước`. H&M có `32.281 ÷ 5.814,5 ≈ 5,55`. Olist có `1.176 ÷ 162,5 ≈ 7,24`.",
-          "Với ba ngày sau, lấy **số đơn trung bình mỗi ngày** trong ba ngày đó chia cho cùng mức giữa. Kết quả là 2,56 lần ở H&M và 2,65 lần ở Olist."
-        ]
+        "math": {
+          "kind": "method",
+          "model": "Polars · median() & mean()",
+          "libs": [
+            "counts.median()",
+            "counts.mean()"
+          ],
+          "points": [
+            "Đếm đơn theo ngày rồi lấy `.median()` của 28 ngày trước Black Friday làm mốc nền (TB số thứ 14–15, tránh bị lệch bởi một ngày đột biến như `5.814,5`).",
+            "Chia số đơn ngày sale và `.mean()` 3 ngày sau cho mốc nền: H&M **`×5,55` / `×2,56`**, Olist **`×7,24` / `×2,65`**."
+          ]
+        }
       },
       "weekday_rows =": {
         "text": "Cuối tuần có nhất thiết bán ít hơn ngày thường?\nĐọc bảng bằng cách lấy 1 làm mức bình thường. Số 0,78 ở thứ Bảy của Olist nghĩa là nếu mức thường là 100 đơn thì thứ Bảy tương đương 78 đơn. H&M chỉ giảm xuống tương đương 91 đơn.\nH&M có đỉnh vào thứ Tư, Olist vào đầu tuần. Vì hai nơi có nhịp mua khác nhau, đồ án cho các ngày trong tuần cơ hội nhận đơn như nhau trước khi tính ngày lễ và giảm giá.",
-        "math": [
-          "Bước đầu tính trung bình riêng cho từng thứ. Ví dụ, `mức thứ Bảy = tổng số đơn các thứ Bảy ÷ số ngày thứ Bảy`.",
-          "Tiếp theo cộng bảy mức rồi chia 7 để có mức chung. `Hệ số của một thứ = mức của thứ đó ÷ mức chung`. Trước khi làm tròn, trung bình bảy hệ số bằng 1.",
-          "Thứ Tư của H&M có hệ số 1,13, tức cao hơn mức chung `(1,13 − 1) × 100% = 13%`. Thứ Bảy Olist có hệ số 0,78, tức thấp hơn 22%."
-        ]
+        "math": {
+          "kind": "method",
+          "model": "Polars · group_by(weekday).mean()",
+          "libs": [
+            "group_by(weekday).agg(mean)",
+            "by_weekday / by_weekday.mean()"
+          ],
+          "points": [
+            "Tính trung bình số đơn từng thứ rồi chia cho trung bình cả 7 thứ để chuẩn hóa quanh **`1,00`**: thứ Tư H&M **`1,13` (`+13%`)**, thứ Bảy Olist **`0,78` (`−22%`)**.",
+            "Hai nguồn lệch đỉnh nhau (giữa tuần vs đầu tuần) nên generator giữ trọng số các thứ bằng nhau trước khi nhân hệ số lễ/sale."
+          ]
+        }
       },
       "fashion =": {
         "text": "Ngày giảm giá có nhiều đơn hơn, vậy khách có đặt vào giờ khác không?\nCó. Trên biểu đồ Olist, nhìn mốc 0 giờ. Nếu quy về 1.000 đơn mỗi bên, ngày thường có khoảng 25 đơn đặt từ 0h đến trước 1h, còn Black Friday có khoảng 47 đơn.\nĐồ án chọn ngày và giờ riêng. Ngày giảm giá có nhiều cơ hội nhận đơn hơn và dùng một bảng giờ mua riêng. Áp dụng cách này cho ngày 11/11 và 12/12 ở Việt Nam là giả định của đồ án.",
-        "math": [
-          "Mỗi nguồn đóng góp một nửa. Dùng các hệ số ở ô 13, ta có `(5,55 + 7,24) ÷ 2 = 6,395` cho ngày giảm giá và `(2,56 + 2,65) ÷ 2 = 2,605` cho ba ngày sau. Với cách lưu số thập phân và làm tròn của Python, notebook ghi **6,39** và **2,60**.",
-          "Trong lịch mô phỏng, `tỷ trọng một ngày = trọng số ngày đó ÷ tổng trọng số tất cả các ngày`. Một ngày có trọng số 6,39 được ưu tiên gấp 6,39 lần ngày có trọng số 1. Chương trình phân bổ tổng đơn đã có nên số đơn từng ngày có thể dao động.",
-          "Tách riêng Black Friday và các ngày còn lại của Olist. Với mỗi nhóm, `tỷ lệ giờ h = số đơn từ h giờ đến trước giờ kế tiếp ÷ tổng đơn của nhóm`. Cộng 24 tỷ lệ được 100% trước khi làm tròn.",
-          "Từ 0h đến trước 1h, hai tỷ lệ là 2,51% và 4,68%. Tỷ trọng của giờ này cao gấp `4,68 ÷ 2,51 ≈ 1,86 lần`. Đây là so cơ cấu giờ đặt hàng, khác với so tổng số đơn cả ngày."
-        ]
+        "math": {
+          "kind": "method",
+          "model": "Polars · trọng số ngày & hour_share()",
+          "libs": [
+            "build_timeline()",
+            "_times_on_days()",
+            "hour_share()"
+          ],
+          "points": [
+            "Lấy trung bình hệ số H&M + Olist (làm tròn chẵn Python): **`6,39`** cho ngày sale và **`2,60`** cho 3 ngày sau — cấp trọng số ngày cho `build_timeline()`.",
+            "`hour_share()` chia mỗi giờ cho tổng đơn của nhóm để tạo 2 bảng phân bố 24 giờ cho `_times_on_days()` (khung 0h ngày sale `4,68%` vs thường `2,51%`, gấp **`×1,86`**)."
+          ],
+          "note": "Áp dụng quy tắc giờ Black Friday cho ngày 11/11 và 12/12 ở Việt Nam là giả định của đồ án."
+        }
       },
       "reviews = (": {
         "text": "Giao trễ vài ngày có liên quan gì đến điểm khách chấm?\nCứ 100 đơn giao đúng hẹn hoặc sớm có đánh giá, khoảng 62 đơn được 5 sao. Với 100 đơn trễ từ một đến ba ngày, chỉ còn khoảng 33 đơn được 5 sao. Khi trễ từ tám ngày, khoảng 68 trong 100 đơn bị chấm 1 sao.\nĐồ án chọn số sao theo nhóm ngày trễ. Một đơn trễ vẫn có thể được 5 sao vì khách còn cân nhắc nhiều yếu tố khác.",
-        "math": [
-          "Chỉ xét 43.098 đơn Olist đã giao và có đánh giá. Với mỗi đơn, `số ngày trễ = max(0, ngày nhận − ngày hẹn)`. Hàm max giữ số lớn hơn nên giao sớm được tính là 0 ngày trễ.",
-          "Có `695 + 633 + 1.056 = 2.384` đơn trễ. Tỷ lệ trễ trong mẫu là `2.384 ÷ 43.098 ≈ 5,5%`. Riêng trong các đơn trễ, `1.056 ÷ 2.384 ≈ 44,3%` trễ từ tám ngày.",
-          "Mỗi hàng của bảng là một nhóm. Xác suất có điều kiện `P(5 sao | nhóm) = số đơn 5 sao trong nhóm ÷ số đơn của nhóm`. Vì vậy 32,8% ở hàng trễ 1–3 ngày tính trên 695 đơn.",
-          "Chênh lệch tỷ lệ 5 sao là `61,6 − 32,8 = 28,8 điểm phần trăm`. So sánh này cho thấy mối liên hệ trong những đơn có đánh giá. Nó chưa tách riêng tác động của giao trễ khỏi chất lượng sản phẩm hay dịch vụ."
-        ]
+        "math": {
+          "kind": "method",
+          "model": "Polars · clip(0) & group_by('late_bucket')",
+          "libs": [
+            ".dt.total_days().clip(lower_bound=0)",
+            "group_by('late_bucket').agg(mean)"
+          ],
+          "points": [
+            "Tính `ngày nhận − ngày hẹn` rồi `.clip(lower_bound=0)` đưa đơn giao sớm về `0` (đúng hẹn).",
+            "Gom 4 nhóm trễ và dùng `.mean()` tính tỷ lệ 1–5 sao trong từng nhóm: `2.384 / 43.098 = 5,5%` đơn trễ; `1.056 / 2.384 = 44,3%` đơn trễ bị trễ 8+ ngày.",
+            "Tỷ lệ 5★ giảm từ **`61,6%`** (đúng hẹn) xuống **`32,8%`** (trễ 1–3 ngày), lệch **`28,8 điểm %`**."
+          ]
+        }
       },
       "import json": {
         "text": "Những con số cuối cùng đi đâu?\nÔ này gom các kết quả thành một danh sách có tên để đối chiếu với tệp 1m.yml. Chẳng hạn, số 0,296 cho biết xác suất khách dừng chọn sau mỗi mẫu và số 0,055 tương ứng với khoảng 55 đơn trễ trên 1.000 đơn.\nChạy ô này chỉ in danh sách. Muốn thay đổi cách cửa hàng giả lập hoạt động, người làm đồ án còn phải cập nhật cấu hình phù hợp.",
-        "math": [
-          "Để đọc đúng bảng kết quả, trước tiên kiểm tra đơn vị. `fulfilment.late_rate = 0,055` là tỷ lệ trên thang 0 đến 1. Đổi ra phần trăm được `0,055 × 100 = 5,5%`.",
-          "Các tên kết thúc bằng `_%` đã dùng thang phần trăm. Ví dụ, 44,3 trong nhóm trễ từ tám ngày nghĩa là 44,3% **trong số đơn đã trễ**.",
-          "Ước tính tỷ lệ trễ từ tám ngày trong toàn bộ mẫu bằng quy tắc nhân `P(trễ) × P(trễ từ 8 ngày | trễ) ≈ 0,055 × 0,443 ≈ 2,44%`. Con số tính từ các tỷ lệ đã làm tròn có thể chênh nhẹ so với phép đếm trực tiếp `1.056 / 43.098 ≈ 2,45%`.",
-          "Một số khác như `event_day_multiplier = 6,39` cho biết số lần so với ngày thường, nên không đổi thành 6,39%."
-        ]
+        "math": {
+          "kind": "method",
+          "model": "json.dumps · đọc 3 thang đơn vị",
+          "libs": [
+            "json.dumps(parameters)",
+            "generator/presets/1m.yml"
+          ],
+          "points": [
+            "Thang **`0–1`**: `fulfilment.late_rate = 0,055` nghĩa là `5,5%` tổng đơn.",
+            "Đuôi **`_%` (phần trăm có điều kiện)**: `44,3%` là **trong số đơn đã trễ** (`0,055 × 0,443 ≈ 2,44%` toàn mẫu, gần sát đếm trực tiếp `1.056 / 43.098 ≈ 2,45%`).",
+            "Hệ số nhân **`×`**: `event_day_multiplier = 6,39` là gấp `6,39` lần ngày thường (không đổi thành `6,39%`)."
+          ]
+        }
       }
     },
     "sections": {
       "# Quy luật hành vi mua cho generator": {
         "text": "EDA giúp tạo một cửa hàng giả lập giống thật hơn như thế nào?\nEDA là bước xem dữ liệu để tìm hiểu chuyện gì đã xảy ra. Chẳng hạn, nhìn vào lịch sử bán hàng của H&M, ta đếm xem cứ 100 khách thì có bao nhiêu người chỉ mua một lần. Sau đó ta thử tạo khách giả lập và kiểm tra xem con số này có gần với thực tế không.\nNếu chưa quen đọc Python, chọn Gập mã rồi mở Giải thích dưới từng ô. Bạn vẫn xem được bảng và biểu đồ.",
-        "math": [
-          "Khi thấy `≈`, đọc là “xấp xỉ”. Ví dụ, 42% nghĩa là khoảng 42 trong 100 trường hợp. Cần xem 100 trường hợp đó là 100 khách, 100 đơn hay 100 món hàng.",
-          "Nếu tỷ lệ thật là 42% còn dự báo là 39,4%, khoảng cách là `42 − 39,4 = 2,6 điểm phần trăm`. Nếu muốn biết mức sai lệch so với tỷ lệ thật, tính `2,6 ÷ 42 × 100 ≈ 6,2%`.",
-          "Trong công thức, `P` chỉ xác suất, tức khả năng một điều xảy ra. `Σ` nghĩa là cộng các giá trị lại. `ln` và `exp` là hai phép tính ngược nhau, nên `exp(ln(10)) = 10`."
-        ]
+        "math": {
+          "kind": "method",
+          "model": "Ghi chú đọc nhanh",
+          "libs": [
+            "≈ xấp xỉ",
+            "điểm % vs %",
+            "P · ∑ · ln ↔ exp"
+          ],
+          "points": [
+            "`≈` nghĩa là xấp xỉ (đã làm tròn). Cần phân biệt **điểm %** (`42 − 39,4 = 2,6 điểm %`) với **sai lệch tương đối** (`2,6 ÷ 42 ≈ 6,2%`).",
+            "`P` là xác suất (rõ mẫu số khách/đơn/món), `∑` là cộng dồn, `ln` và `exp` là hai phép tính ngược nhau (`exp(ln(10)) = 10`)."
+          ]
+        }
       },
       "## 7. Phần không có dữ liệu: tham số kịch bản": {
         "text": "Số nào do đồ án tự chọn?\nVí dụ, tệp 1m.yml đặt tỷ lệ trả tiền khi nhận hàng (COD) là 60%. Đồ án chọn mức này để thử tình huống nhân viên giao hàng phải thu tiền của khách. Dữ liệu H&M và Olist không cho biết tỷ lệ đó của cửa hàng Việt Nam.",
-        "math": [
-          "Khi tạo từng đơn, chương trình lấy ngẫu nhiên một số U từ 0 đến dưới 1. Nếu `U < 0,6` thì chọn COD. Đây là phép thử có hai kết quả, gọi là phép thử Bernoulli.",
-          "Với n đơn và xác suất p, số đơn COD dự kiến là `n × p`. Trong 1.000 đơn, trung bình sẽ có `1.000 × 0,6 = 600` đơn COD. Mỗi lần mô phỏng có thể nhiều hoặc ít hơn 600.",
-          "Nếu đổi p thành 0,4, con số dự kiến còn 400 đơn. So hai kịch bản giúp thấy lựa chọn ban đầu ảnh hưởng kết quả ra sao."
-        ]
+        "math": {
+          "model": "Phép thử Bernoulli (tham số kịch bản)",
+          "code": "rng.random() < p  (ví dụ COD = 0,6)",
+          "intuition": "Khi không có dữ liệu Việt Nam thực tế (như tỷ lệ chọn trả tiền khi nhận hàng COD), đồ án chọn trực tiếp xác suất `p` trong `1m.yml` và bốc ngẫu nhiên cho từng đơn.",
+          "formulas": [
+            {
+              "label": "Quy tắc chọn nhị phân & số đơn kỳ vọng",
+              "tone": "primary",
+              "expr": "\\text{COD} \\iff U < p, \\quad \\mathbb{E}[N_{\\text{COD}}] = n \\cdot p",
+              "code": "is_cod = rng.random(n) < 0.6"
+            }
+          ],
+          "visual": "bernoulli_cod",
+          "vars": [
+            [
+              "U",
+              "rng.random()",
+              "Số thực chọn đều ngẫu nhiên từ `0` đến dưới `1`."
+            ],
+            [
+              "p",
+              "0.6 (COD)",
+              "Xác suất kịch bản đặt trong `1m.yml` (có thể đổi sang `0,4` để thử nghiệm)."
+            ],
+            [
+              "n \\cdot p",
+              "1000 * 0.6",
+              "Số đơn COD kỳ vọng trung bình (`~600` trong `1.000` đơn)."
+            ]
+          ],
+          "steps": [
+            [
+              "Chạy kịch bản p = 0,6",
+              "Mỗi 1.000 đơn sẽ dao động quanh **600 đơn COD**."
+            ],
+            [
+              "So với kịch bản p = 0,4",
+              "Số đơn COD trung bình giảm xuống còn **400 đơn**."
+            ]
+          ]
+        }
       },
       "### 7.1. Đối chiếu với số liệu Việt Nam công khai": {
         "text": "Lượt truy cập tăng gấp năm lần thì số đơn cũng tăng gấp năm lần sao?\nCó người chỉ ghé xem, có người lại mua ngay. Vì vậy, khi đọc báo cáo về ngày giảm giá, cần xem họ đếm lượt xem, số đơn hay số tiền thu được. Các số liệu ở đây chỉ giúp xem giả định có hợp lý hay không.",
-        "math": [
-          "`Số đơn = lượt truy cập × số đơn trung bình trên một lượt`. Muốn suy ra số đơn từ lượt truy cập, ta cần biết cả hai đại lượng.",
-          "Ví dụ minh họa, ngày thường có 100 lượt xem và 10 đơn. Ngày giảm giá có 500 lượt xem nhưng chỉ có 25 đơn. Lượt xem tăng `500 ÷ 100 = 5 lần`, còn số đơn tăng `25 ÷ 10 = 2,5 lần`.",
-          "Muốn đối chiếu trực tiếp hệ số 6,39 ở ô 15, cần so **số đơn** ngày giảm giá với số đơn ngày thường của cùng cửa hàng trên các khoảng thời gian tương ứng."
-        ]
+        "math": {
+          "kind": "method",
+          "model": "Lưu ý đối chiếu đại lượng",
+          "libs": [
+            "Số đơn = Lượt truy cập × Chuyển đổi"
+          ],
+          "points": [
+            "Lượt xem tăng **`×5`** (`100 → 500`) nhưng tỷ lệ mua giảm nửa (`10% → 5%`) thì số đơn chỉ tăng **`×2,5`** (`10 → 25`).",
+            "Muốn đối chiếu hệ số **`×6,39`** ở ô 15 phải so đúng **số đơn** ngày sale với ngày thường."
+          ]
+        }
       },
       "### 7.2. Thời gian giao theo vùng": {
         "text": "Vì sao hai khách cùng mua hôm nay có thể nhận hàng khác ngày?\nHàng đi từ kho TP.HCM đến khách trong thành phố có thể mất 1–2 ngày sau khi lấy hàng. Đơn đi Đà Nẵng được giả định mất 4–6 ngày. Đây là khoảng thời gian dự kiến dựa trên cam kết của hãng vận chuyển.\nLưu ý khi đọc code. Phần mô tả bên dưới dùng giờ đặt hàng. Hàm _pickup_midnight trong lifecycle.py thực tế xét giờ xuất hàng theo giờ Việt Nam. Từ 10h30 trở đi, chương trình tính ngày lấy hàng là ngày kế tiếp.",
-        "math": [
-          "Gọi a và b là số ngày ngắn nhất và dài nhất của một vùng. Chương trình chọn đều một số nguyên từ a đến b, kể cả hai đầu. Mỗi giá trị có xác suất `1 / (b − a + 1)`. Thời gian trung bình là `(a + b) / 2` ngày.",
-          "Với Đà Nẵng, ba khả năng 4, 5 và 6 ngày đều có xác suất `1/3`. Trung bình là `(4 + 6) / 2 = 5 ngày` từ lúc lấy hàng, trước khi cộng ngày trễ.",
-          "`Ngày giao = ngày lấy hàng + số ngày theo vùng + số ngày trễ`. Ví dụ, xuất hàng lúc 11h thứ Hai thì tính lấy hàng thứ Ba. Nếu mất 4 ngày đi đường và trễ thêm 1 ngày, khách nhận hàng Chủ nhật."
-        ]
+        "math": {
+          "model": "R07 · Phân phối đều rời rạc [a, b] & mốc cắt 10h30",
+          "code": "lifecycle._pickup_midnight(preset, dispatched_at)",
+          "intuition": "Thời gian vận chuyển phụ thuộc vùng: chương trình chọn đều một số nguyên ngày từ `a` đến `b`, cộng vào **ngày lấy hàng** (xác định bởi mốc cắt `10h30` giờ VN).",
+          "formulas": [
+            {
+              "label": "Xác suất & trung bình chọn đều [a, b]",
+              "tone": "primary",
+              "expr": "P(X = x) = \\frac{1}{b - a + 1}, \\quad \\mathbb{E}[X] = \\frac{a + b}{2}"
+            },
+            {
+              "label": "Ngày khách nhận hàng",
+              "tone": "muted",
+              "expr": "\\text{Ngày giao} = \\text{ngày lấy} + \\text{ngày theo vùng} + \\text{ngày trễ}",
+              "code": "_pickup_midnight(preset, t['dispatched_at'])"
+            }
+          ],
+          "visual": "uniform_delivery",
+          "vars": [
+            [
+              "a, b",
+              "transit_days",
+              "Khoảng ngày vận chuyển tối thiểu–tối đa của vùng (ví dụ Đà Nẵng `4–6` ngày)."
+            ],
+            [
+              "10\\text{h}30",
+              "_pickup_midnight",
+              "Xuất hàng từ `10h30` trở đi thì tính ngày lấy là hôm sau."
+            ]
+          ],
+          "steps": [
+            [
+              "Ví dụ Đà Nẵng [4, 6]",
+              "Ba mức `4, 5, 6` đều có xác suất **`1/3`**; trung bình `(4 + 6) / 2 = 5 ngày`."
+            ],
+            [
+              "Cộng mốc cắt & trễ",
+              "Xuất hàng `11h00` thứ Hai → lấy thứ Ba → cộng `4` ngày đi đường + `1` ngày trễ = **Chủ nhật**."
+            ]
+          ],
+          "note": "Lưu ý khi đọc code: phần Markdown trong notebook nói tính theo giờ đặt, nhưng hàm `_pickup_midnight` trong `lifecycle.py` thực tế dùng **giờ xuất hàng** (`dispatched_at`)."
+        }
       },
       "## 8. Tổng hợp": {
         "text": "Các quy luật ghép lại thành một đơn hàng như thế nào?\nHình dung Lan mua hai lần trong năm. R01 chọn số lần mua, R02 chọn khoảng cách giữa hai lần, R05 xếp ngày và giờ. Trong từng đơn, R04 chọn số mẫu và số chiếc, R03 giúp chọn mẫu nào. R07 tính thời gian giao theo vùng. R06 liên hệ số ngày trễ với điểm khách chấm nếu khách viết đánh giá.",
-        "math": [
-          "Ví dụ với cấu hình `1m.yml`, có 260.000 khách mua hàng và 12 tháng lịch sử. Từ ô 5, `θ = 1 / (0,1141 + 1) ≈ 0,8976`. Thế vào công thức trung bình ở ô 4 được khoảng **3,846 đơn trực tuyến mỗi khách**.",
-          "`Số đơn dự kiến ≈ 260.000 × 3,846 ≈ 1 triệu`. Mỗi khách được chọn số lần mua ngẫu nhiên nên tổng cuối cùng có thể khác một triệu. Phép tính này chỉ xét các đơn trực tuyến, chưa cộng giao dịch tại quầy.",
-          "Cần phân biệt hai mức trung bình. 3,57 là kết quả đếm trên H&M năm 2019. 3,846 là kết quả tính từ cấu hình mô phỏng dựa trên sáu tháng đầu."
-        ]
+        "math": {
+          "model": "Tổng hợp R01–R07 trên cấu hình 1m.yml",
+          "code": "customers.py → orders.py → lifecycle.py",
+          "intuition": "Mỗi quy luật đảm nhiệm một mảnh ghép của đơn hàng online, ghép lại để dự báo đúng quy mô khoảng **1 triệu đơn/năm** với `260.000` người mua.",
+          "formulas": [
+            {
+              "label": "Ước tính tổng đơn online (1m.yml, 12 tháng)",
+              "tone": "primary",
+              "expr": "\\theta = \\frac{1}{0,1141 + 1} \\approx 0,8976 \\implies \\mathbb{E}[\\text{đơn}] \\approx 260.000 \\times 3,846 \\approx 1.000.000",
+              "code": "expected_orders_per_buyer(log_series_theta(0.1141, 1.0))"
+            }
+          ],
+          "visual": "pipeline_r01_r07",
+          "vars": [
+            [
+              "260.000",
+              "buyer_count",
+              "Số khách có mua hàng trong kịch bản `1m.yml`."
+            ],
+            [
+              "3,846",
+              "expected_orders_per_buyer",
+              "Trung bình đơn online/khách suy từ `α = 0,1141` (khác số `3,57` đếm trực tiếp trên cả năm H&M)."
+            ]
+          ],
+          "steps": [
+            [
+              "Gắn kết từng quy luật",
+              "`R01` số đơn → `R02` khoảng chờ → `R05` ngày & giờ → `R04 + R03` giỏ & mẫu → `R07` ngày giao → `R06` điểm đánh giá."
+            ],
+            [
+              "Vì sao không tròn 1.000.000?",
+              "Mỗi khách bốc ngẫu nhiên số đơn riêng và phép tính này **chưa cộng** các giao dịch tại quầy (POS)."
+            ]
+          ]
+        }
       }
     }
   },
@@ -2266,15 +2813,21 @@
     "purpose": "Hiển thị notebook theo từng ô và liên kết với lời giải thích trong Atlas.",
     "output": "Notebook chỉ đọc kèm mục lục, giải thích, cơ sở toán học, mã Python, bảng và biểu đồ đã lưu.",
     "inputs": [
-      ["node.notebook", "Thứ tự ô, nội dung Markdown, phạm vi mã và kết quả từ tệp ipynb."],
-      ["src", "Các dòng mã dùng chung với trình đọc mã nguồn."]
+      [
+        "node.notebook",
+        "Thứ tự ô, nội dung Markdown, phạm vi mã và kết quả từ tệp ipynb."
+      ],
+      [
+        "src",
+        "Các dòng mã dùng chung với trình đọc mã nguồn."
+      ]
     ],
     "steps": {
       "function nbInline": "Mã hóa văn bản trước khi định dạng chữ đậm, mã và liên kết trong Markdown.",
       "function nbMarkdown": "Tách tiêu đề, bảng, danh sách và đoạn văn của từng ô. Ghép lời giải thích với tiêu đề của các mục chỉ có văn bản.",
       "function nbPython": "Tô màu các thành phần Python theo từng dòng, giữ nguyên văn bản gốc khi sao chép.",
       "function nbOutput": "Hiển thị kết quả đã lưu, gồm biểu đồ PNG, bảng, văn bản và lỗi.",
-      "function nbGuide": "Đặt câu hỏi và ví dụ trước, để người đọc mở thêm công thức và cách thay số khi cần.",
+      "function nbGuide": "Đặt câu hỏi và ví dụ trước; với ô chứng minh xác suất thì mở khối Cơ sở toán học đầy đủ, còn ô dùng thư viện hoặc tiền xử lý thì thu gọn thành thẻ Cách xử lý & thư viện.",
       "function nbCodeCell": "Ghép mã, lời giải thích, công thức và kết quả theo dòng bắt đầu của ô. Phần giải thích vẫn mở được khi gập mã.",
       "function renderNotebook": "Dựng khung đọc và giữ thứ tự các ô như trong tệp gốc.",
       "const headings=": "Tạo mục lục từ tiêu đề Markdown và đánh dấu mục đang đọc khi cuộn.",

@@ -1048,7 +1048,7 @@
   "tools/codegraph/explorer.js": "6ee172f49257f4e5c395bca97f5aebaa2a37e2f4a4e13c327d6541b5cf3003b8",
   "tools.codegraph.export_bi": "bfc0ad265572d383e6637a7c7259302a7decf3dc47d730862ece2640ae5a8f49",
   "tools/codegraph/study.js": "b531b6191fb693aed425309704874b1f7b1f4ee723d90e56606b7f81cabb1b8e",
-  "tools/codegraph/template.html": "3d4d5acc8ee550e9589b202bd17583da60561aace31c28b765c5d36039c8bbbb",
+  "tools/codegraph/template.html": "8ba704b896bfa36b6602da6cfb54007ccb762b5dd98ad1643176d9b86a1545a4",
   "tools.codegraph.walkthroughs": "11f2d908e4664df9e101b5d39b808eab35e7e128edf36f0cd05402b8ebf0aa44",
   "tools.codegraph.walkthroughs.apply_guide": "4a4f94360ebe28910a2364c6c384c7b5fc676cc85455f48cbe4f78f99705501e",
   "tools.codegraph.walkthroughs.table_guide": "02efeb1c81cb89a6abe6ef2537f1a8d89746b4380403532bccfc96bbfee05867",
@@ -1058,5 +1058,5 @@
   "tools.codegraph.walkthroughs.module_guide": "aa700abd33c0a3139765bf642b399291ab37309144dd5d7dec43d88da97a624a",
   "tools.codegraph.walkthroughs.explain_sources": "cc019c191c520b82e8cdff4a196657be505757f5e425d813bf73ff31846ad1c7",
   "tools.codegraph.catalog.notebook_output": "5629eec78b44ba325d2afd01998255d1d0d75d5ff4eae7f7994b8f44fa3f7feb",
-  "tools/codegraph/notebook.js": "02b450672d6ddc03422cb7000cb876cb4cb2c9c0384dc3ffb2213433fdf6fa18"
+  "tools/codegraph/notebook.js": "6af0b9b61b57bf7f5220ed6d534f47a4724db36c33c99face0aab7bb038bd685"
 }
