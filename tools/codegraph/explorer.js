@@ -282,7 +282,7 @@ function computeImpactLayout(rootKey,nodesList,edgesList,reset){
         return avg(a.id)-avg(b.id)||(groupRank[a.group]-groupRank[b.group])||a.label.localeCompare(b.label);
       });
     }
-    const label=c===0?'Điểm bắt đầu':c===1?'Bước 1 · Trực tiếp · '+items.length:'Bước '+c+' · '+items.length;
+    const label=c===0?'Điểm bắt đầu':c===1?'Bước 1 · Trực tiếp ('+items.length+')':'Bước '+c+' ('+items.length+')';
     lanes.push({x,label,color:c===0?'#0f3a47':c===1?'#0d9488':'#475f77'});
     items.forEach((n,i)=>{
       const y=i*(H+ROW_GAP);
@@ -505,6 +505,7 @@ function mountImpact(rootKey){
         if(a&&b)item.el.setAttribute('d',canvasEdgePath(a,b,layoutInfo.W,layoutInfo.H));
       }
     }
+    syncSvgViewport(svgEl,impState.positions,curGraph.nodesList.map(n=>n.id),layoutInfo.W,layoutInfo.H);
   };
   const renderChips=()=>{
     chipsEl.innerHTML=impGroups.map(g=>
@@ -538,6 +539,7 @@ function mountImpact(rootKey){
       edgePaths.push({edge:e,el:p});
     }
     svgEl.appendChild(frag);
+    syncSvgViewport(svgEl,impState.positions,curGraph.nodesList.map(n=>n.id),layoutInfo.W,layoutInfo.H);
     nodesEl.innerHTML=curGraph.nodesList.map(n=>{
       const p=impState.positions[n.id],grp=impGroupMap[n.group];
       return '<div class="cv-node" data-id="'+esc(n.id)+'" style="left:'+p.x+'px;top:'+p.y+'px;--c:'+grp.color+'">'+
@@ -1383,28 +1385,179 @@ const canvasLayers=[
   {id:'stg',label:'Staging',color:'#d97706'},
   {id:'brz',label:'Bronze',color:'#c2410c'},
   {id:'slv',label:'Silver',color:'#4f46e5'},
-  {id:'core',label:'Gold Dim/Fact',color:'#0d9488'},
+  {id:'dim',label:'Gold Dim & Seed',color:'#0891b2'},
+  {id:'fact',label:'Gold Fact',color:'#0d9488'},
   {id:'mart',label:'Gold Mart',color:'#059669'},
   {id:'ds',label:'BI Dataset',color:'#9333ea'},
   {id:'board',label:'Dashboard',color:'#7c3aed'}
 ];
 const canvasLayerMap=Object.fromEntries(canvasLayers.map(l=>[l.id,l]));
 const canvasPresets={
-  lakehouse:{label:'Toàn bộ Lakehouse (OLTP → BI)',layers:['pg','stg','brz','slv','core','mart','board'],fk:false},
-  dbt:{label:'Tầng dbt (Silver → Dim/Fact → Mart)',layers:['slv','core','mart'],fk:false},
-  bi:{label:'Gold → Superset BI (Dataset & Dashboard)',layers:['core','mart','ds','board'],fk:false},
-  erd:{label:'PostgreSQL ERD (28 bảng & FK)',layers:['pg','pg_extra'],fk:true}
+  gold:{label:'UML · Mô hình Gold',layers:['dim','fact','mart'],fk:false,labels:false},
+  erd:{label:'UML · ERD nguồn',layers:['pg','pg_extra'],fk:true,labels:false},
+  dbt:{label:'Tầng dbt',layers:['slv','dim','fact','mart'],fk:false,labels:false},
+  bi:{label:'Gold → BI',layers:['dim','fact','mart','ds','board'],fk:false,labels:false},
+  lakehouse:{label:'Toàn bộ Lakehouse',layers:['pg','stg','brz','slv','dim','fact','mart','board'],fk:false,labels:false}
 };
+const goldStarLinks=[
+  // Dim <-> Dim
+  ['dim_city','dim_store','city_key','association','1','0..*'],
+  ['dim_city','dim_customer','city_key','association','0..1','0..*'],
+  ['dim_store','dim_staff','store_key','association','0..1','0..*'],
+  ['dim_product','dim_variant','product_key','composition','1','0..*'],
+  // Fact <-> Fact
+  ['fact_order','fact_order_item','order_id','composition','1','0..*'],
+  ['fact_order','fact_shipment','order_id','association','1','0..*'],
+  ['fact_order','fact_return','order_id','association','1','0..*'],
+  ['fact_order_item','fact_return','order_item_id','association','1','0..*'],
+  ['fact_order_item','fact_review','order_item_id','association','1','0..1'],
+  // Dim <-> Fact
+  ['dim_date','fact_order','order_date','association','1','0..*'],
+  ['dim_customer','fact_order','customer_key','association','0..1','0..*'],
+  ['dim_store','fact_order','store_key','association','0..1','0..*'],
+  ['dim_city','fact_order','city_key','association','0..1','0..*'],
+  ['dim_staff','fact_order','sales_staff_key','association','0..1','0..*'],
+  ['dim_date','fact_order_item','order_date','association','1','0..*'],
+  ['dim_variant','fact_order_item','variant_key','association','1','0..*'],
+  ['dim_product','fact_order_item','product_key','association','1','0..*'],
+  ['dim_store','fact_order_item','store_key','association','0..1','0..*'],
+  ['dim_customer','fact_order_item','customer_key','association','0..1','0..*'],
+  ['dim_date','fact_shipment','end_date','association','0..1','0..*'],
+  ['dim_staff','fact_shipment','delivery_staff_key','association','0..1','0..*'],
+  ['dim_city','fact_shipment','city_key','association','0..1','0..*'],
+  ['dim_date','fact_return','request_date','association','1','0..*'],
+  ['dim_variant','fact_return','variant_key','association','1','0..*'],
+  ['dim_product','fact_return','product_key','association','1','0..*'],
+  ['dim_date','fact_review','review_date','association','1','0..*'],
+  ['dim_product','fact_review','product_key','association','1','0..*'],
+  ['dim_customer','fact_review','customer_key','association','1','0..*'],
+  ['dim_date','fact_inventory_daily','inventory_date','association','1','0..*'],
+  ['dim_store','fact_inventory_daily','store_key','association','0..1','0..*'],
+  ['dim_variant','fact_inventory_daily','variant_key','association','1','0..*'],
+  ['dim_product','fact_inventory_daily','product_key','association','1','0..*']
+];
+const goldFkColsByModel=new Map();
+for(const [,child,col] of goldStarLinks){
+  (goldFkColsByModel.get(child)??goldFkColsByModel.set(child,new Set()).get(child)).add(col);
+}
+const goldGrainFallback={
+  mart_inventory_current:'location_type, store_key, variant_key',
+  mart_inventory_health_daily:'inventory_date, location_type, store_key, category_key'
+};
+function goldColType(col){
+  if(/(_key|_id)$/.test(col))return 'KEY';
+  if(/(_date|^date_day|^cohort_month|^event_date)$/.test(col))return 'DATE';
+  if(/_at$/.test(col))return 'TIMESTAMPTZ';
+  if(/_vnd$/.test(col))return 'VND';
+  if(/^is_/.test(col))return 'BOOL';
+  if(/(_hours|_share|_rate|^avg_|^days_of_cover|^rating)$/.test(col))return 'NUM';
+  if(/(_qty|^quantity|^accepted_quantity|^items_sold|^orders|_orders$|^shipments|_shipments$|^reviews|_count$|_requests$|^variants_|^active_customers|^rating_\d+$|^year$|^quarter$|^month$|^iso_|^day_of_month$|^sla_days$|^carrier_days$|^order_hour$|^months_since_)/.test(col))return 'INT';
+  return 'TEXT';
+}
+const isGoldMeasure=col=>/_vnd$|_qty$|^quantity$|^accepted_quantity$|_count$|_hours$|_share$|_rate$|^avg_|^orders$|_orders$|^shipments$|_shipments$|^reviews$|^rating(_\d+)?$|^items_sold$|^active_customers$|^variants_|_requests$|^days_of_cover$|^is_on_time$|^is_repeat_customer$|^rejected_reviews$/.test(col);
+const umlCompositions=new Set([
+  'order_items.order_id','order_status_history.order_id','cart_items.cart_id',
+  'product_variants.product_id','customer_credentials.customer_id','inventory.variant_id',
+  'inbound_receipt_items.receipt_id','return_items.return_id','shipment_attempts.shipment_id'
+]);
+function shortSqlType(def){
+  const s=String(def||'').trim().toUpperCase();
+  if(/^TIMESTAMP\s+WITH\s+TIME\s+ZONE\b/.test(s)||/^TIMESTAMPTZ\b/.test(s))return 'TIMESTAMPTZ';
+  if(/^TIMESTAMP\b/.test(s))return 'TIMESTAMP';
+  if(/^CHARACTER\s+VARYING\s*\(\d+\)|^VARCHAR\s*\(\d+\)/.test(s)){
+    const m=s.match(/\(\d+\)/);
+    return 'VARCHAR'+(m?m[0]:'');
+  }
+  if(/^BIGINT\b/.test(s))return 'BIGINT';
+  if(/^INTEGER\b|^INT\b/.test(s))return 'INT';
+  if(/^SMALLINT\b/.test(s))return 'SMALLINT';
+  if(/^BOOLEAN\b|^BOOL\b/.test(s))return 'BOOL';
+  if(/^NUMERIC\b|^DECIMAL\b/.test(s))return 'NUMERIC';
+  if(/^UUID\b/.test(s))return 'UUID';
+  if(/^TEXT\b/.test(s))return 'TEXT';
+  if(/^DATE\b/.test(s))return 'DATE';
+  if(/^JSONB\b/.test(s))return 'JSONB';
+  return (s.split(/\s+/)[0]||'COL').slice(0,12);
+}
+function umlTableSpec(id){
+  const n=nodes[id];
+  if(n?.kind==='Gold'){
+    if(n.path.endsWith('.csv')){
+      const header=(files[n.path]||'').split(/\r?\n/)[0]||'';
+      const cols=header.split(',').map(s=>s.trim()).filter(Boolean);
+      const rows=cols.slice(0,9).map((col,i)=>({col,type:goldColType(col),tag:i===0?'PK':'',nullable:false}));
+      return {rows,overflow:Math.max(0,cols.length-9)};
+    }
+    const info=catalog[id];
+    if(!info||!info.columns)return {rows:[],overflow:0};
+    const pkStr=(info.pk||goldGrainFallback[n.name]||'').replace(/[\[\]'"]/g,'');
+    const pkCols=new Set(pkStr.split(',').map(s=>s.trim()).filter(Boolean));
+    const fkCols=goldFkColsByModel.get(n.name)||new Set();
+    const techCols=new Set(['_is_deleted','_deleted_at','_ingested_at','created_at','updated_at','data_origin','generation_run_id']);
+    const isQuant=n.name.startsWith('fact_')||n.name.startsWith('mart_');
+    const pks=[],fks=[],measures=[],regular=[],tech=[];
+    for(const col of Object.keys(info.columns)){
+      const isPk=pkCols.has(col),isFk=fkCols.has(col);
+      if(isPk)pks.push({col,type:goldColType(col),tag:isFk?'PK,FK':'PK',nullable:false});
+      else if(isFk)fks.push({col,type:goldColType(col),tag:'FK',nullable:false});
+      else if(isQuant&&isGoldMeasure(col))measures.push({col,type:goldColType(col),tag:'M',nullable:false});
+      else if(techCols.has(col))tech.push({col,type:goldColType(col),tag:'',nullable:true});
+      else regular.push({col,type:goldColType(col),tag:'',nullable:true});
+    }
+    const ordered=[...pks,...fks,...measures,...regular,...tech];
+    const MAX_ROWS=9;
+    return {rows:ordered.slice(0,MAX_ROWS),overflow:Math.max(0,ordered.length-MAX_ROWS)};
+  }
+  const info=catalog[id];
+  if(!info||!info.columns)return {rows:[],overflow:0};
+  const pkCols=new Set((info.pk||'').split(',').map(s=>s.trim()).filter(Boolean));
+  const fkCols=new Set(Object.keys(info.fk||{}));
+  const auditCols=new Set(['created_at','updated_at','data_origin','generation_run_id']);
+  const pks=[],fks=[],regular=[],audit=[];
+  for(const [col,def] of Object.entries(info.columns)){
+    const isPk=pkCols.has(col),isFk=fkCols.has(col);
+    const tag=isPk&&isFk?'PK,FK':isPk?'PK':isFk?'FK':'';
+    const row={col,type:shortSqlType(def),tag,nullable:!/\bNOT NULL\b/i.test(def)};
+    if(isPk)pks.push(row);
+    else if(isFk)fks.push(row);
+    else if(auditCols.has(col))audit.push(row);
+    else regular.push(row);
+  }
+  const ordered=[...pks,...fks,...regular,...audit];
+  const MAX_ROWS=10;
+  return {rows:ordered.slice(0,MAX_ROWS),overflow:Math.max(0,ordered.length-MAX_ROWS)};
+}
+function umlBoxHeight(id){
+  const {rows,overflow}=umlTableSpec(id);
+  return 46+10+rows.length*20+(overflow>0?20:0);
+}
+const goldDomains=[
+  {id:'star',label:'Lược đồ sao (Dim & Fact)',tables:['dim_date','dim_city','dim_store','dim_customer','dim_staff','dim_product','dim_variant','fact_order','fact_order_item','fact_shipment','fact_return','fact_review','fact_inventory_daily']},
+  {id:'sales',label:'Bán hàng & Khách',tables:['dim_city','dim_store','dim_customer','dim_staff','dim_product','fact_order','fact_order_item','fact_return','mart_sales_daily','mart_product_sales_daily','mart_orders_daily','mart_pos_hourly','mart_cancellations_daily','mart_coupon_daily','mart_customer_value','mart_customer_cohort_monthly']},
+  {id:'ops',label:'Kho, Giao vận & Đổi trả',tables:['dim_city','dim_store','dim_staff','dim_product','dim_variant','fact_order','fact_inventory_daily','fact_shipment','fact_return','fact_review','mart_inventory_current','mart_inventory_health_daily','mart_delivery_daily','mart_fulfilment_backlog_daily','mart_returns_daily','mart_reviews_daily']},
+  {id:'all',label:'Toàn bộ Gold (29)',tables:null}
+];
+const erdDomains=[
+  {id:'sales',label:'Bán hàng & Đơn',tables:['customers','carts','cart_items','orders','order_items','order_status_history','payments','coupons','coupon_redemptions','stores','cities']},
+  {id:'stock',label:'Sản phẩm & Kho',tables:['categories','products','product_variants','cities','stores','inventory','store_inventory','inbound_receipts','inbound_receipt_items','inventory_transactions']},
+  {id:'aftersales',label:'Giao vận & Hậu mãi',tables:['orders','order_items','payments','cities','delivery_staff','shipments','shipment_attempts','return_requests','return_items','refunds','product_reviews']},
+  {id:'customer',label:'Khách hàng & KM',tables:['customers','customer_credentials','cities','stores','carts','cart_items','wishlist_items','orders','coupons','coupon_redemptions','product_reviews']},
+  {id:'all',label:'Tất cả (28)',tables:null}
+];
 const canvasState={
-  preset:'lakehouse',
-  layers:new Set(canvasPresets.lakehouse.layers),
+  preset:'gold',
+  layers:new Set(canvasPresets.gold.layers),
+  goldDomain:'star',
+  erdDomain:'sales',
+  hovered:null,
   showFk:false,
+  showLabels:false,
   isolate:false,
   selected:null,
   wide:false,
   panelWidth:null,
   positions:{},
-  tx:40,ty:68,scale:0.75,
+  tx:40,ty:68,scale:0.85,
   cleanup:null
 };
 function canvasLayerOf(id){
@@ -1416,7 +1569,7 @@ function canvasLayerOf(id){
   if(n.kind==='Staging')return 'stg';
   if(n.kind==='Bronze')return 'brz';
   if(n.kind==='Silver')return 'slv';
-  if(n.kind==='Gold')return n.name.startsWith('mart_')?'mart':'core';
+  if(n.kind==='Gold')return n.name.startsWith('mart_')?'mart':n.name.startsWith('fact_')?'fact':'dim';
   return null;
 }
 function canvasLabelOf(id){
@@ -1486,18 +1639,86 @@ function buildCanvasModel(){
     for(const [,ds] of charts)addFlow('ds:'+ds,boardId,'Dashboard');
   }
 
+  // Extract single-column UNIQUE constraints/indexes from DDL so UML end multiplicities are exact.
+  const ddl=files['database/schema.sql']||'';
+  const uniqueCols=new Set();
+  for(const m of ddl.matchAll(/CREATE\s+UNIQUE\s+INDEX\s+\w+\s+ON\s+(\w+)\s*\(\s*(\w+)\s*\)/gi)){
+    uniqueCols.add(m[1]+'.'+m[2]);
+  }
+  for(const m of ddl.matchAll(/^CREATE\s+TABLE\s+(\w+)\s*\(([\s\S]*?)^\);/gm)){
+    for(const u of m[2].matchAll(/UNIQUE\s*\(\s*(\w+)\s*\)/gi)){
+      uniqueCols.add(m[1]+'.'+u[1]);
+    }
+  }
+  // Keep every FK column as a distinct UML relationship (parent -> child), including self-associations.
   const fkEdges=[];
   for(const k of keys){
     if(nodes[k]?.kind!=='PostgreSQL')continue;
-    for(const [col,[parent,pk]] of Object.entries(catalog[k]?.fk||{})){
-      const target='postgres.'+parent;
-      if(seen.has(target)&&target!==k)fkEdges.push({from:k,to:target,kind:col+' → '+pk,fk:true});
+    const tName=k.slice(9);
+    const pkList=(catalog[k]?.pk||'').split(',').map(s=>s.trim()).filter(Boolean);
+    for(const [col,[parent]] of Object.entries(catalog[k]?.fk||{})){
+      const from='postgres.'+parent;
+      if(!seen.has(from))continue;
+      const def=catalog[k]?.columns?.[col]||'';
+      const notNull=/\bNOT NULL\b/i.test(def);
+      const isSinglePk=pkList.length===1&&pkList[0]===col;
+      const isUnique=isSinglePk||uniqueCols.has(tName+'.'+col);
+      const parentMult=notNull?'1':'0..1';
+      const childMult=isUnique?'0..1':'0..*';
+      const relType=umlCompositions.has(tName+'.'+col)?'composition':'association';
+      fkEdges.push({from,to:k,kind:col,fk:true,self:from===k,relType,parentMult,childMult});
     }
   }
-  return {allNodes,nodeMap:Object.fromEntries(allNodes.map(n=>[n.id,n])),flowEdges,fkEdges};
+  // Build Gold Star-Schema UML relationships (associations, compositions, and «derive»/«seed» dependencies).
+  const goldId=name=>seen.has(gold(name))?gold(name):'dbt/seeds/'+name+'.csv';
+  const goldUmlEdges=[];
+  const goldPairSeen=new Set();
+  for(const [parentName,childName,col,relType,parentMult,childMult] of goldStarLinks){
+    const from=goldId(parentName),to=goldId(childName);
+    if(!seen.has(from)||!seen.has(to))continue;
+    goldPairSeen.add(from+'->'+to);
+    goldUmlEdges.push({from,to,kind:col,fk:false,goldRel:true,self:false,relType,parentMult,childMult});
+  }
+  for(const e of flowEdges){
+    const fn=nodes[e.from],tn=nodes[e.to];
+    if(!fn||!tn||fn.kind!=='Gold'||tn.kind!=='Gold')continue;
+    const isSeed=fn.path.endsWith('.csv');
+    const isMart=tn.name.startsWith('mart_');
+    const isShipRev=fn.name==='fact_shipment'&&tn.name==='fact_review';
+    if(!isMart&&!isSeed&&!isShipRev)continue;
+    const sig=e.from+'->'+e.to;
+    if(goldPairSeen.has(sig))continue;
+    goldPairSeen.add(sig);
+    goldUmlEdges.push({from:e.from,to:e.to,kind:isSeed?'«seed»':'«derive»',fk:false,goldRel:true,self:false,relType:'dependency',parentMult:'',childMult:''});
+  }
+  return {allNodes,nodeMap:Object.fromEntries(allNodes.map(n=>[n.id,n])),flowEdges,fkEdges,goldUmlEdges};
 }
 function activeCanvasGraph(model){
-  const visible=new Set(model.allNodes.filter(n=>canvasState.layers.has(n.layer)).map(n=>n.id));
+  let visible=new Set(model.allNodes.filter(n=>canvasState.layers.has(n.layer)).map(n=>n.id));
+  if(canvasState.preset==='erd'&&canvasState.erdDomain!=='all'){
+    const dom=erdDomains.find(d=>d.id===canvasState.erdDomain);
+    if(dom&&dom.tables){
+      visible=new Set(dom.tables.map(t=>'postgres.'+t).filter(id=>visible.has(id)));
+    }
+  }else if(canvasState.preset==='gold'){
+    const goldId=name=>model.nodeMap[gold(name)]?gold(name):'dbt/seeds/'+name+'.csv';
+    if(canvasState.goldDomain!=='all'){
+      const dom=goldDomains.find(d=>d.id===canvasState.goldDomain);
+      if(dom&&dom.tables){
+        visible=new Set(dom.tables.map(goldId).filter(id=>visible.has(id)));
+      }
+    }
+    let goldEdges=model.goldUmlEdges.filter(e=>visible.has(e.from)&&visible.has(e.to));
+    let keep=visible;
+    if(canvasState.isolate&&canvasState.selected&&visible.has(canvasState.selected)){
+      const {up,down}=canvasLineage(canvasState.selected,goldEdges);
+      keep=new Set([canvasState.selected,...up,...down]);
+    }
+    return {
+      nodesList:model.allNodes.filter(n=>keep.has(n.id)),
+      edgesList:goldEdges.filter(e=>keep.has(e.from)&&keep.has(e.to))
+    };
+  }
   const outAll=new Map();
   for(const e of model.flowEdges){
     (outAll.get(e.from)??outAll.set(e.from,[]).get(e.from)).push(e);
@@ -1505,12 +1726,12 @@ function activeCanvasGraph(model){
   // Bridge across hidden intermediate layers so Mart -> Dashboard or PG -> Silver stays connected.
   const activeEdges=[];
   const edgeSeen=new Set();
-  const pushEdge=(from,to,kind,fk=false)=>{
-    if(from===to)return;
-    const sig=from+'->'+to+(fk?'|fk':'');
+  const pushEdge=(from,to,kind,fk=false,extra=null)=>{
+    if(!fk&&from===to)return;
+    const sig=from+'->'+to+(fk?'|fk|'+kind:'');
     if(edgeSeen.has(sig))return;
     edgeSeen.add(sig);
-    activeEdges.push({from,to,kind,fk});
+    activeEdges.push(extra?{from,to,kind,fk,...extra}:{from,to,kind,fk});
   };
   for(const start of visible){
     const visited=new Set([start]);
@@ -1527,7 +1748,9 @@ function activeCanvasGraph(model){
   }
   if(canvasState.showFk){
     for(const e of model.fkEdges){
-      if(visible.has(e.from)&&visible.has(e.to))pushEdge(e.from,e.to,e.kind,true);
+      if(visible.has(e.from)&&visible.has(e.to)){
+        pushEdge(e.from,e.to,e.kind,true,{self:e.self,relType:e.relType,parentMult:e.parentMult,childMult:e.childMult});
+      }
     }
   }
   let keep=visible;
@@ -1554,67 +1777,568 @@ function canvasLineage(root,edgesList){
   return {up:bfs(root,inc),down:bfs(root,out)};
 }
 function computeCanvasLayout(nodesList,edgesList,reset){
-  const W=214,H=66,COL_GAP=115,ROW_GAP=16;
-  if(canvasState.preset==='erd'&&canvasState.showFk){
-    const domainRules=[
-      [/categor|product|variant/,'Danh mục sản phẩm'],
-      [/customer|cart|wishlist/,'Khách hàng & Giỏ hàng'],
-      [/order|payment|coupon/,'Đơn hàng & Thanh toán'],
-      [/delivery|shipment/,'Giao vận'],
-      [/return|refund|review/,'Đổi trả & Đánh giá'],
-      [/cit(y|ies)|store|inventory|inbound/,'Kho & Cửa hàng']
-    ];
-    const groupsMap=new Map();
-    for(const n of nodesList){
-      const d=domainRules.find(([re])=>re.test(n.label))?.[1]||'Khác';
-      (groupsMap.get(d)??groupsMap.set(d,[]).get(d)).push(n);
+  const W=214,H=66,COL_GAP=210,ROW_GAP=30;
+  const orderColumnsSugiyama=(columns,useFk)=>{
+    if(columns.length<2)return;
+    const colOf=new Map();
+    columns.forEach((col,ci)=>col.items.forEach(n=>colOf.set(n.id,ci)));
+    const prevNbr=new Map(),nextNbr=new Map();
+    const link=(a,b)=>{
+      const ca=colOf.get(a),cb=colOf.get(b);
+      if(ca===undefined||cb===undefined||ca===cb)return;
+      if(ca<cb){
+        (nextNbr.get(a)??nextNbr.set(a,[]).get(a)).push(b);
+        (prevNbr.get(b)??prevNbr.set(b,[]).get(b)).push(a);
+      }else{
+        (prevNbr.get(a)??prevNbr.set(a,[]).get(a)).push(b);
+        (nextNbr.get(b)??nextNbr.set(b,[]).get(b)).push(a);
+      }
+    };
+    const filtered=edgesList.filter(e=>useFk?e.fk:!e.fk);
+    const active=filtered.length?filtered:edgesList;
+    for(const e of active)link(e.from,e.to);
+
+    const normY=new Map();
+    const syncColNorm=ci=>{
+      const items=columns[ci].items;
+      const denom=Math.max(1,items.length);
+      items.forEach((n,i)=>normY.set(n.id,(i+0.5)/denom));
+    };
+    for(let ci=0;ci<columns.length;ci++){
+      columns[ci].items.sort((a,b)=>a.label.localeCompare(b.label));
+      syncColNorm(ci);
     }
+    const meanPos=(id,nbrMap)=>{
+      const ns=nbrMap.get(id);
+      if(!ns||!ns.length)return normY.get(id);
+      let sum=0;
+      for(const nb of ns)sum+=normY.get(nb);
+      return sum/ns.length;
+    };
+    for(let pass=0;pass<6;pass++){
+      if(pass%2===0){
+        for(let c=1;c<columns.length;c++){
+          const scores=new Map(columns[c].items.map(n=>[n.id,meanPos(n.id,prevNbr)]));
+          columns[c].items.sort((a,b)=>(scores.get(a.id)-scores.get(b.id))||a.label.localeCompare(b.label));
+          syncColNorm(c);
+        }
+      }else{
+        for(let c=columns.length-2;c>=0;c--){
+          const scores=new Map(columns[c].items.map(n=>[n.id,meanPos(n.id,nextNbr)]));
+          columns[c].items.sort((a,b)=>(scores.get(a.id)-scores.get(b.id))||a.label.localeCompare(b.label));
+          syncColNorm(c);
+        }
+      }
+    }
+  };
+  const centerColumns=(columns)=>{
+    const maxCount=Math.max(1,...columns.map(c=>c.items.length));
+    const maxHeight=maxCount*H+(maxCount-1)*ROW_GAP;
     const lanes=[];
-    let col=0;
-    for(const [label,items] of groupsMap){
-      items.sort((a,b)=>a.label.localeCompare(b.label));
-      const x=col*(W+95);
-      lanes.push({x,label:label+' · '+items.length,color:'#2563eb'});
-      items.forEach((n,i)=>{
-        if(reset||!canvasState.positions[n.id])canvasState.positions[n.id]={x,y:i*(H+24)};
+    for(const col of columns){
+      const height=col.items.length*H+(col.items.length-1)*ROW_GAP;
+      const offsetY=Math.round((maxHeight-height)/2);
+      lanes.push({x:col.x,label:col.label,color:col.color,offsetY});
+      col.items.forEach((n,i)=>{
+        const y=offsetY+i*(H+ROW_GAP);
+        if(reset||!canvasState.positions[n.id])canvasState.positions[n.id]={x:col.x,y};
       });
-      col++;
     }
     return {lanes,W,H};
+  };
+  if(canvasState.preset==='gold'){
+    const UW=248,UCOL_GAP=165,UROW_GAP=42;
+    const heights=new Map(nodesList.map(n=>[n.id,umlBoxHeight(n.id)]));
+    let columns=[];
+    if(canvasState.goldDomain==='star'){
+      const colDefs=[
+        ['dim_date','dim_city','dim_store','dim_customer','dim_staff'],
+        ['fact_order','fact_inventory_daily'],
+        ['fact_order_item','fact_shipment','fact_return','fact_review'],
+        ['dim_product','dim_variant']
+      ];
+      columns=colDefs.map(names=>{
+        const set=new Set(names);
+        return {items:nodesList.filter(n=>set.has(n.label))};
+      }).filter(col=>col.items.length>0);
+    }else{
+      const seeds=nodesList.filter(n=>nodes[n.id]?.path.endsWith('.csv'));
+      const dims=nodesList.filter(n=>n.layer==='dim'&&!nodes[n.id]?.path.endsWith('.csv'));
+      const facts=nodesList.filter(n=>n.layer==='fact');
+      const marts=nodesList.filter(n=>n.layer==='mart');
+      columns=[seeds,dims,facts,marts].filter(arr=>arr.length>0).map(items=>({items}));
+    }
+    orderColumnsSugiyama(columns,false);
+    const colHeights=columns.map(col=>col.items.reduce((s,n)=>s+heights.get(n.id),0)+Math.max(0,col.items.length-1)*UROW_GAP);
+    const maxHeight=Math.max(1,...colHeights);
+    columns.forEach((col,ci)=>{
+      const x=ci*(UW+UCOL_GAP);
+      let y=Math.round((maxHeight-colHeights[ci])/2);
+      for(const n of col.items){
+        if(reset||!canvasState.positions[n.id])canvasState.positions[n.id]={x,y};
+        y+=heights.get(n.id)+UROW_GAP;
+      }
+    });
+    return {lanes:[],W:UW,H:140,heights,isUml:true,umlKind:'gold'};
   }
-  const order=['pg','pg_extra','stg','brz','slv','core','mart','ds','board'];
+  if(canvasState.preset==='erd'&&canvasState.showFk){
+    const UW=248,UCOL_GAP=165,UROW_GAP=42;
+    const heights=new Map(nodesList.map(n=>[n.id,umlBoxHeight(n.id)]));
+    const idSet=new Set(nodesList.map(n=>n.id));
+    const parents=new Map(nodesList.map(n=>[n.id,[]]));
+    for(const e of edgesList){
+      if(e.fk&&!e.self&&idSet.has(e.from)&&idSet.has(e.to)&&e.from!==e.to)parents.get(e.to).push(e.from);
+    }
+    const depthCache=new Map();
+    const getDepth=(id,visiting=new Set())=>{
+      if(depthCache.has(id))return depthCache.get(id);
+      if(visiting.has(id))return 0;
+      visiting.add(id);
+      const ps=parents.get(id)||[];
+      const d=ps.length?1+Math.max(...ps.map(p=>getDepth(p,visiting))):0;
+      visiting.delete(id);
+      depthCache.set(id,d);
+      return d;
+    };
+    const byDepth=new Map();
+    for(const n of nodesList){
+      const d=getDepth(n.id);
+      (byDepth.get(d)??byDepth.set(d,[]).get(d)).push(n);
+    }
+    const depths=[...byDepth.keys()].sort((a,b)=>a-b);
+    const columns=depths.map(d=>({items:byDepth.get(d)}));
+    const targetMaxCols=nodesList.length<=16?4:5;
+    while(columns.length>targetMaxCols){
+      let minIdx=0;
+      for(let i=1;i<columns.length;i++){
+        if(columns[i].items.length<columns[minIdx].items.length)minIdx=i;
+      }
+      const leftLen=minIdx>0?columns[minIdx-1].items.length:Infinity;
+      const rightLen=minIdx<columns.length-1?columns[minIdx+1].items.length:Infinity;
+      if(leftLen<=rightLen){
+        columns[minIdx-1].items.push(...columns[minIdx].items);
+      }else{
+        columns[minIdx+1].items.unshift(...columns[minIdx].items);
+      }
+      columns.splice(minIdx,1);
+    }
+    orderColumnsSugiyama(columns,true);
+    const colHeights=columns.map(col=>col.items.reduce((s,n)=>s+heights.get(n.id),0)+Math.max(0,col.items.length-1)*UROW_GAP);
+    const maxHeight=Math.max(1,...colHeights);
+    columns.forEach((col,ci)=>{
+      const x=ci*(UW+UCOL_GAP);
+      let y=Math.round((maxHeight-colHeights[ci])/2);
+      for(const n of col.items){
+        if(reset||!canvasState.positions[n.id])canvasState.positions[n.id]={x,y};
+        y+=heights.get(n.id)+UROW_GAP;
+      }
+    });
+    return {lanes:[],W:UW,H:140,heights,isUml:true,umlKind:'erd'};
+  }
+  const order=['pg','pg_extra','stg','brz','slv','dim','fact','mart','ds','board'];
   const byLayer=new Map();
   for(const n of nodesList)(byLayer.get(n.layer)??byLayer.set(n.layer,[]).get(n.layer)).push(n);
-  const inc=new Map();
-  for(const e of edgesList)if(!e.fk)(inc.get(e.to)??inc.set(e.to,[]).get(e.to)).push(e.from);
-
   const activeOrder=order.filter(l=>byLayer.has(l));
-  const placed=new Map();
-  const lanes=[];
-  activeOrder.forEach((layerId,colIdx)=>{
-    const items=byLayer.get(layerId);
-    const x=colIdx*(W+COL_GAP);
-    if(colIdx===0){
-      items.sort((a,b)=>a.label.localeCompare(b.label));
-    }else{
-      items.sort((a,b)=>{
-        const avg=id=>{
-          const parents=(inc.get(id)||[]).filter(p=>placed.has(p));
-          return parents.length?parents.reduce((s,p)=>s+placed.get(p),0)/parents.length:1e9;
-        };
-        return avg(a.id)-avg(b.id)||a.label.localeCompare(b.label);
+  const columns=activeOrder.map((layerId,colIdx)=>({
+    x:colIdx*(W+COL_GAP),
+    label:canvasLayerMap[layerId].label+' ('+byLayer.get(layerId).length+')',
+    color:canvasLayerMap[layerId].color,
+    items:byLayer.get(layerId)
+  }));
+  orderColumnsSugiyama(columns,false);
+  return {...centerColumns(columns),heights:null,isUml:false};
+}
+function orthoPath(pts,radius=7){
+  const clean=[];
+  for(const pt of pts){
+    if(clean.length&&Math.hypot(pt[0]-clean[clean.length-1][0],pt[1]-clean[clean.length-1][1])<0.5)continue;
+    while(clean.length>=2){
+      const a=clean[clean.length-2],b=clean[clean.length-1];
+      const sameX=Math.abs(a[0]-b[0])<0.5&&Math.abs(b[0]-pt[0])<0.5;
+      const sameY=Math.abs(a[1]-b[1])<0.5&&Math.abs(b[1]-pt[1])<0.5;
+      if(sameX||sameY)clean.pop();
+      else break;
+    }
+    clean.push(pt);
+  }
+  if(clean.length<2)return '';
+  const f=v=>Math.round(v*10)/10;
+  let d='M'+f(clean[0][0])+' '+f(clean[0][1]);
+  for(let i=1;i<clean.length-1;i++){
+    const a=clean[i-1],b=clean[i],c=clean[i+1];
+    const l1=Math.hypot(b[0]-a[0],b[1]-a[1]),l2=Math.hypot(c[0]-b[0],c[1]-b[1]);
+    const r=Math.min(radius,l1/2,l2/2);
+    if(r<1){d+=' L'+f(b[0])+' '+f(b[1]);continue}
+    const p1x=b[0]-(b[0]-a[0])/l1*r,p1y=b[1]-(b[1]-a[1])/l1*r;
+    const p2x=b[0]+(c[0]-b[0])/l2*r,p2y=b[1]+(c[1]-b[1])/l2*r;
+    d+=' L'+f(p1x)+' '+f(p1y)+' Q'+f(b[0])+' '+f(b[1])+' '+f(p2x)+' '+f(p2y);
+  }
+  const last=clean[clean.length-1];
+  return d+' L'+f(last[0])+' '+f(last[1]);
+}
+function computeUmlEdges(edgesList,positions,nodesList,W,heights){
+  const hOf=id=>heights?.get(id)||140;
+  const boxes=[];
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  let minNodeX=Infinity;
+  const expand=(x,y)=>{
+    if(x<minX)minX=x;if(x>maxX)maxX=x;
+    if(y<minY)minY=y;if(y>maxY)maxY=y;
+  };
+  for(const n of nodesList){
+    const p=positions[n.id];
+    if(!p)continue;
+    const h=hOf(n.id);
+    if(p.x<minNodeX)minNodeX=p.x;
+    expand(p.x,p.y);expand(p.x+W,p.y+h);
+    boxes.push({id:n.id,x1:p.x-10,y1:p.y-10,x2:p.x+W+10,y2:p.y+h+10});
+  }
+  const geoms=new Map();
+  const rightPorts=new Map(),leftPorts=new Map();
+  const addPort=(map,id,entry)=>{(map.get(id)??map.set(id,[]).get(id)).push(entry)};
+  const infos=[];
+  for(const e of edgesList){
+    const a=positions[e.from],b=positions[e.to];
+    if(!a||!b)continue;
+    if(e.self||e.from===e.to){
+      const xR=a.x+W,yOut=a.y+20,yTop=a.y-26,xIn=a.x+W-38,xLoop=xR+38;
+      const d=orthoPath([[xR,yOut],[xLoop,yOut],[xLoop,yTop],[xIn,yTop],[xIn,a.y]],6);
+      const m1={x:xR+14,y:yOut-8,anchor:'start',text:e.parentMult||'0..1'};
+      const m2={x:xIn-6,y:a.y-8,anchor:'end',text:e.childMult||'0..*'};
+      const mx=xR+2,my=yTop-12;
+      expand(xLoop+14,yTop-22);expand(xIn-32,yTop-22);
+      geoms.set(e,{d,mx,my,m1,m2});
+      continue;
+    }
+    const dx=b.x-a.x;
+    const sameCol=Math.abs(dx)<W*0.55;
+    let fromSide,toSide;
+    if(sameCol){
+      const useLeft=Math.abs(a.x-minNodeX)<10;
+      fromSide=useLeft?'left':'right';
+      toSide=fromSide;
+    }else if(dx>=0){fromSide='right';toSide='left'}
+    else{fromSide='left';toSide='right'}
+    const ha=hOf(e.from),hb=hOf(e.to);
+    const info={e,a,b,ha,hb,sameCol,fromSide,toSide,y1:a.y+ha/2,y2:b.y+hb/2};
+    infos.push(info);
+    addPort(fromSide==='right'?rightPorts:leftPorts,e.from,{info,end:'from',py:b.y+hb/2,px:b.x,kind:e.kind||''});
+    addPort(toSide==='right'?rightPorts:leftPorts,e.to,{info,end:'to',py:a.y+ha/2,px:a.x,kind:e.kind||''});
+  }
+  const assignPorts=portMap=>{
+    for(const [id,list] of portMap){
+      const p=positions[id];
+      if(!p)continue;
+      const h=hOf(id);
+      list.sort((u,v)=>(u.py-v.py)||(u.px-v.px)||u.kind.localeCompare(v.kind));
+      const yMin=h<90?p.y+18:p.y+52;
+      const yMax=Math.max(yMin,p.y+h-14);
+      const cnt=list.length;
+      list.forEach((item,i)=>{
+        const y=cnt===1?Math.min(p.y+h/2,yMin+(yMax-yMin)/2):yMin+(i/(cnt-1))*(yMax-yMin);
+        if(item.end==='from')item.info.y1=y;
+        else item.info.y2=y;
       });
     }
-    lanes.push({x,label:canvasLayerMap[layerId].label+' · '+items.length,color:canvasLayerMap[layerId].color});
-    items.forEach((n,i)=>{
-      const y=i*(H+ROW_GAP);
-      placed.set(n.id,y);
-      if(reset||!canvasState.positions[n.id])canvasState.positions[n.id]={x,y};
+  };
+  assignPorts(rightPorts);
+  assignPorts(leftPorts);
+
+  const clearCross=[];
+  const sameColGroups=new Map();
+  const skipCorridors=new Map();
+  const multBoxes=[];
+  const placeMult=(x,y,anchor,text)=>{
+    const w=Math.max(12,String(text||'').length*6.8);
+    const bx=anchor==='start'?x:anchor==='end'?x-w:x-w/2;
+    const item={x,y,anchor,text,bx,hw:w/2+2,hh:7};
+    multBoxes.push(item);
+    return item;
+  };
+  const makeMults=(info,x1,y1,x2,y2)=>{
+    const {e,fromSide,toSide}=info;
+    if(e.relType==='dependency'||(!e.parentMult&&!e.childMult))return {m1:null,m2:null};
+    const dx1=(fromSide==='right'?1:-1)*(e.relType==='composition'?22:10);
+    const dx2=(toSide==='right'?1:-1)*10;
+    const m1=placeMult(x1+dx1,y1-7,fromSide==='right'?'start':'end',e.parentMult||'');
+    const m2=placeMult(x2+dx2,y2-7,toSide==='right'?'start':'end',e.childMult||'');
+    expand(m1.x+(m1.anchor==='end'?-28:28),m1.y-10);
+    expand(m2.x+(m2.anchor==='end'?-28:28),m2.y-10);
+    return {m1,m2};
+  };
+
+  for(const info of infos){
+    const {e,a,b,sameCol,fromSide,toSide,y1,y2}=info;
+    const x1=fromSide==='right'?a.x+W:a.x;
+    const x2=toSide==='right'?b.x+W:b.x;
+    info.x1=x1;info.x2=x2;
+    if(sameCol){
+      const bucket=(fromSide==='left'?'L:':'R:')+Math.round(a.x/60);
+      (sameColGroups.get(bucket)??sameColGroups.set(bucket,[]).get(bucket)).push(info);
+      continue;
+    }
+    const loX=Math.min(x1,x2),hiX=Math.max(x1,x2);
+    const interBoxes=boxes.filter(bx=>bx.id!==e.from&&bx.id!==e.to&&bx.x1>=loX+6&&bx.x2<=hiX-6);
+    if(!interBoxes.length){
+      const bucket=Math.round((x1+x2)/120);
+      (clearCross[bucket]??(clearCross[bucket]=[])).push(info);
+    }else{
+      const minObsY=Math.min(...interBoxes.map(bx=>bx.y1));
+      const maxObsY=Math.max(...interBoxes.map(bx=>bx.y2));
+      const intervals=interBoxes.map(bx=>[bx.y1,bx.y2]).sort((u,v)=>u[0]-v[0]);
+      const merged=[];
+      for(const iv of intervals){
+        if(!merged.length||iv[0]>merged[merged.length-1][1])merged.push([iv[0],iv[1]]);
+        else if(iv[1]>merged[merged.length-1][1])merged[merged.length-1][1]=iv[1];
+      }
+      const candidates=[
+        {y:minObsY-22,kind:'top'},
+        {y:maxObsY+22,kind:'bot'}
+      ];
+      for(let k=0;k<merged.length-1;k++){
+        const gap=merged[k+1][0]-merged[k][1];
+        if(gap>=22)candidates.push({y:(merged[k][1]+merged[k+1][0])/2,kind:'mid'});
+      }
+      const midY=(y1+y2)/2;
+      candidates.sort((u,v)=>Math.abs(u.y-midY)-Math.abs(v.y-midY));
+      const pick=candidates[0];
+      const rKey=pick.kind+':'+Math.round(pick.y/18);
+      const count=skipCorridors.get(rKey)||0;
+      skipCorridors.set(rKey,count+1);
+      let routeY=pick.y;
+      if(pick.kind==='top')routeY-=count*14;
+      else if(pick.kind==='bot')routeY+=count*14;
+      else if(count>0)routeY+=(count%2===1?1:-1)*Math.min(8,Math.ceil(count/2)*5);
+      const dir=x2>=x1?1:-1;
+      const maxStub=Math.max(24,Math.min(72,Math.abs(x2-x1)*0.2));
+      const stub=Math.min(maxStub,34+(count%3)*14);
+      const s1x=x1+dir*stub;
+      const s2x=x2-dir*stub;
+      const d=orthoPath([[x1,y1],[s1x,y1],[s1x,routeY],[s2x,routeY],[s2x,y2],[x2,y2]],7);
+      const staggerX=((count%3)-1)*52;
+      const mx=(s1x+s2x)/2+staggerX,my=routeY;
+      const {m1,m2}=makeMults(info,x1,y1,x2,y2);
+      expand(s1x,routeY);expand(s2x,routeY);expand(mx,my);
+      geoms.set(e,{d,mx,my,m1,m2});
+    }
+  }
+
+  for(const key of Object.keys(clearCross)){
+    const list=clearCross[key];
+    list.sort((u,v)=>(u.y1+u.y2)-(v.y1+v.y2));
+    const cnt=list.length;
+    list.forEach((info,idx)=>{
+      const {e,x1,y1,x2,y2}=info;
+      const loX=Math.min(x1,x2),hiX=Math.max(x1,x2);
+      const pad=Math.min(42,(hiX-loX)*0.25);
+      const avail=Math.max(12,(hiX-loX)-pad*2);
+      const midX=loX+pad+((idx+0.5)/cnt)*avail;
+      const d=orthoPath([[x1,y1],[midX,y1],[midX,y2],[x2,y2]],7);
+      const mx=midX;
+      const my=Math.abs(y2-y1)>32?(y1+y2)/2+((idx%3)-1)*14:y1;
+      const {m1,m2}=makeMults(info,x1,y1,x2,y2);
+      expand(midX,y1);expand(midX,y2);expand(mx,my);
+      geoms.set(e,{d,mx,my,m1,m2});
     });
-  });
-  return {lanes,W,H};
+  }
+
+  for(const list of sameColGroups.values()){
+    list.sort((u,v)=>Math.abs(u.y2-u.y1)-Math.abs(v.y2-v.y1));
+    list.forEach((info,idx)=>{
+      const {e,fromSide,x1,y1,x2,y2}=info;
+      const trackX=fromSide==='left'?Math.min(x1,x2)-36-idx*22:Math.max(x1,x2)+36+idx*22;
+      const d=orthoPath([[x1,y1],[trackX,y1],[trackX,y2],[x2,y2]],7);
+      const mx=trackX,my=(y1+y2)/2;
+      const {m1,m2}=makeMults(info,x1,y1,x2,y2);
+      expand(trackX,y1);expand(trackX,y2);expand(mx,my);
+      geoms.set(e,{d,mx,my,m1,m2});
+    });
+  }
+
+  // Separate any colliding multiplicity labels cleanly.
+  if(multBoxes.length>1){
+    const boxesForSep=multBoxes.map(m=>({ref:m,x:m.bx+m.hw-2,y:m.y-4,hw:m.hw,hh:m.hh}));
+    resolveLabelBoxes(boxesForSep);
+    for(const b of boxesForSep)b.ref.y=b.y+4;
+  }
+
+  return {geoms,bounds:Number.isFinite(minX)?{minX,minY,maxX,maxY}:null};
 }
-function canvasEdgePath(a,b,W,H){
+function computeCanvasEdges(edgesList,positions,nodesList,W,H){
+  const boxes=[];
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  const expand=(x,y)=>{
+    if(x<minX)minX=x;if(x>maxX)maxX=x;
+    if(y<minY)minY=y;if(y>maxY)maxY=y;
+  };
+  for(const n of nodesList){
+    const p=positions[n.id];
+    if(!p)continue;
+    expand(p.x,p.y);expand(p.x+W,p.y+H);
+    boxes.push({id:n.id,x1:p.x-8,y1:p.y-8,x2:p.x+W+8,y2:p.y+H+8});
+  }
+  const rightPorts=new Map(),leftPorts=new Map();
+  const addPort=(map,id,entry)=>{(map.get(id)??map.set(id,[]).get(id)).push(entry)};
+  const infos=[];
+  for(const e of edgesList){
+    const a=positions[e.from],b=positions[e.to];
+    if(!a||!b)continue;
+    const dx=b.x-a.x;
+    const sameCol=Math.abs(dx)<W*0.55;
+    let fromSide,toSide;
+    if(sameCol){fromSide='right';toSide='right'}
+    else if(dx>=0){fromSide='right';toSide='left'}
+    else{fromSide='left';toSide='right'}
+    const info={e,a,b,sameCol,fromSide,toSide,y1:a.y+H/2,y2:b.y+H/2};
+    infos.push(info);
+    addPort(fromSide==='right'?rightPorts:leftPorts,e.from,{info,end:'from',py:b.y+H/2,px:b.x});
+    addPort(toSide==='right'?rightPorts:leftPorts,e.to,{info,end:'to',py:a.y+H/2,px:a.x});
+  }
+  const assignPorts=portMap=>{
+    for(const [id,list] of portMap){
+      const p=positions[id];
+      if(!p)continue;
+      list.sort((u,v)=>(u.py-v.py)||(u.px-v.px));
+      const cnt=list.length;
+      list.forEach((item,i)=>{
+        const y=cnt===1?p.y+H/2:p.y+12+(i/(cnt-1))*(H-24);
+        if(item.end==='from')item.info.y1=y;
+        else item.info.y2=y;
+      });
+    }
+  };
+  assignPorts(rightPorts);
+  assignPorts(leftPorts);
+
+  const geoms=new Map();
+  const clearCross=[];
+  const sameColGroups=new Map();
+  const skipCorridors=new Map();
+
+  for(const info of infos){
+    const {e,a,b,sameCol,fromSide,toSide,y1,y2}=info;
+    const x1=fromSide==='right'?a.x+W:a.x;
+    const x2=toSide==='right'?b.x+W:b.x;
+    info.x1=x1;info.x2=x2;
+    if(sameCol){
+      const bucket=Math.round(a.x/60);
+      (sameColGroups.get(bucket)??sameColGroups.set(bucket,[]).get(bucket)).push(info);
+      continue;
+    }
+    const loX=Math.min(x1,x2),hiX=Math.max(x1,x2);
+    const interBoxes=boxes.filter(bx=>bx.id!==e.from&&bx.id!==e.to&&bx.x1>=loX+6&&bx.x2<=hiX-6);
+    const hitsBox=bx=>{
+      const t1=(bx.x1-x1)/(x2-x1),t2=(bx.x2-x1)/(x2-x1);
+      const ya=y1+(y2-y1)*Math.max(0,Math.min(1,t1));
+      const yb=y1+(y2-y1)*Math.max(0,Math.min(1,t2));
+      return Math.max(ya,yb)>=bx.y1&&Math.min(ya,yb)<=bx.y2;
+    };
+    if(!interBoxes.length||!interBoxes.some(hitsBox)){
+      const bucket=Math.round((x1+x2)/120);
+      (clearCross[bucket]??(clearCross[bucket]=[])).push(info);
+    }else{
+      const minObsY=Math.min(...interBoxes.map(bx=>bx.y1));
+      const maxObsY=Math.max(...interBoxes.map(bx=>bx.y2));
+      const intervals=interBoxes.map(bx=>[bx.y1,bx.y2]).sort((u,v)=>u[0]-v[0]);
+      const merged=[];
+      for(const iv of intervals){
+        if(!merged.length||iv[0]>merged[merged.length-1][1])merged.push([iv[0],iv[1]]);
+        else if(iv[1]>merged[merged.length-1][1])merged[merged.length-1][1]=iv[1];
+      }
+      const candidates=[
+        {y:minObsY-18,kind:'top'},
+        {y:maxObsY+18,kind:'bot'}
+      ];
+      for(let k=0;k<merged.length-1;k++){
+        const gap=merged[k+1][0]-merged[k][1];
+        if(gap>=16)candidates.push({y:(merged[k][1]+merged[k+1][0])/2,kind:'mid'});
+      }
+      const midY=(y1+y2)/2;
+      candidates.sort((u,v)=>Math.abs(u.y-midY)-Math.abs(v.y-midY));
+      const pick=candidates[0];
+      const rKey=pick.kind+':'+Math.round(pick.y/16);
+      const count=skipCorridors.get(rKey)||0;
+      skipCorridors.set(rKey,count+1);
+      let routeY=pick.y;
+      if(pick.kind==='top')routeY-=count*10;
+      else if(pick.kind==='bot')routeY+=count*10;
+      else if(count>0)routeY+=(count%2===1?1:-1)*Math.min(6,Math.ceil(count/2)*4);
+      const dir=x2>=x1?1:-1;
+      const r=Math.min(34,Math.abs(x2-x1)*0.14);
+      const sx=x1+dir*2*r,ex=x2-dir*2*r;
+      const d='M'+x1+' '+y1+' C'+(x1+dir*r)+' '+y1+' '+(x1+dir*r)+' '+routeY+' '+sx+' '+routeY+
+        ' L'+ex+' '+routeY+' C'+(x2-dir*r)+' '+routeY+' '+(x2-dir*r)+' '+y2+' '+x2+' '+y2;
+      const staggerX=((count%3)-1)*46;
+      const mx=(x1+x2)/2+staggerX,my=routeY;
+      expand(x1,routeY);expand(x2,routeY);expand(mx,my);
+      geoms.set(e,{d,mx,my});
+    }
+  }
+
+  const tCycle=[0.42,0.50,0.58];
+  for(const key of Object.keys(clearCross)){
+    const list=clearCross[key];
+    list.sort((u,v)=>(u.y1+u.y2)-(v.y1+v.y2));
+    const cnt=list.length;
+    list.forEach((info,idx)=>{
+      const {e,x1,y1,x2,y2}=info;
+      const forward=x2>=x1;
+      const laneShift=cnt>1?((idx/(cnt-1))-0.5)*48:0;
+      const span=Math.abs(x2-x1);
+      const bend=Math.max(48,Math.min(180,span*0.48));
+      const c1x=forward?Math.min(x2-12,x1+bend+laneShift):Math.max(x2+12,x1-bend-laneShift);
+      const c2x=forward?Math.max(x1+12,x2-bend+laneShift):Math.min(x1-12,x2+bend-laneShift);
+      const d='M'+x1+' '+y1+' C'+c1x+' '+y1+' '+c2x+' '+y2+' '+x2+' '+y2;
+      const t=tCycle[idx%tCycle.length],mt=1-t;
+      const mx=mt*mt*mt*x1+3*mt*mt*t*c1x+3*mt*t*t*c2x+t*t*t*x2;
+      const my=mt*mt*mt*y1+3*mt*mt*t*y1+3*mt*t*t*y2+t*t*t*y2;
+      expand(c1x,y1);expand(c2x,y2);expand(mx,my);
+      geoms.set(e,{d,mx,my});
+    });
+  }
+
+  for(const list of sameColGroups.values()){
+    list.sort((u,v)=>Math.abs(u.y2-u.y1)-Math.abs(v.y2-v.y1));
+    list.forEach((info,idx)=>{
+      const {e,x1,y1,x2,y2}=info;
+      const arc=44+Math.min(72,Math.abs(y2-y1)*0.14)+idx*16;
+      const ctrlX=Math.max(x1,x2)+arc;
+      const d='M'+x1+' '+y1+' C'+ctrlX+' '+y1+' '+ctrlX+' '+y2+' '+x2+' '+y2;
+      const mx=0.125*x1+0.75*ctrlX+0.125*x2;
+      const my=0.5*(y1+y2);
+      expand(ctrlX,y1);expand(ctrlX,y2);expand(mx,my);
+      geoms.set(e,{d,mx,my});
+    });
+  }
+
+  return {geoms,bounds:Number.isFinite(minX)?{minX,minY,maxX,maxY}:null};
+}
+function resolveLabelBoxes(boxes){
+  if(boxes.length<2)return;
+  boxes.sort((a,b)=>(a.y-b.y)||(a.x-b.x));
+  for(let pass=0;pass<24;pass++){
+    let moved=false;
+    for(let i=0;i<boxes.length;i++){
+      const a=boxes[i];
+      for(let j=i+1;j<boxes.length;j++){
+        const b=boxes[j];
+        if(b.y-a.y>=a.hh+b.hh)break;
+        if(Math.abs(a.x-b.x)<a.hw+b.hw){
+          const overlap=(a.hh+b.hh)-Math.abs(b.y-a.y);
+          if(overlap>0){
+            const shift=overlap/2+1;
+            if(a.y<=b.y){a.y-=shift;b.y+=shift}
+            else{a.y+=shift;b.y-=shift}
+            moved=true;
+          }
+        }
+      }
+    }
+    if(!moved)break;
+    boxes.sort((a,b)=>(a.y-b.y)||(a.x-b.x));
+  }
+}
+function canvasEdgeGeom(a,b,W,H){
   const dx=b.x-a.x;
   let x1,y1,x2,y2,c1x,c1y,c2x,c2y;
   if(Math.abs(dx)>=W*0.55){
@@ -1623,18 +2347,46 @@ function canvasEdgePath(a,b,W,H){
     y1=a.y+H/2;
     x2=forward?b.x:b.x+W;
     y2=b.y+H/2;
-    const bend=Math.max(44,Math.min(180,Math.abs(x2-x1)*0.48));
+    const bend=Math.max(48,Math.min(180,Math.abs(x2-x1)*0.48));
     c1x=forward?x1+bend:x1-bend;c1y=y1;
     c2x=forward?x2-bend:x2+bend;c2y=y2;
   }else{
-    const down=b.y>=a.y;
-    x1=a.x+W/2;y1=down?a.y+H:a.y;
-    x2=b.x+W/2;y2=down?b.y:b.y+H;
-    const bend=Math.max(36,Math.abs(y2-y1)*0.45);
-    c1x=x1;c1y=down?y1+bend:y1-bend;
-    c2x=x2;c2y=down?y2-bend:y2+bend;
+    // Route intra-column edges cleanly around the right side so cards never obscure them.
+    const dist=Math.hypot(dx,b.y-a.y);
+    const arc=Math.max(46,Math.min(130,40+dist*0.18));
+    x1=a.x+W;y1=a.y+H/2;
+    x2=b.x+W;y2=b.y+H/2;
+    const ctrlX=Math.max(x1,x2)+arc;
+    c1x=ctrlX;c1y=y1;
+    c2x=ctrlX;c2y=y2;
   }
-  return 'M'+x1+' '+y1+' C'+c1x+' '+c1y+' '+c2x+' '+c2y+' '+x2+' '+y2;
+  const mx=0.125*x1+0.375*c1x+0.375*c2x+0.125*x2;
+  const my=0.125*y1+0.375*c1y+0.375*c2y+0.125*y2;
+  return {d:'M'+x1+' '+y1+' C'+c1x+' '+c1y+' '+c2x+' '+c2y+' '+x2+' '+y2,mx,my};
+}
+const canvasEdgePath=(a,b,W,H)=>canvasEdgeGeom(a,b,W,H).d;
+function syncSvgViewport(svgEl,positions,idsList,W,H,extraBounds=null,heights=null){
+  if(!svgEl||!idsList.length)return;
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  for(const id of idsList){
+    const p=positions[id];
+    if(!p)continue;
+    const h=heights?.get(id)||H;
+    minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);
+    maxX=Math.max(maxX,p.x+W);maxY=Math.max(maxY,p.y+h);
+  }
+  if(extraBounds){
+    minX=Math.min(minX,extraBounds.minX);minY=Math.min(minY,extraBounds.minY);
+    maxX=Math.max(maxX,extraBounds.maxX);maxY=Math.max(maxY,extraBounds.maxY);
+  }
+  if(!Number.isFinite(minX))return;
+  const pad=240;
+  const left=minX-pad,top=minY-pad,width=(maxX-minX)+pad*2,height=(maxY-minY)+pad*2;
+  svgEl.style.left=left+'px';
+  svgEl.style.top=top+'px';
+  svgEl.style.width=width+'px';
+  svgEl.style.height=height+'px';
+  svgEl.setAttribute('viewBox',left+' '+top+' '+width+' '+height);
 }
 function canvasInspectorHtml(id,model,edgesList){
   const item=model.nodeMap[id];
@@ -1732,10 +2484,12 @@ function canvasInspectorHtml(id,model,edgesList){
 function canvasPage(page,key){
   return '<div class="cv-head"><div class="cv-head-left"><span class="label">Dữ liệu</span><h1>Danh mục bảng</h1><small class="mute" id="cvStats"></small></div></div>'+
     '<div class="cv-bar">'+
-      '<select id="cvPreset" aria-label="Chế độ xem">'+Object.entries(canvasPresets).map(([k,p])=>'<option value="'+k+'" '+(canvasState.preset===k?'selected':'')+'>'+esc(p.label)+'</option>').join('')+'</select>'+
+      '<div class="cv-presets" id="cvPresets">'+Object.entries(canvasPresets).map(([k,p])=>'<button class="cv-preset-btn'+(canvasState.preset===k?' on':'')+'" data-preset="'+k+'">'+esc(p.label)+'</button>').join('')+'</div>'+
+      '<div class="cv-domains" id="cvDomains" hidden></div>'+
       '<div class="cv-search-wrap"><input id="cvSearch" type="search" placeholder="Tìm bảng / model / BI…" autocomplete="off"><div class="cv-search-menu" id="cvSearchMenu" hidden></div></div>'+
       '<div class="cv-chips" id="cvChips"></div>'+
-      '<button class="cv-chip '+(canvasState.showFk?'on':'')+'" id="cvFkToggle"><span class="dot" style="background:#64748b"></span>FK nguồn</button>'+
+      '<button class="cv-chip '+(canvasState.showFk?'on':'')+'" id="cvFkToggle"><span class="dot" style="background:#6366f1"></span>FK nguồn</button>'+
+      '<button class="cv-chip '+(canvasState.showLabels?'on':'')+'" id="cvLblToggle"><span class="dot" style="background:#475569"></span>Nhãn quan hệ</button>'+
     '</div>'+
     '<div class="cv-workspace">'+
       '<div class="cv-stage" id="cvStage">'+
@@ -1746,8 +2500,9 @@ function canvasPage(page,key){
           '<button id="cvZoomIn" title="Phóng to (+)">+</button>'+
           '<button id="cvFit" title="Vừa màn hình (0)">Vừa khung</button>'+
           '<button id="cvReset" title="Sắp xếp lại vị trí">Sắp xếp lại</button>'+
+          '<button id="cvIsolateBtn" hidden title="Chỉ hiện các bảng liên quan tới thẻ đang chọn">Chỉ hiện nhánh này</button>'+
         '</div>'+
-        '<div class="cv-hint">Kéo nền để di chuyển · Lăn chuột để thu phóng · Kéo thẻ để sắp xếp · Bấm thẻ xem chi tiết</div>'+
+        '<div class="cv-hint">Rê chuột lên thẻ để soi quan hệ · <span class="cv-leg-up">● Đầu vào</span> · <span class="cv-leg-down">● Đầu ra</span> · Bấm thẻ xem chi tiết · Kéo nền / Lăn chuột</div>'+
       '</div>'+
       '<div class="cv-resize" id="cvResize" hidden title="Kéo để chỉnh độ rộng bảng chi tiết"></div>'+
       '<div class="cv-panel" id="cvPanel" hidden></div>'+
@@ -1755,17 +2510,36 @@ function canvasPage(page,key){
 }
 function mountCanvas(focusKey){
   if(canvasState.cleanup){canvasState.cleanup();canvasState.cleanup=null}
+  canvasState.hovered=null;
   const model=buildCanvasModel();
   if(focusKey&&model.nodeMap[focusKey]){
     const layer=canvasLayerOf(focusKey);
     if(layer)canvasState.layers.add(layer);
+    if(canvasState.preset==='erd'){
+      if(!['pg','pg_extra'].includes(layer))canvasState.preset=null;
+      else if(canvasState.erdDomain!=='all'){
+        const dom=erdDomains.find(d=>d.id===canvasState.erdDomain);
+        const tName=focusKey.startsWith('postgres.')?focusKey.slice(9):focusKey;
+        if(dom&&dom.tables&&!dom.tables.includes(tName))canvasState.erdDomain='all';
+      }
+    }else if(canvasState.preset==='gold'){
+      if(!['dim','fact','mart'].includes(layer))canvasState.preset=null;
+      else if(canvasState.goldDomain!=='all'){
+        const dom=goldDomains.find(d=>d.id===canvasState.goldDomain);
+        const mName=nodes[focusKey]?.name||'';
+        if(dom&&dom.tables&&!dom.tables.includes(mName))canvasState.goldDomain='all';
+      }
+    }
     canvasState.selected=focusKey;
   }
   const stage=$('cvStage'),world=$('cvWorld'),svgEl=$('cvSvg'),lanesEl=$('cvLanes'),nodesEl=$('cvNodes'),panel=$('cvPanel'),resizeEl=$('cvResize');
-  const zoomVal=$('cvZoomVal'),chipsEl=$('cvChips'),statsEl=$('cvStats'),searchEl=$('cvSearch'),searchMenu=$('cvSearchMenu');
-  let curGraph={nodesList:[],edgesList:[]},layoutInfo={lanes:[],W:214,H:66};
+  const zoomVal=$('cvZoomVal'),chipsEl=$('cvChips'),domainsEl=$('cvDomains'),isolateBtn=$('cvIsolateBtn'),statsEl=$('cvStats'),searchEl=$('cvSearch'),searchMenu=$('cvSearchMenu');
+  const hintEl=stage.querySelector('.cv-hint');
+  let curGraph={nodesList:[],edgesList:[]},layoutInfo={lanes:[],W:214,H:66,heights:null,isUml:false};
   let edgePaths=[];
+  let edgeLayerEl=null;
   let spaceDown=false;
+  const hOf=id=>layoutInfo.heights?.get(id)||layoutInfo.H;
 
   const syncPanelWidth=()=>{
     panel.classList.toggle('wide',canvasState.wide);
@@ -1788,8 +2562,9 @@ function mountCanvas(focusKey){
     let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
     for(const id of list){
       const p=canvasState.positions[id];
-      minX=Math.min(minX,p.x);minY=Math.min(minY,p.y-46);
-      maxX=Math.max(maxX,p.x+layoutInfo.W);maxY=Math.max(maxY,p.y+layoutInfo.H);
+      const topPad=layoutInfo.isUml?42:46;
+      minX=Math.min(minX,p.x);minY=Math.min(minY,p.y-topPad);
+      maxX=Math.max(maxX,p.x+layoutInfo.W);maxY=Math.max(maxY,p.y+hOf(id));
     }
     const r=stage.getBoundingClientRect();
     const pad=48,bw=Math.max(1,maxX-minX),bh=Math.max(1,maxY-minY);
@@ -1804,7 +2579,7 @@ function mountCanvas(focusKey){
     const r=stage.getBoundingClientRect();
     canvasState.scale=Math.max(canvasState.scale,minScale);
     canvasState.tx=r.width/2-(p.x+layoutInfo.W/2)*canvasState.scale;
-    canvasState.ty=r.height/2-(p.y+layoutInfo.H/2)*canvasState.scale;
+    canvasState.ty=r.height/2-(p.y+hOf(id)/2)*canvasState.scale;
     applyTransform();
   };
   const zoomAt=(factor,cx,cy)=>{
@@ -1815,25 +2590,25 @@ function mountCanvas(focusKey){
     canvasState.scale=next;
     applyTransform();
   };
-  const updateSelectionStyles=()=>{
-    const sel=canvasState.selected;
-    const lin=sel?canvasLineage(sel,curGraph.edgesList):{up:new Set(),down:new Set()};
-    for(const el of nodesEl.children){
-      const id=el.dataset.id;
-      el.classList.toggle('sel',id===sel);
-      el.classList.toggle('up',Boolean(sel&&lin.up.has(id)));
-      el.classList.toggle('down',Boolean(sel&&lin.down.has(id)));
-      el.classList.toggle('dim',Boolean(sel&&id!==sel&&!lin.up.has(id)&&!lin.down.has(id)));
-    }
+  const resolveLabelOverlaps=()=>{
+    const boxes=[];
     for(const item of edgePaths){
-      const e=item.edge;
-      const isUp=Boolean(sel&&(e.to===sel||lin.up.has(e.to))&&lin.up.has(e.from));
-      const isDown=Boolean(sel&&(e.from===sel||lin.down.has(e.from))&&lin.down.has(e.to));
-      item.el.classList.toggle('up',isUp);
-      item.el.classList.toggle('down',isDown);
-      item.el.classList.toggle('dim',Boolean(sel&&!isUp&&!isDown));
-      item.el.setAttribute('marker-end',isUp?'url(#cvArrUp)':isDown?'url(#cvArrDown)':'url(#cvArr)');
+      if(!item.lbl||item.lbl.classList.contains('hidden'))continue;
+      boxes.push({item,x:item.bx,y:item.by,hw:item.rw/2+4,hh:10});
     }
+    resolveLabelBoxes(boxes);
+    for(const b of boxes){
+      b.item.lbl.setAttribute('transform','translate('+b.x.toFixed(1)+','+b.y.toFixed(1)+')');
+    }
+  };
+  const syncIsolateBtn=()=>{
+    isolateBtn.hidden=!canvasState.selected;
+    isolateBtn.classList.toggle('on',canvasState.isolate);
+    isolateBtn.textContent=canvasState.isolate?'Hiện toàn bộ':'Chỉ hiện nhánh này';
+  };
+  const updateInspector=()=>{
+    const sel=canvasState.selected;
+    syncIsolateBtn();
     if(sel&&model.nodeMap[sel]){
       panel.hidden=false;
       resizeEl.hidden=false;
@@ -1852,46 +2627,257 @@ function mountCanvas(focusKey){
       panel.innerHTML='';
     }
   };
-  const updateEdgesFor=(movedId)=>{
-    for(const item of edgePaths){
-      if(!movedId||item.edge.from===movedId||item.edge.to===movedId){
-        const a=canvasState.positions[item.edge.from],b=canvasState.positions[item.edge.to];
-        if(a&&b)item.el.setAttribute('d',canvasEdgePath(a,b,layoutInfo.W,layoutInfo.H));
+  const updateHighlights=()=>{
+    const sel=canvasState.selected;
+    const hov=canvasState.hovered;
+    const focus=hov||sel;
+    const directUp=new Set(),directDown=new Set();
+    if(focus){
+      for(const e of curGraph.edgesList){
+        if(e.to===focus)directUp.add(e.from);
+        if(e.from===focus)directDown.add(e.to);
       }
     }
+    const lin=focus?canvasLineage(focus,curGraph.edgesList):{up:new Set(),down:new Set()};
+    for(const el of nodesEl.children){
+      const id=el.dataset.id;
+      const isUp=Boolean(focus&&lin.up.has(id));
+      const isDown=Boolean(focus&&lin.down.has(id));
+      const isIndir=Boolean(focus&&id!==focus&&((isUp&&!directUp.has(id))||(isDown&&!directDown.has(id))));
+      el.classList.toggle('sel',id===sel);
+      el.classList.toggle('hov',Boolean(hov&&id===hov&&id!==sel));
+      el.classList.toggle('up',isUp);
+      el.classList.toggle('down',isDown);
+      el.classList.toggle('indirect',isIndir);
+      el.classList.toggle('dim',Boolean(focus&&id!==focus&&!isUp&&!isDown));
+    }
+    const isUml=Boolean(layoutInfo.isUml);
+    let totalHi=0;
+    const activeStates=edgePaths.map(item=>{
+      const e=item.edge;
+      const isSelfHi=Boolean(focus&&e.self&&e.from===focus);
+      const isDirectUp=Boolean(focus&&(e.to===focus&&!e.self)||isSelfHi);
+      const isDirectDown=Boolean(focus&&e.from===focus&&!e.self);
+      const isIndirUp=Boolean(focus&&!isDirectUp&&!e.self&&lin.up.has(e.from)&&lin.up.has(e.to));
+      const isIndirDown=Boolean(focus&&!isDirectDown&&!e.self&&lin.down.has(e.from)&&lin.down.has(e.to));
+      const isUp=isDirectUp||isIndirUp;
+      const isDown=isDirectDown||isIndirDown;
+      if(isUp||isDown)totalHi++;
+      return {isDirectUp,isDirectDown,isIndirUp,isIndirDown,isUp,isDown};
+    });
+    const toFront=[];
+    edgePaths.forEach((item,i)=>{
+      const e=item.edge;
+      const st=activeStates[i];
+      const isDim=Boolean(focus&&!st.isUp&&!st.isDown);
+      item.el.classList.toggle('up',st.isUp);
+      item.el.classList.toggle('down',st.isDown);
+      item.el.classList.toggle('indirect',st.isIndirUp||st.isIndirDown);
+      item.el.classList.toggle('dim',isDim);
+      if(isUml){
+        if(e.relType==='composition'){
+          item.el.setAttribute('marker-start',st.isUp?'url(#umlCompUp)':st.isDown?'url(#umlCompDown)':'url(#umlComp)');
+          item.el.removeAttribute('marker-end');
+        }else if(e.relType==='dependency'){
+          item.el.removeAttribute('marker-start');
+          item.el.setAttribute('marker-end',st.isUp?'url(#umlDepUp)':st.isDown?'url(#umlDepDown)':'url(#umlDep)');
+        }else{
+          item.el.removeAttribute('marker-start');
+          item.el.removeAttribute('marker-end');
+        }
+        if(item.m1El){
+          item.m1El.classList.toggle('up',st.isUp);
+          item.m1El.classList.toggle('down',st.isDown);
+          item.m1El.classList.toggle('dim',isDim);
+        }
+        if(item.m2El){
+          item.m2El.classList.toggle('up',st.isUp);
+          item.m2El.classList.toggle('down',st.isDown);
+          item.m2El.classList.toggle('dim',isDim);
+        }
+      }else{
+        item.el.removeAttribute('marker-start');
+        item.el.setAttribute('marker-end',st.isUp?'url(#cvArrUp)':st.isDown?'url(#cvArrDown)':e.fk?'url(#cvArrFk)':'url(#cvArr)');
+      }
+      if(st.isUp||st.isDown)toFront.push(item.el);
+      if(item.lbl){
+        const showLbl=focus
+          ?(st.isDirectUp||st.isDirectDown||((st.isIndirUp||st.isIndirDown)&&(canvasState.showLabels||totalHi<=14)))
+          :(canvasState.showLabels||canvasState.isolate);
+        item.lbl.classList.toggle('hidden',!showLbl);
+        item.lbl.classList.toggle('up',st.isUp);
+        item.lbl.classList.toggle('down',st.isDown);
+        item.lbl.classList.toggle('dim',isDim);
+      }
+    });
+    if(edgeLayerEl&&toFront.length){
+      for(const el of toFront)edgeLayerEl.appendChild(el);
+    }
+    resolveLabelOverlaps();
+  };
+  const updateEdgesFor=()=>{
+    const isUml=Boolean(layoutInfo.isUml);
+    const routed=isUml
+      ?computeUmlEdges(curGraph.edgesList,canvasState.positions,curGraph.nodesList,layoutInfo.W,layoutInfo.heights)
+      :computeCanvasEdges(curGraph.edgesList,canvasState.positions,curGraph.nodesList,layoutInfo.W,layoutInfo.H);
+    for(const item of edgePaths){
+      const geom=routed.geoms.get(item.edge);
+      if(!geom)continue;
+      item.el.setAttribute('d',geom.d);
+      item.bx=geom.mx;
+      item.by=geom.my;
+      if(isUml&&item.m1El&&geom.m1){
+        item.m1El.setAttribute('x',geom.m1.x.toFixed(1));
+        item.m1El.setAttribute('y',geom.m1.y.toFixed(1));
+        item.m1El.setAttribute('text-anchor',geom.m1.anchor);
+      }
+      if(isUml&&item.m2El&&geom.m2){
+        item.m2El.setAttribute('x',geom.m2.x.toFixed(1));
+        item.m2El.setAttribute('y',geom.m2.y.toFixed(1));
+        item.m2El.setAttribute('text-anchor',geom.m2.anchor);
+      }
+    }
+    resolveLabelOverlaps();
+    syncSvgViewport(svgEl,canvasState.positions,curGraph.nodesList.map(n=>n.id),layoutInfo.W,layoutInfo.H,routed.bounds,layoutInfo.heights);
   };
   const renderChips=()=>{
+    for(const b of $('cvPresets').querySelectorAll('[data-preset]'))b.classList.toggle('on',b.dataset.preset===canvasState.preset);
+    const isErd=canvasState.preset==='erd';
+    const isGold=canvasState.preset==='gold';
+    domainsEl.hidden=!isErd&&!isGold;
+    domainsEl.classList.toggle('gold',isGold);
+    if(isErd||isGold){
+      const list=isGold?goldDomains:erdDomains;
+      const active=isGold?canvasState.goldDomain:canvasState.erdDomain;
+      domainsEl.innerHTML=list.map(d=>
+        '<button class="cv-domain-btn'+(active===d.id?' on':'')+'" data-domain="'+d.id+'">'+esc(d.label)+'</button>'
+      ).join('');
+    }
     chipsEl.innerHTML=canvasLayers.map(l=>
       '<button class="cv-chip '+(canvasState.layers.has(l.id)?'on':'')+'" data-layer="'+l.id+'"><span class="dot" style="background:'+l.color+'"></span>'+esc(l.label)+'</button>'
     ).join('');
     $('cvFkToggle').classList.toggle('on',canvasState.showFk);
+    $('cvLblToggle').classList.toggle('on',canvasState.showLabels);
+    syncIsolateBtn();
   };
   const rebuild=(resetLayout=false,shouldFit=false)=>{
     curGraph=activeCanvasGraph(model);
+    if(canvasState.hovered&&!curGraph.nodesList.some(n=>n.id===canvasState.hovered))canvasState.hovered=null;
     layoutInfo=computeCanvasLayout(curGraph.nodesList,curGraph.edgesList,resetLayout);
-    statsEl.textContent=curGraph.nodesList.length+' nút · '+curGraph.edgesList.length+' liên kết';
+    const isUml=Boolean(layoutInfo.isUml);
+    statsEl.textContent=curGraph.nodesList.length+(isUml?' bảng · ':' nút · ')+curGraph.edgesList.length+' liên kết';
+    stage.classList.toggle('sparse',!isUml&&(curGraph.edgesList.length<=24||canvasState.isolate));
+    stage.classList.toggle('uml-mode',isUml);
+    if(hintEl){
+      hintEl.innerHTML=isUml
+        ?(layoutInfo.umlKind==='gold'
+          ?'UML 2.5 · <strong>◆──</strong> Sở hữu · <strong>───</strong> Nối khóa (Star Schema) · <strong>- - -&gt;</strong> Tổng hợp (Derive) · <code>PK/FK/M</code> Khóa &amp; Chỉ số · Rê chuột để soi'
+          :'UML 2.5 · <strong>◆──</strong> Sở hữu (Composition) · <strong>───</strong> Liên kết (Association) · <code>1</code> / <code>0..1</code> / <code>0..*</code> Bội số · Rê chuột lên bảng để soi quan hệ')
+        :'Rê chuột lên thẻ để soi quan hệ · <span class="cv-leg-up">● Đầu vào</span> · <span class="cv-leg-down">● Đầu ra</span> · Bấm thẻ xem chi tiết · Kéo nền / Lăn chuột';
+    }
     lanesEl.innerHTML=layoutInfo.lanes.map(l=>
-      '<div class="cv-lane" style="left:'+l.x+'px;border-color:'+l.color+'55;color:'+l.color+'">'+esc(l.label)+'</div>'
+      '<div class="cv-lane" style="left:'+l.x+'px;top:'+((l.offsetY||0)-42)+'px;border-color:'+l.color+'55;color:'+l.color+'">'+esc(l.label)+'</div>'
     ).join('');
+    const ns='http://www.w3.org/2000/svg';
     svgEl.innerHTML='<defs>'+
-      '<marker id="cvArr" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 z" fill="#94a3b8"/></marker>'+
+      '<marker id="cvArr" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 z" fill="#64748b"/></marker>'+
+      '<marker id="cvArrFk" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 z" fill="#6366f1"/></marker>'+
       '<marker id="cvArrUp" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 z" fill="#2563eb"/></marker>'+
       '<marker id="cvArrDown" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 z" fill="#0d9488"/></marker>'+
-      '</defs>';
+      '<marker id="umlComp" markerWidth="14" markerHeight="10" refX="0" refY="5" orient="auto"><path d="M0 5 L7 1 L14 5 L7 9 Z" fill="#1e293b"/></marker>'+
+      '<marker id="umlCompUp" markerWidth="14" markerHeight="10" refX="0" refY="5" orient="auto"><path d="M0 5 L7 1 L14 5 L7 9 Z" fill="#2563eb"/></marker>'+
+      '<marker id="umlCompDown" markerWidth="14" markerHeight="10" refX="0" refY="5" orient="auto"><path d="M0 5 L7 1 L14 5 L7 9 Z" fill="#0d9488"/></marker>'+
+      '<marker id="umlDep" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#64748b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>'+
+      '<marker id="umlDepUp" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>'+
+      '<marker id="umlDepDown" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#0d9488" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>'+
+      '</defs><g id="cvEdgeLayer"></g><g id="cvMultLayer"></g><g id="cvLblLayer"></g>';
+    edgeLayerEl=svgEl.querySelector('#cvEdgeLayer');
+    const multLayerEl=svgEl.querySelector('#cvMultLayer');
+    const lblLayerEl=svgEl.querySelector('#cvLblLayer');
+    const routed=isUml
+      ?computeUmlEdges(curGraph.edgesList,canvasState.positions,curGraph.nodesList,layoutInfo.W,layoutInfo.heights)
+      :computeCanvasEdges(curGraph.edgesList,canvasState.positions,curGraph.nodesList,layoutInfo.W,layoutInfo.H);
     edgePaths=[];
-    const frag=document.createDocumentFragment();
+    const edgeFrag=document.createDocumentFragment();
+    const multFrag=document.createDocumentFragment();
+    const lblFrag=document.createDocumentFragment();
     for(const e of curGraph.edgesList){
-      const a=canvasState.positions[e.from],b=canvasState.positions[e.to];
-      if(!a||!b)continue;
-      const p=document.createElementNS('http://www.w3.org/2000/svg','path');
-      p.setAttribute('class','cv-edge'+(e.fk?' fk':''));
-      p.setAttribute('d',canvasEdgePath(a,b,layoutInfo.W,layoutInfo.H));
-      p.setAttribute('marker-end','url(#cvArr)');
-      frag.appendChild(p);
-      edgePaths.push({edge:e,el:p});
+      const geom=routed.geoms.get(e);
+      if(!geom)continue;
+      const p=document.createElementNS(ns,'path');
+      if(isUml){
+        p.setAttribute('class','cv-edge uml '+(e.relType==='composition'?'comp':e.relType==='dependency'?'dep':'assoc'));
+        if(e.relType==='composition')p.setAttribute('marker-start','url(#umlComp)');
+        else if(e.relType==='dependency')p.setAttribute('marker-end','url(#umlDep)');
+      }else{
+        p.setAttribute('class','cv-edge'+(e.fk?' fk':''));
+        p.setAttribute('marker-end',e.fk?'url(#cvArrFk)':'url(#cvArr)');
+      }
+      p.setAttribute('d',geom.d);
+      edgeFrag.appendChild(p);
+      let m1El=null,m2El=null;
+      if(isUml&&geom.m1){
+        m1El=document.createElementNS(ns,'text');
+        m1El.setAttribute('class','uml-mult');
+        m1El.setAttribute('x',geom.m1.x.toFixed(1));
+        m1El.setAttribute('y',geom.m1.y.toFixed(1));
+        m1El.setAttribute('text-anchor',geom.m1.anchor);
+        m1El.textContent=geom.m1.text;
+        multFrag.appendChild(m1El);
+      }
+      if(isUml&&geom.m2){
+        m2El=document.createElementNS(ns,'text');
+        m2El.setAttribute('class','uml-mult');
+        m2El.setAttribute('x',geom.m2.x.toFixed(1));
+        m2El.setAttribute('y',geom.m2.y.toFixed(1));
+        m2El.setAttribute('text-anchor',geom.m2.anchor);
+        m2El.textContent=geom.m2.text;
+        multFrag.appendChild(m2El);
+      }
+      const lblText=e.kind||'';
+      let lbl=null,rw=0;
+      if(lblText){
+        lbl=document.createElementNS(ns,'g');
+        lbl.setAttribute('class','cv-edge-lbl'+(e.fk&&!isUml?' fk':''));
+        lbl.setAttribute('transform','translate('+geom.mx.toFixed(1)+','+geom.my.toFixed(1)+')');
+        rw=Math.max(36,lblText.length*6.2+12);
+        const rect=document.createElementNS(ns,'rect');
+        rect.setAttribute('x',(-rw/2).toFixed(1));
+        rect.setAttribute('y','-8');
+        rect.setAttribute('width',rw.toFixed(1));
+        rect.setAttribute('height','16');
+        const t=document.createElementNS(ns,'text');
+        t.textContent=lblText;
+        lbl.appendChild(rect);
+        lbl.appendChild(t);
+        lblFrag.appendChild(lbl);
+      }
+      edgePaths.push({edge:e,el:p,lbl,m1El,m2El,bx:geom.mx,by:geom.my,rw});
     }
-    svgEl.appendChild(frag);
-    nodesEl.innerHTML=curGraph.nodesList.map(n=>{
+    edgeLayerEl.appendChild(edgeFrag);
+    multLayerEl.appendChild(multFrag);
+    lblLayerEl.appendChild(lblFrag);
+    syncSvgViewport(svgEl,canvasState.positions,curGraph.nodesList.map(n=>n.id),layoutInfo.W,layoutInfo.H,routed.bounds,layoutInfo.heights);
+    nodesEl.innerHTML=isUml?curGraph.nodesList.map(n=>{
+      const p=canvasState.positions[n.id],h=hOf(n.id);
+      const {rows,overflow}=umlTableSpec(n.id);
+      const nd=nodes[n.id];
+      const isSeed=nd?.path.endsWith('.csv');
+      const extraCls=n.layer==='pg_extra'?' pg-extra':isSeed?' uml-seed':n.layer==='dim'?' uml-dim':n.layer==='fact'?' uml-fact':n.layer==='mart'?' uml-mart':'';
+      const stereo=n.layer==='pg_extra'?'«table · ngoài pipeline»':isSeed?'«seed»':n.layer==='dim'?'«dimension»':n.layer==='fact'?'«fact»':n.layer==='mart'?'«mart»':'«table»';
+      const rowsHtml=rows.map(r=>{
+        const keyCls=r.tag==='PK,FK'?'pkfk':r.tag==='PK'?'pk':r.tag==='FK'?'fk':r.tag==='M'?'m':'';
+        const rowCls=r.tag.startsWith('PK')?' is-pk':'';
+        return '<div class="uml-row'+rowCls+'">'+
+          '<span class="uml-key '+keyCls+'">'+esc(r.tag)+'</span>'+
+          '<span class="uml-col" title="'+esc(r.col)+'">'+esc(r.col)+'</span>'+
+          '<span class="uml-type">'+esc(r.type)+'</span></div>';
+      }).join('');
+      const moreHtml=overflow>0?'<div class="uml-more">… +'+overflow+' cột khác</div>':'';
+      return '<div class="cv-node uml-box'+extraCls+'" data-id="'+esc(n.id)+'" style="left:'+p.x+'px;top:'+p.y+'px;height:'+h+'px">'+
+        '<div class="uml-head"><div class="uml-stereo">'+stereo+'</div><div class="uml-title" title="'+esc(n.label)+'">'+esc(n.label)+'</div></div>'+
+        '<div class="uml-body">'+rowsHtml+moreHtml+'</div></div>';
+    }).join(''):curGraph.nodesList.map(n=>{
       const p=canvasState.positions[n.id],layer=canvasLayerMap[n.layer];
       return '<div class="cv-node" data-id="'+esc(n.id)+'" style="left:'+p.x+'px;top:'+p.y+'px;--c:'+layer.color+'">'+
         '<div class="cv-node-top"><span class="cv-tag">'+esc(layer.label)+'</span><span class="cv-badge">'+esc(n.badge)+'</span></div>'+
@@ -1899,7 +2885,8 @@ function mountCanvas(focusKey){
         '<div class="cv-sub">'+esc(n.sub)+'</div></div>';
     }).join('');
     renderChips();
-    updateSelectionStyles();
+    updateInspector();
+    updateHighlights();
     if(shouldFit)fitView();
     else applyTransform();
   };
@@ -1931,6 +2918,30 @@ function mountCanvas(focusKey){
   resizeEl.onpointercancel=endResize;
 
   let interaction=null;
+  nodesEl.addEventListener('pointerover',e=>{
+    if(interaction)return;
+    const cardEl=e.target.closest('.cv-node');
+    const id=cardEl?.dataset.id||null;
+    if(id&&id!==canvasState.hovered){
+      canvasState.hovered=id;
+      updateHighlights();
+    }
+  });
+  nodesEl.addEventListener('pointerout',e=>{
+    if(interaction)return;
+    const nextCard=e.relatedTarget?.closest?.('.cv-node');
+    const nextId=nextCard&&nodesEl.contains(nextCard)?nextCard.dataset.id:null;
+    if(nextId!==canvasState.hovered){
+      canvasState.hovered=nextId;
+      updateHighlights();
+    }
+  });
+  stage.onpointerleave=()=>{
+    if(canvasState.hovered){
+      canvasState.hovered=null;
+      updateHighlights();
+    }
+  };
   stage.onpointerdown=e=>{
     if(e.target.closest('.cv-controls'))return;
     const cardEl=e.target.closest('.cv-node');
@@ -1959,10 +2970,10 @@ function mountCanvas(focusKey){
       canvasState.positions[interaction.id]={x:nx,y:ny};
       interaction.el.style.left=nx+'px';
       interaction.el.style.top=ny+'px';
-      updateEdgesFor(interaction.id);
+      updateEdgesFor();
     }
   };
-  const endPointer=e=>{
+  const endPointer=()=>{
     if(!interaction)return;
     const act=interaction;
     interaction=null;
@@ -1972,13 +2983,15 @@ function mountCanvas(focusKey){
       if(!act.moved){
         canvasState.selected=act.id;
         syncHash(act.id);
-        updateSelectionStyles();
+        updateInspector();
+        updateHighlights();
       }
     }else if(act.type==='pan'&&!act.moved){
       if(canvasState.selected&&!canvasState.isolate){
         canvasState.selected=null;
         syncHash(null);
-        updateSelectionStyles();
+        updateInspector();
+        updateHighlights();
       }
     }
   };
@@ -1995,12 +3008,27 @@ function mountCanvas(focusKey){
     zoomAt(factor,e.clientX-r.left,e.clientY-r.top);
   },{passive:false});
 
-  $('cvPreset').onchange=e=>{
-    const p=canvasPresets[e.target.value];
+  $('cvPresets').onclick=e=>{
+    const b=e.target.closest('[data-preset]');
+    if(!b)return;
+    const p=canvasPresets[b.dataset.preset];
     if(!p)return;
-    canvasState.preset=e.target.value;
+    canvasState.preset=b.dataset.preset;
     canvasState.layers=new Set(p.layers);
     canvasState.showFk=p.fk;
+    canvasState.showLabels=p.labels;
+    canvasState.hovered=null;
+    canvasState.isolate=false;
+    canvasState.positions={};
+    rebuild(true,true);
+  };
+  domainsEl.onclick=e=>{
+    const b=e.target.closest('[data-domain]');
+    if(!b)return;
+    if(canvasState.preset==='gold')canvasState.goldDomain=b.dataset.domain;
+    else canvasState.erdDomain=b.dataset.domain;
+    canvasState.showLabels=false;
+    canvasState.hovered=null;
     canvasState.isolate=false;
     canvasState.positions={};
     rebuild(true,true);
@@ -2012,9 +3040,19 @@ function mountCanvas(focusKey){
     if(canvasState.layers.has(l)){
       if(canvasState.layers.size>1)canvasState.layers.delete(l);
     }else canvasState.layers.add(l);
+    const activePreset=canvasState.preset?canvasPresets[canvasState.preset]:null;
+    if(activePreset&&(activePreset.layers.length!==canvasState.layers.size||activePreset.layers.some(id=>!canvasState.layers.has(id)))){
+      canvasState.preset=null;
+    }
     rebuild(true,true);
   };
-  $('cvFkToggle').onclick=()=>{canvasState.showFk=!canvasState.showFk;rebuild(false,false)};
+  $('cvFkToggle').onclick=()=>{canvasState.showFk=!canvasState.showFk;rebuild(canvasState.preset==='erd',canvasState.preset==='erd')};
+  $('cvLblToggle').onclick=()=>{canvasState.showLabels=!canvasState.showLabels;renderChips();updateHighlights()};
+  isolateBtn.onclick=()=>{
+    if(!canvasState.selected)return;
+    canvasState.isolate=!canvasState.isolate;
+    rebuild(true,true);
+  };
   $('cvZoomIn').onclick=()=>{const r=stage.getBoundingClientRect();zoomAt(1.22,r.width/2,r.height/2)};
   $('cvZoomOut').onclick=()=>{const r=stage.getBoundingClientRect();zoomAt(1/1.22,r.width/2,r.height/2)};
   $('cvFit').onclick=()=>fitView();
@@ -2023,12 +3061,39 @@ function mountCanvas(focusKey){
   const jumpTo=id=>{
     const item=model.nodeMap[id];
     if(!item)return;
-    const needRebuild=!canvasState.layers.has(item.layer)||canvasState.isolate;
+    let needRebuild=!canvasState.layers.has(item.layer)||canvasState.isolate;
     if(!canvasState.layers.has(item.layer))canvasState.layers.add(item.layer);
+    if(canvasState.preset==='erd'){
+      if(!['pg','pg_extra'].includes(item.layer)){
+        canvasState.preset=null;
+        needRebuild=true;
+      }else if(canvasState.erdDomain!=='all'){
+        const dom=erdDomains.find(d=>d.id===canvasState.erdDomain);
+        const tName=id.startsWith('postgres.')?id.slice(9):id;
+        if(dom&&dom.tables&&!dom.tables.includes(tName)){
+          canvasState.erdDomain='all';
+          canvasState.showLabels=false;
+          needRebuild=true;
+        }
+      }
+    }else if(canvasState.preset==='gold'){
+      if(!['dim','fact','mart'].includes(item.layer)){
+        canvasState.preset=null;
+        needRebuild=true;
+      }else if(canvasState.goldDomain!=='all'){
+        const dom=goldDomains.find(d=>d.id===canvasState.goldDomain);
+        const mName=nodes[id]?.name||'';
+        if(dom&&dom.tables&&!dom.tables.includes(mName)){
+          canvasState.goldDomain='all';
+          canvasState.showLabels=false;
+          needRebuild=true;
+        }
+      }
+    }
     canvasState.selected=id;
     syncHash(id);
     if(needRebuild)rebuild(true,false);
-    else updateSelectionStyles();
+    else{updateInspector();updateHighlights()}
     centerOn(id,0.95);
     searchMenu.hidden=true;
     searchEl.value='';
@@ -2046,7 +3111,7 @@ function mountCanvas(focusKey){
       canvasState.selected=null;
       syncHash(null);
       if(canvasState.isolate){canvasState.isolate=false;rebuild(true,true)}
-      else updateSelectionStyles();
+      else{updateInspector();updateHighlights()}
       return;
     }
     if(act==='isolate'){
@@ -2078,7 +3143,7 @@ function mountCanvas(focusKey){
     else if(e.key==='0'){fitView()}
     else if(e.key==='Escape'){
       if(canvasState.isolate){canvasState.isolate=false;rebuild(true,true)}
-      else if(canvasState.selected){canvasState.selected=null;syncHash(null);updateSelectionStyles()}
+      else if(canvasState.selected){canvasState.selected=null;syncHash(null);updateInspector();updateHighlights()}
     }
   };
   const onKeyUp=e=>{if(e.code==='Space'){spaceDown=false;stage.style.cursor=''}};
