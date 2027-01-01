@@ -85,19 +85,7 @@ const businesses = {
   ]
 };
 
-// Symptom, detection, possible effect, retry condition, verification, implementation.
-const failures = [
- ['Schema drift','Kiểm tra cột báo thay đổi phá vỡ cấu trúc','Bảng nguồn và model Silver liên quan bị chặn','Duyệt kiểu hoặc cột mới, sửa TableSpec và model trước khi đồng bộ và nạp lại','So schema và khóa Bronze với Silver','lakehouse.oltp.drift.classify'],
- ['Giao dịch đến muộn','Khóa có ở nguồn nhưng thiếu ở kỳ trích','Số đơn và doanh thu có thể thiếu dù DAG xanh','Khi nguồn đã commit, chọn cửa sổ replay bao phủ mốc giao dịch bị thiếu','So khóa và tổng tiền, chạy lại cùng kỳ để kiểm tra trùng',replay],
- ['Nạp trùng','Kiểm tra unique hoặc grain trả dòng lỗi','Đơn hoặc tồn kho bị đếm lặp','Tìm khóa hoặc phép JOIN nhân dòng. Sửa nguyên nhân trước khi dựng lại phạm vi sai','Đếm theo khóa và đối chiếu với nguồn','lakehouse.oltp.bronze.upsert_table'],
- ['Sai tiền hoàn','sales_marts_agree trả nhóm refund_grain','Hai Mart doanh thu lệch, kiểm tra chặn công bố','Tách ngày hoàn, kênh và cửa hàng lệch. Sửa phép phân bổ rồi dựng lại Fact và Mart liên quan','Đối chiếu hai Mart với tiền hoàn thành công và PostgreSQL',checkSales],
- ['Lệch tồn kho','inventory_matches_ledger báo sai số dư','Số dư các ngày sau cũng có thể sai','Xác định vị trí, SKU và ngày đầu sai. Khôi phục biến động trước khi tính lại chuỗi tồn','So sổ kho và tính duy nhất của vị trí theo ngày',checkStock],
- ['PostgreSQL mất kết nối','Task trích xuất báo lỗi kết nối','Staging thiếu kỳ mới, downstream chờ','Sau khi kết nối ổn định, kiểm tra mốc kỳ và chạy lại tác vụ đọc lỗi','So đếm nguồn với bản trích cùng mốc','tasks.oltp.staging_full'],
- ['Trino gián đoạn','Truy vấn dbt mất kết nối','Một số model có thể đã commit','Xem trạng thái truy vấn và snapshot trước khi retry. Dựng lại các phụ thuộc cần thiết khi cụm ổn định','Chạy lại kiểm thử và kiểm tra kỳ BI','tasks.dbt.gold_task_group'],
- ['Lỗi ghi Iceberg','Commit báo lỗi hoặc trạng thái chưa rõ','Bảng đích có thể giữ snapshot trước','Đọc lại snapshot hiện hành, kiểm tra xung đột ghi trước khi nạp lại theo khóa','So khóa và mốc ingestion sau ghi',merge],
- ['Lỗi giữa công bố','Task publish lỗi khi thay view','Một số view mới có thể trả rỗng vì sai publication_id','Chốt tập snapshot hợp lệ, kiểm tra lại test, hoàn tất công bố đồng bộ khi không còn tiến trình ghi cạnh tranh','Kiểm tra từng view, mã kỳ và tổng KPI',publish],
- ['Maintenance lỗi sau publish','Optimize, expire hoặc orphan báo lỗi','Kỳ mới có thể đã phục vụ và sự kiện sync đã phát','Xác minh snapshot BI còn đọc được và nguyên nhân bảo trì. Chỉ chạy lại bước bảo trì an toàn','Đọc lại các view và trạng thái sync sau bảo trì','lakehouse.utils.maintenance.maintain_tables']
-];
+const failures = graph.atlas.recovery.cases;
 const ruleText = {
   unique: ['Duy nhất','Một khóa khác NULL xuất hiện nhiều lần.'],
   not_null: ['Đầy đủ','Cột bắt buộc nhận NULL.'],

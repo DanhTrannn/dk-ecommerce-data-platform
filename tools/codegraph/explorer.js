@@ -184,17 +184,107 @@ function studyPage(page,key){
     '<h3>'+esc(name)+'</h3>'+paragraph(text)+source(id,nodes[id].route||nodes[id].path+' · '+title(id))+
     ' · '+nav('impact',id,'Ảnh hưởng')+(catalog[id]?' · '+nav('catalog',id,'Danh mục bảng'):'')));
 }
+const recoveryLevels={
+  auto:'Tự xử lý có điều kiện',retry:'Thử lại có giới hạn',manual:'Cần người xử lý',gap:'Chưa tự phục hồi trọn vẹn'
+};
+const recoveryFilter={text:'',level:''};
+function publicationDemo(){
+  const phases=[
+    ['Trước khi thay','A','A','A','Các view đang đọc kỳ A dù bảng mới có thể đã tính xong.'],
+    ['Dừng giữa chừng','A','B','A','View doanh thu đòi mã B nhưng mã chung vẫn là A. Điều kiện lọc loại mọi dòng. View sản phẩm cũ vẫn có thể đọc A.'],
+    ['Đã thay các view','A','B','B','Cả hai view chờ mã B. Nếu dừng ở đây, cả hai đều có thể trống.'],
+    ['Công bố xong','B','B','B','Hai view đã khớp mã mới. Vẫn cần kiểm tra phiên bản riêng của từng bảng và đối chiếu số liệu.']
+  ];
+  const rows=phases.map(([label,active,salesVersion,productVersion],i)=>{
+    const result=v=>'<span class="rc-result'+(v===active?'':' empty')+'">'+v+' · '+(v===active?'đọc kỳ '+v:'trả rỗng')+'</span>';
+    return '<tr'+(i===1?' class="current"':'')+'><td><button data-phase="'+i+'" aria-pressed="'+(i===1)+'">'+
+      label+'</button></td><td>'+active+'</td><td>'+result(salesVersion)+'</td><td>'+result(productVersion)+'</td></tr>';
+  }).join('');
+  return '<div class="rc-demo"><h3>Thử dừng ở từng bước công bố</h3>'+
+    paragraph('Chọn một mốc để xem hai báo cáo. A là mã công bố cũ, B là mã mới. Giả sử từng phiên bản bảng vẫn đọc được và có dữ liệu.')+
+    '<div class="rc-scroll"><table><thead><tr><th>Mốc dừng</th><th>Mã chung</th><th>Doanh thu</th><th>Sản phẩm</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+    '<div aria-live="polite">'+phases.map((row,i)=>'<p data-explain="'+i+'"'+(i===1?'':' hidden')+'>'+esc(row[4])+'</p>').join('')+'</div></div>';
+}
 function drill(page,key){
-  const list=failures;
-  const labels=['Dấu hiệu','Phạm vi có thể ảnh hưởng','Điều kiện và cách phục hồi','Kiểm tra sau phục hồi'];
-  const i=list[key]&&Number.isInteger(+key)?+key:0;
-  const row=list[i],id=row.at(-1);
-  const body=row.slice(1,-1).map((value,j)=>'<h2>'+labels[j]+'</h2>'+paragraph(value)).join('')+
-    source(id)+' · '+nav('impact',id,'Phân tích ảnh hưởng');
-  return pick(page,list.map((_,index)=>String(index)),String(i),x=>list[x][0])+
-    card('<h2>'+esc(row[0])+'</h2>'+
-      paragraph('Kịch bản giả định · Các bước phục hồi là hướng dẫn kiểm tra thủ công.')+body)+
-    nav(page,(i+1)%list.length,'Tiếp theo →','btn');
+  const selected=key!==''&&Object.hasOwn(failures,key)&&Array.isArray(failures[key])?+key:
+    failures.findIndex(([,item,id])=>id===publish);
+  const [name,item,id]=failures[selected];
+  const groups=['Báo cáo BI','PostgreSQL','Staging','Bronze','Silver','Gold','Airflow','Iceberg','Hạ tầng'];
+  const menu=groups.map(group=>'<section><div class="label">'+esc(group)+'</div>'+
+    failures.map(([title,entry],i)=>entry.group!==group?'':'<a class="kpi-item'+(i===selected?' on':'')+'" data-case="'+i+
+    '" href="#recovery/'+i+'"'+(i===selected?' aria-current="page"':'')+'>'+esc(title)+'</a>').join('')+'</section>').join('');
+  const modes=Object.entries(recoveryLevels).map(([level,label])=>'<option value="'+level+'">'+label+'</option>').join('');
+  const timeline=item.phase?'<div class="rc-timeline"><span>So sánh thời điểm lỗi</span>'+
+    ['Trước công bố','Trong lúc công bố','Sau công bố'].map(label=>
+      nav(page,failures.findIndex(([,entry])=>entry.phase===label),label,item.phase===label?'btn picked':'btn')).join('')+'</div>':'';
+  const diagram=item.path.map((text,i)=>'<li><strong>'+['Điểm xuất phát','Có thể ảnh hưởng','Cần xác minh'][i]+'</strong>'+esc(text)+'</li>').join('');
+  const query=graph.atlas.recovery.queries[item.query];
+  const sql=query?fold('SQL kiểm tra · '+query[0],paragraph(query[1])+codeSnippet(query[2])+
+    '<small>Mẫu chỉ đọc. Thay mã, ngày và tên bảng theo sự cố. Chỉ dùng tài khoản đã được phép. Atlas không gửi truy vấn.</small>'):'';
+  const section=(label,text)=>'<h3>'+label+'</h3>'+paragraph(text);
+  const reading=[id,item.other].map(k=>source(k,title(k)+' ↗')).join(' · ');
+  const replayExample=id===replay?'<div class="rc-window"><h3>Ví dụ đọc bù theo giờ Việt Nam</h3>'+
+    paragraph('Kỳ 03 giờ ngày 3 đến 03 giờ ngày 4 tháng 4 đọc lùi thêm một kỳ, nên bắt đầu lấy từ 03 giờ ngày 2. Muốn lấy thay đổi ngày 1, có thể đề nghị khoảng dưới đây trong cấu hình của lượt có kỳ hợp lệ.')+
+    codeSnippet('{"replay":["2026-04-01T03:00:00+07:00","2026-04-03T03:00:00+07:00"]}','json')+
+    paragraph('Chỉ phần từ 03 giờ ngày 1 đến trước 03 giờ ngày 2 được đọc thêm. Phần trùng ngày 2–3 đã có trong lượt thường. Nếu toàn bộ đề nghị nằm trong lượt thường, replay không thêm dữ liệu.')+'</div>':'';
+  const guide=fold('Chọn thử lại, nạp bù hay dựng lại?',
+    section('Thử lại (retry)','Dùng khi lỗi tạm thời đã hết, đầu vào vẫn đúng kỳ và việc ghi lặp an toàn. Nếu mất phản hồi lúc ghi, kiểm tra kết quả lần trước trước khi thử lại.')+
+    section('Nạp bù (replay)','Dùng cho thay đổi nguồn đã lưu nhưng nằm trước khoảng trích thông thường. Cần mốc có múi giờ và một lượt tăng dần có kỳ hợp lệ. Nạp bù không ép mọi bảng phía sau tính lại.')+
+    section('Chạy bù một kỳ bị thiếu (backfill)','Với kỳ lịch bị bỏ qua, kiểm tra cả lượt danh mục full_daily và lượt tăng dần incremental_daily có cùng ngày logic và khoảng dữ liệu. Tránh để sync cùng ghi khi chạy bù nhiều kỳ.')+
+    section('Dựng lại bảng hoặc khởi tạo (init)','Nếu dữ liệu gốc đã đúng, kiểm tra bảng phía sau và mốc lọc của nó trước. Khi thiếu lịch sử trên diện rộng hoặc không còn mốc đáng tin, đánh giá phương án dựng lại từ nguồn đã xác minh. Init nạp lại trên phạm vi rộng, cần sao lưu, tạm dừng các lượt ghi cạnh tranh và đối soát trước công bố.')+
+    source('tasks.oltp.staging_incremental','Xem cửa sổ đọc')+' · '+source(dag('init'),'Xem DAG khởi tạo'));
+  return '<div class="kpi-layout rc-layout"><nav class="kpi-side" aria-label="Kịch bản sự cố">'+
+    '<input class="kpi-search" id="rcSearch" type="search" aria-label="Tìm sự cố" placeholder="Tìm tên, dấu hiệu, lỗi trong log…" value="'+esc(recoveryFilter.text)+'">'+
+    '<select id="rcLevel" aria-label="Khả năng phục hồi"><option value="">Mọi cách xử lý</option>'+modes+'</select>'+
+    '<div class="kpi-items" id="rcList">'+menu+'</div><small id="rcCount" class="kpi-count" aria-live="polite"></small></nav>'+
+    '<div class="kpi-main" id="rcMain">'+card(timeline+'<div class="row"><span class="label">'+esc(item.group)+' · Tình huống giả định</span>'+
+    '<span class="rc-mode '+item.level+'">'+recoveryLevels[item.level]+'</span></div><h2>'+esc(name)+'</h2>'+paragraph(item.example)+
+    '<ol class="rc-path">'+diagram+'</ol>'+nav('impact',item.model,'Xem phạm vi của '+title(item.model)+' →','btn')+
+    (item.phase&&id===publish?publicationDemo():'')+section('Vì sao xảy ra?',item.cause)+section('Dấu hiệu cần tìm',item.signal)+
+    '<div class="kpi-formula"><strong>Hệ thống làm gì?</strong> '+esc(item.response)+'</div>'+replayExample)+
+    card('<h2>Các bước xử lý thủ công</h2>'+paragraph('Đánh dấu để tự theo dõi khi đọc. Atlas không thực thi các bước này.')+
+    '<div class="rc-tasks">'+item.steps.map((step,i)=>'<label><input type="checkbox"><span><b>'+(i+1)+'.</b> '+esc(step)+'</span></label>').join('')+'</div>'+
+    section('Khi nào có thể kết luận đã phục hồi?',item.verify)+sql+guide)+
+    card('<h2>Đọc mã liên quan</h2><div class="rc-links">'+reading+'</div>'+
+      nav('impact',id,'Ảnh hưởng từ mã nguồn','btn')+nav('catalog',item.model,'Danh mục bảng','btn')+
+      (nodes[item.model].kind==='PostgreSQL'?'':nav('quality',item.model,'Kiểm tra chất lượng','btn'))+
+      section('Đề xuất cải thiện',item.improve))+'</div></div>';
+}
+function mountRecovery(){
+  const list=$('rcList'),search=$('rcSearch'),level=$('rcLevel');
+  const normalize=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replaceAll('đ','d');
+  const filter=()=>{
+    recoveryFilter.text=search.value;
+    recoveryFilter.level=level.value;
+    const q=normalize(search.value.trim());
+    let count=0;
+    for(const link of list.querySelectorAll('a')){
+      const [name,item,id]=failures[link.dataset.case];
+      const content=[name,id,...Object.values(item)].flat().join(' ');
+      link.hidden=Boolean(level.value&&level.value!==item.level)||!normalize(content).includes(q);
+      if(!link.hidden)count++;
+    }
+    for(const group of list.children)group.hidden=!group.querySelector('a:not([hidden])');
+    $('rcCount').textContent=count?count+' / '+failures.length+' tình huống':'Không tìm thấy. Thử bỏ bộ lọc hoặc đổi từ khóa.';
+  };
+  level.value=recoveryFilter.level;
+  search.oninput=level.onchange=filter;
+  search.onkeydown=e=>{
+    if(e.key==='Enter')list.querySelector('a:not([hidden])')?.click();
+  };
+  filter();
+  const active=list.querySelector('.on');
+  if(active.hidden){search.value=level.value='';filter()}
+  if(active.offsetTop+active.offsetHeight>list.clientHeight)list.scrollTop=active.offsetTop-list.clientHeight/2;
+  $('rcMain').onclick=e=>{
+    const button=e.target.closest('[data-phase]');
+    if(!button)return;
+    for(const b of $('rcMain').querySelectorAll('[data-phase]')){
+      b.setAttribute('aria-pressed',String(b===button));
+      b.closest('tr').classList.toggle('current',b===button);
+    }
+    for(const p of $('rcMain').querySelectorAll('[data-explain]'))p.hidden=p.dataset.explain!==button.dataset.phase;
+  };
 }
 
 let historical=false;
@@ -3352,6 +3442,7 @@ function showPage(){
   if(page==='impact')mountImpact(key);
   window.scrollTo(0,0);
   if(page==='technology')mountTechnology();
+  if(page==='recovery')mountRecovery();
 }
 $('study').onchange=e=>{
   const input=e.target;

@@ -220,9 +220,18 @@ def metadata(files, nodes, models, functions):
                     raise ValueError(f"Invalid annotation for {slug} in {key}: {marker}")
                 annotated[matches[0]] = note
             example[3:] = [next(iter(annotated)), [[line, annotated[line]] for line in sorted(annotated)]]
+    recovery = json.loads((content / "recovery.json").read_text(encoding="utf-8"))
+    for name, case, root in recovery["cases"]:
+        if not {root, case["other"], case["model"]} <= nodes.keys():
+            raise ValueError(f"Invalid recovery source: {name}")
+        if case["query"] != "-" and case["query"] not in recovery["queries"]:
+            raise ValueError(f"Missing recovery query: {name}")
+        if case["level"] not in {"auto", "retry", "manual", "gap"} or len(case["path"]) != 3:
+            raise ValueError(f"Invalid recovery scenario: {name}")
     terms = json.loads((content / "parameters.json").read_text())
     terms.update(json.loads((content / "columns.json").read_text()))
     return dict(
+        recovery=recovery,
         technologies=technologies,
         catalog=catalog,
         bi=bi,

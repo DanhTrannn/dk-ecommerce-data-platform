@@ -2896,7 +2896,10 @@
       "const {catalog": "Khai báo menu, đường dẫn và các hàm tạo thành phần hiển thị.",
       "const technologies=": "Giới thiệu công việc của từng công nghệ bằng một tình huống cửa hàng. Hiện câu trả lời ngắn trước, cho phép mở thuật ngữ và xem từng dòng mã khi cần.",
       "function mountTechnology": "Mở phần được chọn, mô phỏng gom lô PyArrow theo số dòng và tìm không dấu trong nội dung bài học lẫn mã nguồn.",
-      "function studyPage": "Ghép lộ trình học và tình huống phục hồi với các nút có mã nguồn.",
+      "function studyPage": "Ghép lộ trình kiến trúc và nghiệp vụ với các nút có mã nguồn.",
+      "const recoveryLevels=": "Phân biệt bốn cách phản ứng với sự cố và minh họa ảnh hưởng của từng thời điểm dừng khi thay view Gold.",
+      "function drill(": "Ghép dấu hiệu, nguyên nhân, phạm vi cần tra, hướng xử lý và câu SQL mẫu với mã thực tế. Các bước chỉ để học trên trang ngoại tuyến.",
+      "function mountRecovery": "Tìm theo dấu hiệu, lọc khả năng phục hồi và chuyển mốc công bố để so điều kiện đọc của hai view.",
       "function dependencyMap": "Phân biệt cạnh phụ thuộc và hướng duyệt để lần từ một thay đổi đến nơi có thể bị ảnh hưởng.",
       "function walk(": "Duyệt theo từng lớp quan hệ, giữ nút cha đã gặp để lần lại đường đi và tránh duyệt vòng.",
       "function family(": "Nhóm các loại nút, tên rút gọn và thông tin hiển thị để phân biệt API, bảng, phép kiểm tra và dashboard.",
@@ -2987,7 +2990,7 @@
       "const dag =": "Chuẩn hóa đường dẫn cho DAG, Silver, Gold, API và test để các bước có thể mở mã.",
       "const architecture =": "Sắp thứ tự đọc theo dữ liệu, điều phối hoặc phân quyền.",
       "const businesses =": "Nối các tệp theo từng nghiệp vụ từ giao dịch đến số liệu báo cáo.",
-      "const failures =": "Mô tả cách nhận biết sự cố, phạm vi ảnh hưởng và điều kiện kiểm tra sau phục hồi.",
+      "const failures =": "Lấy các tình huống đã được kiểm tra liên kết khi dựng Atlas.",
       "const ruleText =": "Gắn loại chất lượng và điều kiện vi phạm vào tên kiểm tra."
     }
   },

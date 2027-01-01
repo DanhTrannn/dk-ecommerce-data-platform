@@ -1,0 +1,1027 @@
+{
+  "cases": [
+    [
+      "Cột nguồn bị xóa hoặc đổi kiểu",
+      {
+        "group": "Staging",
+        "level": "manual",
+        "other": "lakehouse.oltp.staging.extract_table",
+        "model": "dbt/models/silver/orders.sql",
+        "query": "schema",
+        "example": "Hôm qua tiền đơn là một con số. Hôm nay hệ thống bán hàng trả cả chữ “đồng” trong cùng cột. Nếu đọc sai, báo cáo có thể mất tiền của cả nhóm đơn.",
+        "cause": "Tên hoặc kiểu của cột đã thay đổi trong khi nơi nhận vẫn yêu cầu cấu trúc cũ. Hiện tượng này gọi là schema drift.",
+        "signal": "Tìm tên bảng, cột và nhóm dropped hoặc incompatible trong lỗi kiểm tra cấu trúc. Phân biệt với cột mới chưa được duyệt.",
+        "path": [
+          "Đơn thay cấu trúc",
+          "Bản trích mới bị chặn",
+          "Kiểm tra kỳ gần nhất của báo cáo"
+        ],
+        "response": "Khi lấy dữ liệu tăng dần, extract_table kiểm tra thay đổi phá vỡ cấu trúc trước khi thay bảng tạm. Chạy lại với cùng cấu trúc sai sẽ vẫn bị chặn.",
+        "steps": [
+          "Đối chiếu cột nguồn với danh sách trong sources.py và bảng Bronze đang lưu.",
+          "Xác định ý nghĩa, đơn vị và cách chuyển dữ liệu cũ. Cập nhật khai báo và mô hình Silver cùng nhau.",
+          "Chỉ chạy lại sau khi cấu trúc đích tương thích. Nếu cần dựng lại bảng, phải có bản sao và kế hoạch chuyển đổi đã kiểm tra trước."
+        ],
+        "verify": "Thử cả đơn cũ và mới. So kiểu cột, số đơn và tổng tiền cùng kỳ qua Bronze và Silver.",
+        "improve": "Kiểm tra hợp đồng dữ liệu trước khi triển khai thay đổi nguồn để phát hiện sớm cột bị mất."
+      },
+      "lakehouse.oltp.drift.classify"
+    ],
+    [
+      "Giao dịch đến muộn ngoài cửa sổ đọc",
+      {
+        "group": "Staging",
+        "level": "manual",
+        "other": "tasks.oltp.staging_incremental",
+        "model": "dbt/models/silver/orders.sql",
+        "query": "cursor",
+        "example": "Đơn 27 đã có trong kho. Khách đổi trạng thái lúc 02 giờ nhưng giao dịch chỉ được lưu xong sau khi chương trình đã đọc. Vài ngày sau báo cáo vẫn hiện trạng thái cũ.",
+        "cause": "Nguồn chọn theo thời điểm cập nhật, không theo lúc giao dịch thực sự hoàn tất. Khi mốc cũ đã nằm ngoài cả khoảng đọc lùi, lần chạy kế tiếp có thể bỏ qua thay đổi.",
+        "signal": "So updated_at và trạng thái của đơn ở nguồn với Bronze. Tìm STAGING_WINDOW trong log, gồm start, end và replay. DAG thành công vẫn có thể thiếu thay đổi.",
+        "path": [
+          "Nguồn cập nhật muộn",
+          "Bronze giữ bản cũ",
+          "Kiểm tra đơn và tiền trên Gold"
+        ],
+        "response": "Đợt tăng dần đọc kỳ hiện tại và lùi thêm một kỳ cùng độ dài. Sync so mã đơn, nên chưa chắc phát hiện nội dung thay đổi khi mã vẫn tồn tại ở cả hai phía.",
+        "steps": [
+          "Chờ nguồn lưu xong. Xác định mốc cập nhật của đơn và khoảng thời gian thực sự đã đọc.",
+          "Nếu mốc vẫn trong vùng đọc, kiểm tra lần trích kế tiếp. Nếu cũ hơn, chọn khoảng nạp bù (replay) cho lượt tăng dần có kỳ hợp lệ.",
+          "Theo dõi đơn qua Staging, Bronze, Silver rồi Gold. Nếu Bronze đã đúng, dừng nạp lại nguồn và kiểm tra mốc của lớp còn thiếu."
+        ],
+        "verify": "Đơn 27 chỉ có một dòng hiện hành, trạng thái trùng nguồn. So tổng đơn và tiền của ngày liên quan trước và sau công bố.",
+        "improve": "Ghi riêng độ trễ giữa cập nhật và lúc nhìn thấy dữ liệu, cảnh báo khi vượt khoảng đọc lùi."
+      },
+      "tasks.oltp._replay_window"
+    ],
+    [
+      "Một mã đơn xuất hiện hai lần",
+      {
+        "group": "Bronze",
+        "level": "manual",
+        "other": "lakehouse.oltp.bronze.filter_current",
+        "model": "dbt/models/silver/orders.sql",
+        "query": "duplicate",
+        "example": "Đơn 27 trị giá 200.000 đồng. Báo cáo đếm thành hai đơn và cộng 400.000 đồng.",
+        "cause": "Một lô đầu vào có thể lặp mã, hoặc một phép nối ở bước sau nhân dòng. Hai mặt hàng trong cùng đơn lại là hai dòng hợp lệ ở bảng chi tiết.",
+        "signal": "Tìm lỗi unique hoặc nhóm theo order_id rồi đếm. Bắt đầu ở bảng mà mỗi dòng phải là một đơn, không dùng quy tắc đó cho bảng mặt hàng.",
+        "path": [
+          "Mã đơn lặp",
+          "Có thể nhân số tiền",
+          "Kiểm tra số đơn và doanh thu"
+        ],
+        "response": "Bronze so phiên bản đã lưu và cập nhật theo khóa. Cơ chế đó không bảo đảm đầu vào tự hết trùng và không sửa được phép nối sai ở Gold.",
+        "steps": [
+          "Tìm tầng đầu tiên có hai dòng cho cùng mã. Lưu lại hai phiên bản và đối chiếu nguồn.",
+          "Nếu lỗi do phép nối, kiểm tra số dòng mỗi phía. Nếu lô trích lặp, sửa cách tạo lô trước khi nạp.",
+          "Xác định bản hợp lệ theo nguồn. Dựng lại phần sai và các bảng phụ thuộc, tránh xóa tùy ý hoặc dùng DISTINCT để che lỗi."
+        ],
+        "verify": "Không còn mã lặp ở bảng đơn. Hai mặt hàng của cùng đơn vẫn còn đủ. Tổng giá trị đơn khớp sổ gốc.",
+        "improve": "Kiểm tra khóa duy nhất trong từng lô và giữa các lô trước khi cập nhật Bronze."
+      },
+      "lakehouse.oltp.bronze.upsert_table"
+    ],
+    [
+      "Tiền hoàn lệch giữa các báo cáo",
+      {
+        "group": "Gold",
+        "level": "manual",
+        "other": "dbt/models/oltp/mart_sales_daily.sql",
+        "model": "dbt/models/oltp/fact_order.sql",
+        "query": "refund",
+        "example": "Khách mua tháng 3 và được hoàn 30.000 đồng ngày 2 tháng 4. Báo cáo tổng ghi tháng 4 nhưng báo cáo sản phẩm ghi tháng 3.",
+        "cause": "Ngày bán và ngày hoàn là hai sự kiện khác nhau. Lệch ngày, kênh hoặc cửa hàng có thể làm sai từng nhóm dù tổng cả năm vẫn bằng nhau.",
+        "signal": "Mở kết quả sales_marts_agree. Dòng refund_grain chỉ nhóm ngày hoàn, kênh và cửa hàng bị lệch. Dòng totals cho biết tổng nào sai.",
+        "path": [
+          "Hoàn tiền sai nhóm",
+          "Hai báo cáo lệch nhau",
+          "Kiểm tra doanh thu thuần"
+        ],
+        "response": "Phép kiểm so các khoản hoàn thành công của đơn đã ghi nhận doanh thu với hai bảng tổng hợp. Nếu gold.tests thất bại, bước công bố sau đó không được chạy.",
+        "steps": [
+          "Tra mã thanh toán, lần hoàn thành công và ngày hoàn theo giờ Việt Nam.",
+          "So từng nhóm ở bảng bán hàng và bảng sản phẩm. Phân biệt sai ngày với sai cách chia tiền cho các món.",
+          "Sửa quy tắc sai. Tính lại cả kỳ bị ghi nhầm và kỳ đúng, rồi chạy lại các phép kiểm trước khi công bố."
+        ],
+        "verify": "30.000 đồng chỉ được trừ một lần vào ngày hoàn. Cả hai bảng tổng hợp khớp với nguồn, không còn dòng totals hoặc refund_grain.",
+        "improve": "Theo dõi riêng tổng hoàn theo ngày và lưu lại nhóm sai ngay khi phép kiểm trả kết quả."
+      },
+      "dbt/tests/oltp/sales_marts_agree.sql"
+    ],
+    [
+      "Số tồn không khớp sổ kho",
+      {
+        "group": "Gold",
+        "level": "manual",
+        "other": "dbt/models/oltp/fact_inventory_daily.sql",
+        "model": "dbt/models/oltp/fact_inventory_daily.sql",
+        "query": "stock",
+        "example": "Sổ kho có nhập 10 áo, bán 3, không có biến động khác. Đáng lẽ còn 7 nhưng báo cáo cuối ngày ghi 8.",
+        "cause": "Có thể thiếu một biến động, gộp sai cửa hàng hoặc tính số dư từ sai ngày. Số tồn sai hôm nay có thể truyền sang các ngày sau.",
+        "signal": "inventory_matches_ledger so tổng biến động đến ngày nghiệp vụ với số dư đúng ngày đó. Ghi lại loại vị trí, cửa hàng và mã biến thể.",
+        "path": [
+          "Lệch một biến động",
+          "Số dư các ngày sau có thể sai",
+          "Kiểm tra tồn của đúng vị trí"
+        ],
+        "response": "Phép kiểm nối cả hai phía để giữ cả mã chỉ có trong sổ hoặc bảng tồn. Lỗi chặn công bố Gold nhưng không tự tạo giao dịch kho còn thiếu.",
+        "steps": [
+          "Đối chiếu cùng ngày chốt và đúng màu, cỡ, vị trí. Kho trung tâm có thể không có mã cửa hàng.",
+          "Lần ngược tới ngày đầu lệch. Kiểm tra sổ gốc, dòng bị đánh dấu xóa và các lần chuyển kho.",
+          "Sửa nguyên nhân trước rồi tính lại chuỗi số dư từ ngày lệch đến ngày chốt. Tránh chỉnh riêng ô cuối kỳ."
+        ],
+        "verify": "Với ví dụ này, sổ và bảng tồn cùng ra 7. Mỗi ngày chỉ một dòng cho từng vị trí và biến thể. Hai phép kiểm tồn đều đạt.",
+        "improve": "Bổ sung đối soát theo từng ngày để chỉ ra mốc sai đầu tiên thay vì chỉ biết sai ở ngày chốt."
+      },
+      "dbt/tests/oltp/inventory_matches_ledger.sql"
+    ],
+    [
+      "Mất kết nối khi lấy đơn",
+      {
+        "group": "PostgreSQL",
+        "level": "retry",
+        "other": "tasks.oltp.source_connection",
+        "model": "dbt/models/silver/orders.sql",
+        "query": "source",
+        "example": "Đang chuyển đơn sang kho thì máy lưu đơn tạm mất kết nối. Nhân viên vẫn cần biết có phải lấy lại toàn bộ lịch sử không.",
+        "cause": "Kết nối có thể bị ngắt giữa các lượt đọc. Cũng có thể tài khoản đọc chưa đúng quyền, trường hợp này chờ thêm thường không giúp được.",
+        "signal": "Xem log task staging của bảng lỗi. Phân biệt mất kết nối, hết thời gian chờ và lỗi xác thực. Ghi lại mã lần chạy và mốc chốt.",
+        "path": [
+          "Không đọc được nguồn",
+          "Bản trích mới chưa chắc hoàn tất",
+          "Kiểm tra dữ liệu kỳ đang phục vụ"
+        ],
+        "response": "DAG nạp ban đầu cho phép thử lại hai lần, cách hai phút theo cấu hình mặc định. Khi chạy lại task lấy toàn bộ trong cùng lượt, mốc run_after vẫn được giữ.",
+        "steps": [
+          "Xác minh PostgreSQL hoạt động và tài khoản đọc được đúng bảng. Không ghi mật khẩu vào log.",
+          "Kiểm tra lần đọc trước đã thay Staging hay chưa và có lượt nào khác đang sử dụng bảng tạm.",
+          "Sau khi kết nối ổn định, chạy lại task đọc bị lỗi với đúng mốc và các bước còn thiếu. Không tạo đơn mới để bù."
+        ],
+        "verify": "So số dòng và tổng tiền trước cùng mốc chốt. Với lần khởi tạo, cần thấy bước reconcile đạt trước khi sang Bronze.",
+        "improve": "Ghi số lô đã đọc và phân loại lỗi mạng riêng với lỗi tài khoản để tránh thử lại vô ích."
+      },
+      "tasks.oltp.staging_full"
+    ],
+    [
+      "Trino ngắt giữa câu lệnh",
+      {
+        "group": "Hạ tầng",
+        "level": "retry",
+        "other": "tasks.dbt.dbt_command",
+        "model": "dbt/models/oltp/fact_order.sql",
+        "query": "factHistory",
+        "example": "Đang dựng báo cáo thì chương trình mất liên lạc với Trino. Màn hình báo lỗi dù nơi lưu có thể đã nhận kết quả.",
+        "cause": "Máy gửi lệnh không nhận được phản hồi cuối. Có thể câu lệnh chưa chạy, đang chạy hoặc đã hoàn tất.",
+        "signal": "Lưu mã truy vấn nếu có, tên bảng và giờ chạy. So log dbt với trạng thái câu lệnh và phiên bản bảng tại thời điểm đó.",
+        "path": [
+          "Mất phản hồi truy vấn",
+          "Một số bảng có thể đã đổi",
+          "Kiểm tra trạng thái công bố"
+        ],
+        "response": "Airflow có thể thử lại task theo cấu hình DAG. Các câu lệnh đã hoàn tất trước đó không tự bị hoàn tác khi một task khác lỗi.",
+        "steps": [
+          "Đợi Trino ổn định. Xác định lệnh trước còn chạy hay đã kết thúc, tránh hai lệnh cùng ghi một bảng.",
+          "Nếu đã ghi, kiểm tra kết quả trước khi quyết định có cần dựng lại. Nếu chưa ghi, thử lại phần chưa xong.",
+          "Kiểm tra các bảng phụ thuộc, chạy lại phép đối soát và chỉ công bố sau khi mọi điều kiện đạt."
+        ],
+        "verify": "Phiên bản bảng phù hợp với lượt xử lý, không có bản ghi trùng. Xem riêng mã kỳ mà trang báo cáo sử dụng.",
+        "improve": "Lưu mã truy vấn cùng mã lượt Airflow để phân biệt mất phản hồi với ghi thất bại."
+      },
+      "tasks.dbt.gold_task_group"
+    ],
+    [
+      "Không rõ lần ghi đã được lưu chưa",
+      {
+        "group": "Iceberg",
+        "level": "manual",
+        "other": "lakehouse.oltp.bronze.upsert_table",
+        "model": "dbt/models/silver/orders.sql",
+        "query": "snap",
+        "example": "Hai lô đầu đã ghi xong. Đến lô thứ ba, chương trình báo lỗi khi xác nhận ghi. Chạy lại từ đầu có thể đụng vào dữ liệu đã lưu.",
+        "cause": "Ghi tăng dần Bronze cập nhật từng lô. Mỗi lần xác nhận thành công có thể tạo một phiên bản bảng riêng, gọi là snapshot.",
+        "signal": "Đọc mã snapshot hiện tại và lịch sử ghi của bảng. So thời điểm, mã đơn mẫu, mốc nạp và các tiến trình khác cũng đang ghi.",
+        "path": [
+          "Kết quả ghi chưa rõ",
+          "Bronze có thể chỉ mới cập nhật một phần",
+          "Kiểm tra Silver trước khi tính tiếp"
+        ],
+        "response": "Ghi toàn bộ dùng một lần thay bảng, còn nhánh tăng dần gọi upsert theo từng lô. Một lỗi cuối lượt không hủy các lô đã lưu.",
+        "steps": [
+          "Giữ log, phiên bản trước sự cố và mã của các đơn nghi thiếu. Xác nhận không còn lần ghi đang chạy.",
+          "Đọc lại trạng thái bảng từ danh mục. So từng khóa với lô đầu vào thay vì chỉ nhìn thời gian tạo phiên bản.",
+          "Nếu lô đầu vào còn đúng và khóa hợp lệ, xử lý lại phần thiếu rồi kiểm tra các tầng sau. Không xóa tệp trong kho bằng tay."
+        ],
+        "verify": "Mỗi khóa có đúng phiên bản cần giữ, tổng tiền đúng và Silver nhận đủ các thay đổi đã lưu.",
+        "improve": "Lưu trạng thái xác nhận theo bảng và lô để biết điểm dừng khi mất phản hồi."
+      },
+      "lakehouse.oltp.bronze.merge_bronze"
+    ],
+    [
+      "Lỗi giữa lúc công bố Gold",
+      {
+        "phase": "Trong lúc công bố",
+        "group": "Báo cáo BI",
+        "level": "gap",
+        "other": "tasks.dbt.gold_task_group",
+        "model": "dbt/models/oltp/mart_sales_daily.sql",
+        "query": "publish",
+        "example": "Báo cáo hôm qua vẫn xem được. Sáng nay trang doanh thu trống, trong khi báo cáo sản phẩm vẫn hiện số cũ. Cả hai bảng mới đều đã tính xong.",
+        "cause": "Báo cáo đọc dữ liệu qua câu truy vấn đã lưu, gọi là view. Chương trình thay từng view trước, sau cùng mới đổi mã công bố chung. Dừng giữa chừng có thể khiến các view dùng hai mã khác nhau.",
+        "signal": "Tìm task gold.publish và dòng GOLD_PUBLISHED trong log. Đọc mã đang có trong _bi_publication rồi so với điều kiện trong từng view. Thiếu dòng log chưa đủ để kết luận chưa ghi.",
+        "path": [
+          "Dừng giữa lúc thay view",
+          "View mới có thể trả rỗng",
+          "Kiểm tra từng biểu đồ đang hiển thị"
+        ],
+        "response": "View mới giữ mã phiên bản riêng của bảng và chỉ trả dữ liệu khi mã công bố khớp. Mã cũ chưa đổi thì view mới có thể rỗng. Macro không tự khôi phục đồng loạt các view cũ.",
+        "steps": [
+          "Ghi lại mã kỳ, định nghĩa từng view và các phiên bản còn đọc được. Xác minh không có lượt ghi hoặc công bố khác.",
+          "Kiểm tra lại tập bảng đã qua đối soát. Macro đọc phiên bản hiện hành khi chạy lại nên phải chắc chúng vẫn là tập muốn công bố.",
+          "Khi mọi điều kiện đạt, thực hiện lại trọn bước công bố có giám sát. Không tự sửa mỗi mã chung để làm báo cáo hết trống."
+        ],
+        "verify": "Từng view trỏ đúng phiên bản còn đọc được và cùng mã công bố. Đối chiếu ngày nghiệp vụ, tổng tiền và số đơn qua chính các view mà báo cáo dùng.",
+        "improve": "Lưu bộ phiên bản theo kỳ và chuẩn bị bộ view mới riêng trước khi chuyển điểm đọc. Cần thử tình huống gián đoạn trước khi coi đó là phương án quay lui an toàn."
+      },
+      "macro.publish_gold"
+    ],
+    [
+      "Bảo trì lỗi sau khi công bố",
+      {
+        "phase": "Sau công bố",
+        "group": "Iceberg",
+        "level": "manual",
+        "other": "dags.lakehouse_oltp_incremental_daily",
+        "model": "dbt/models/oltp/mart_sales_daily.sql",
+        "query": "publish",
+        "example": "Airflow báo cả lượt chạy thất bại, nhưng quản lý đã thấy doanh thu mới. Có cần lập lại toàn bộ báo cáo không?",
+        "cause": "Lượt tăng dần còn phải gom tệp, loại phiên bản hết hạn và dọn tệp dư sau khi công bố. Lỗi ở một bước cuối làm trạng thái chung chuyển đỏ.",
+        "signal": "Kiểm tra gold.publish trước. Tìm ICEBERG_MAINTENANCE_FAILED, tên bảng, action và query_id nếu Trino trả lỗi truy vấn.",
+        "path": [
+          "Bước bảo trì bị lỗi",
+          "Kho có thể còn tệp cần xử lý",
+          "Kiểm tra kỳ BI và lượt đồng bộ"
+        ],
+        "response": "Bước công bố thành công có thể đã phát tín hiệu OLTP_LOADED cho DAG đồng bộ. Thất bại bảo trì không tự thu hồi kỳ đã công bố.",
+        "steps": [
+          "Xác minh mã kỳ, khả năng đọc view và trạng thái lượt sync nhận tín hiệu.",
+          "Xác định optimize, expire hay orphan gặp lỗi. Kiểm tra lệnh nào đã xong, quyền bảo trì và phiên bản vẫn cần giữ.",
+          "Chỉ thử lại bước bảo trì khi đã xác định an toàn với mọi bảng trong task. Không chạy lại publish chỉ để đổi trạng thái DAG."
+        ],
+        "verify": "Báo cáo vẫn đúng số và ngày. Các bước bảo trì hoàn tất theo thứ tự, không có lượt đồng bộ bị bỏ quên.",
+        "improve": "Tách cảnh báo độ mới của báo cáo khỏi cảnh báo bảo trì kho để người vận hành không xử lý nhầm."
+      },
+      "lakehouse.utils.maintenance.maintain_tables"
+    ],
+    [
+      "Hai giao dịch chờ khóa lẫn nhau",
+      {
+        "group": "PostgreSQL",
+        "level": "retry",
+        "other": "platform_app.api.modules.checkout.service.checkout",
+        "model": "postgres.orders",
+        "query": "checkout",
+        "example": "Hai khách mua cùng lúc. Mỗi yêu cầu đang giữ một dòng mà bên kia cần để hoàn tất.",
+        "cause": "Vòng chờ này gọi là deadlock. PostgreSQL có thể hủy một giao dịch để bên kia tiếp tục.",
+        "signal": "Đối chiếu giờ lỗi, mã yêu cầu và mã lỗi PostgreSQL. Nếu hết số lần thử, ứng dụng có thể trả CONCURRENCY_RETRY_EXHAUSTED.",
+        "path": [
+          "Giao dịch bị hủy",
+          "Một lần đặt có thể chưa thành công",
+          "Kiểm tra đơn, thanh toán và kho"
+        ],
+        "response": "Hàm quản lý giao dịch hoàn tác, mở phiên mới và thử lại có giới hạn với ba nhóm lỗi tranh chấp được nhận diện. Giữa các lần thử có khoảng chờ tăng dần.",
+        "steps": [
+          "Tra kết quả cuối của yêu cầu trước khi gửi lại.",
+          "Nếu đơn đã tồn tại, dùng kết quả đã lưu. Chỉ thử lại thao tác an toàn với khóa gốc.",
+          "Nếu tranh chấp lặp lại, so thứ tự khóa giỏ, biến thể và tồn kho giữa các giao dịch."
+        ],
+        "verify": "Tối đa một đơn cho cùng khóa yêu cầu. Đối chiếu số lượng xuất kho và giao dịch thanh toán thực tế.",
+        "improve": "Thống nhất thứ tự khóa và đo số lần thử lại theo thao tác."
+      },
+      "platform_app.api.db.uow.run_in_transaction"
+    ],
+    [
+      "Khách bấm đặt hàng hai lần",
+      {
+        "group": "PostgreSQL",
+        "level": "auto",
+        "other": "postgres.orders",
+        "model": "postgres.orders",
+        "query": "checkout",
+        "example": "Khách đã thanh toán nhưng trang bị đứng nên gửi lại yêu cầu mua chiếc áo lần thứ hai.",
+        "cause": "Yêu cầu đầu có thể đã lưu đơn trước khi trình duyệt nhận phản hồi. Đổi mã yêu cầu khiến hệ thống khó nhận ra lần gửi lại.",
+        "signal": "So mã lần đặt, chủ đơn và số đơn nhận được. Không suy ra giao dịch thất bại chỉ vì trình duyệt báo hết thời gian.",
+        "path": [
+          "Mất phản hồi",
+          "Nguy cơ đặt lặp",
+          "Kiểm tra mã đơn và số lần trừ kho"
+        ],
+        "response": "Nếu tìm thấy khóa đã dùng và đúng chủ đơn, checkout có thể trả đơn cũ. Chỉ mục duy nhất bảo vệ khóa khi ghi. Khóa thuộc khách khác bị từ chối.",
+        "steps": [
+          "Xem kết quả đã lưu của lần đặt gốc.",
+          "Nếu cần gửi lại cùng thao tác, giữ nguyên khóa và tài khoản. Không tự tạo khóa mới để vượt lỗi.",
+          "Khi số tiền hoặc chủ đơn không khớp, dừng và đối chiếu trước khi xử lý tiếp."
+        ],
+        "verify": "Cả hai phản hồi chỉ về một mã đơn, không có lần thu tiền hay xuất kho thứ hai.",
+        "improve": "Lưu mã yêu cầu phía giao diện cho tới khi đã nhận kết quả xác định."
+      },
+      "platform_app.api.modules.checkout.service.checkout._work"
+    ],
+    [
+      "Khởi tạo thiếu đơn dù đọc xong",
+      {
+        "group": "Staging",
+        "level": "manual",
+        "other": "tasks.oltp.reconcile",
+        "model": "dbt/models/silver/orders.sql",
+        "query": "cutoff",
+        "example": "Nguồn có 1.000 đơn trước mốc chốt, nhưng bảng tạm chỉ chứa 999 đơn. Lệnh đọc vẫn kết thúc bình thường.",
+        "cause": "Sai phạm vi trích hoặc dữ liệu nguồn thay đổi giữa hai lần đọc có thể làm lệch kết quả. Cùng mốc tạo chưa chắc cùng trạng thái lúc đọc.",
+        "signal": "Ở DAG init, tìm ReconciliationFailed và các dòng source_rows hoặc source_total_vnd. So đúng run_after của lượt khởi tạo.",
+        "path": [
+          "Bảng tạm lệch nguồn",
+          "Bước nạp Bronze bị chặn",
+          "Kiểm tra đơn thiếu và số tiền"
+        ],
+        "response": "Bước reconcile của init so số dòng, một số tổng tiền và sổ kho theo loại bảng. Kiểm tra này không tự thêm dòng bị thiếu.",
+        "steps": [
+          "Giữ lại số đếm, mốc chốt và bảng tạm đang nghi vấn.",
+          "Đối chiếu danh sách khóa, quyền đọc và các thay đổi đồng thời ở nguồn.",
+          "Sau khi xử lý nguyên nhân, lấy lại bảng bị lệch với đúng mốc và chạy lại reconcile trước khi nạp tiếp."
+        ],
+        "verify": "Log RECONCILED đúng bảng, khóa và tổng tiền khớp. Hai tổng bằng nhau vẫn có thể che hai đơn bù trừ.",
+        "improve": "Lưu chênh lệch theo ngày và danh sách khóa cần tra thay vì chỉ báo tổng."
+      },
+      "lakehouse.oltp.reconcile.reconcile_table"
+    ],
+    [
+      "Giá trị quá lớn khi chuyển kiểu",
+      {
+        "group": "Staging",
+        "level": "manual",
+        "other": "lakehouse.oltp.schema.evolve_schema",
+        "model": "dbt/models/silver/orders.sql",
+        "query": "schema",
+        "example": "Một cột số đã được mở rộng ở nguồn. Giá trị mới vượt khả năng chứa của kiểu cũ trong kho.",
+        "cause": "Chương trình ép giá trị vào kiểu cột đích. Nếu kiểu đích còn hẹp, chuyển đổi có thể thất bại dù các lô trước đều ghi được.",
+        "signal": "Tìm ArrowInvalid hoặc SchemaChanged kèm thông báo widened và tên cột. Phân biệt lỗi mở rộng được hỗ trợ với đổi hẳn loại dữ liệu.",
+        "path": [
+          "Giá trị vượt giới hạn",
+          "Bản trích không hoàn tất",
+          "Kiểm tra kiểu của ba tầng"
+        ],
+        "response": "Khi có cột mở rộng và PyArrow báo giá trị không hợp lệ, hệ thống hướng dẫn đồng bộ cấu trúc. Lỗi chuyển kiểu khác được trả lại để điều tra.",
+        "steps": [
+          "So kiểu nguồn, Staging, Bronze và kiểu ép trong Silver.",
+          "Với mở rộng hợp lệ, đồng bộ cấu trúc khi không có lượt khác ghi. Không cắt số hay đổi dữ liệu lỗi thành 0.",
+          "Kiểm tra kiểu đích mới rồi chạy lại tác vụ trích đúng kỳ và các bước phụ thuộc."
+        ],
+        "verify": "Giá trị lớn nhất còn nguyên ở nguồn và Silver, các dòng cũ vẫn đọc được.",
+        "improve": "Kiểm thử giá trị sát giới hạn và theo dõi các cột sắp vượt miền biểu diễn."
+      },
+      "lakehouse.oltp.staging.extract_table"
+    ],
+    [
+      "Tác vụ bị dừng vì thiếu bộ nhớ",
+      {
+        "group": "Staging",
+        "level": "manual",
+        "other": "lakehouse.oltp.source.source_chunks",
+        "model": "dbt/models/silver/orders.sql",
+        "query": "stage",
+        "example": "Hai đợt đều đọc 200.000 dòng, nhưng đợt thứ hai có nhiều chuỗi dài nên tiến trình có thể bị dừng giữa chừng.",
+        "cause": "Giới hạn số dòng không giới hạn số byte. Chương trình còn giữ dữ liệu Python, bảng Arrow và các lô đang chờ ghi.",
+        "signal": "Tìm OOMKilled hoặc bằng chứng bộ nhớ cạn ở máy chạy. Mã thoát 137 riêng lẻ chưa đủ kết luận.",
+        "path": [
+          "Tiến trình bị dừng",
+          "Lượt ghi Staging chưa rõ kết quả",
+          "Kiểm tra phiên bản bảng tạm"
+        ],
+        "response": "Nguồn đọc tối đa 10.000 dòng mỗi lượt. Bảng tạm gom tới ngưỡng 200.000 dòng trong một giao dịch. Cách này chưa tự điều chỉnh theo bộ nhớ.",
+        "steps": [
+          "Kiểm tra đỉnh bộ nhớ, số bảng chạy đồng thời và lần xác nhận ghi cuối cùng.",
+          "Giảm số việc chạy cùng lúc hoặc thử kích thước lô nhỏ hơn trong môi trường kiểm thử.",
+          "Khi đủ tài nguyên, lấy lại đúng kỳ nếu bản trích chưa hoàn tất. Không tiếp tục bằng bảng tạm của lượt khác."
+        ],
+        "verify": "So số dòng và khóa cuối lô, kiểm tra đỉnh bộ nhớ khi chạy lại. Phần dư cuối lượt phải được ghi đủ.",
+        "improve": "Đặt ngưỡng gom theo cả dung lượng và số dòng sau khi đo trên bảng có dữ liệu lớn."
+      },
+      "lakehouse.oltp.staging.write_staging"
+    ],
+    [
+      "Bản cũ đến sau bản mới",
+      {
+        "group": "Bronze",
+        "level": "auto",
+        "other": "lakehouse.oltp.bronze.upsert_table",
+        "model": "dbt/models/silver/orders.sql",
+        "query": "cursor",
+        "example": "Đơn 27 đã giao lúc 10 giờ. Một lô bù lại mang theo bản “đang giao” từ 9 giờ.",
+        "cause": "Nếu cứ lấy bản đến sau cùng, trạng thái có thể đi ngược thời gian. Thời điểm đưa vào kho khác thời điểm nguồn cập nhật đơn.",
+        "signal": "So updated_at trong lô mới và Bronze với cùng mã. Ít dòng được ghi hơn số dòng trích có thể là kết quả lọc hợp lệ.",
+        "path": [
+          "Đơn cũ đến sau",
+          "Bộ lọc có thể giữ bản mới",
+          "Xác nhận trạng thái tại Silver"
+        ],
+        "response": "filter_current bỏ bản có mốc nhỏ hơn và bản giống hệt cùng mốc. Cùng mốc nhưng khác nội dung vẫn có thể được nhận.",
+        "steps": [
+          "Xác minh đúng mã đơn và múi giờ.",
+          "Nếu bản 10 giờ vẫn đúng, không ép ghi lại bản 9 giờ.",
+          "Nếu cùng mốc mà nội dung mâu thuẫn, tra nguồn và xác định bản chuẩn trước khi sửa."
+        ],
+        "verify": "Bronze và Silver cùng giữ trạng thái đã giao, không thêm dòng mới cho đơn 27.",
+        "improve": "Ghi số dòng bị bỏ theo lý do và cảnh báo khi cùng mốc nhưng nội dung mâu thuẫn."
+      },
+      "lakehouse.oltp.bronze.filter_current"
+    ],
+    [
+      "Dòng bị xóa ở nguồn vẫn còn trong kho",
+      {
+        "group": "Bronze",
+        "level": "auto",
+        "other": "lakehouse.oltp.bronze.mark_deleted",
+        "model": "dbt/models/silver/orders.sql",
+        "query": "deleted",
+        "example": "Nguồn đã bỏ một dòng nhập nhầm. Hôm sau bảng gốc trong kho vẫn còn mã đó.",
+        "cause": "Dòng đã biến mất không còn xuất hiện trong truy vấn lấy các dòng mới cập nhật. Đọc tăng dần có thể không thấy lần xóa.",
+        "signal": "Kiểm tra log SYNC theo bảng và cờ _is_deleted. Phân biệt dòng được giữ để lưu dấu xóa với dòng vẫn được tính vào báo cáo.",
+        "path": [
+          "Khóa mất ở nguồn",
+          "Bronze cần đánh dấu xóa",
+          "Kiểm tra báo cáo đã loại dòng"
+        ],
+        "response": "DAG sync so các khóa còn hiệu lực của bảng giao dịch với nguồn. Khóa thiếu được đánh dấu xóa mềm, vẫn giữ dòng để tầng sau biết cần loại.",
+        "steps": [
+          "Xác nhận tài khoản nguồn đọc đủ dữ liệu. Không đồng bộ xóa khi nguồn chỉ trả một phần.",
+          "Kiểm tra lượt sync gần nhất và số khóa bị đánh dấu. Khi nguồn ổn định, hoàn tất nhánh còn thiếu.",
+          "Theo dõi cờ qua Silver và Gold. Không dùng purge để chữa báo cáo còn tính dòng xóa."
+        ],
+        "verify": "Dòng có cờ đúng và bị loại khỏi phép tính hiện hành. Tổng đã giảm đúng phần của dòng nhập nhầm.",
+        "improve": "Đặt cảnh báo khi tỷ lệ khóa biến mất tăng bất thường trước khi đánh dấu hàng loạt."
+      },
+      "lakehouse.oltp.sync.detect_deletes"
+    ],
+    [
+      "Khóa đã xóa xuất hiện lại",
+      {
+        "group": "Bronze",
+        "level": "auto",
+        "other": "lakehouse.oltp.sync.load_bronze",
+        "model": "dbt/models/silver/orders.sql",
+        "query": "deleted",
+        "example": "Đơn 27 đã được khôi phục ở nguồn. Báo cáo vẫn coi đơn đó đã xóa.",
+        "cause": "Dòng có thể đã tồn tại ở Bronze nhưng mang cờ xóa. So tất cả khóa mà không xét cờ sẽ bỏ sót trường hợp này.",
+        "signal": "Nguồn có khóa, Bronze chưa có dòng còn hiệu lực. Tìm restored và reload trong log SYNC.",
+        "path": [
+          "Khóa quay lại",
+          "Cần nạp lại dòng hiện hành",
+          "Kiểm tra đơn được tính đúng một lần"
+        ],
+        "response": "Sync lấy khóa có ở nguồn nhưng thiếu trong nhóm đang hoạt động của Bronze, đưa dòng trở lại bảng tạm. Nhánh nạp chuẩn bị dòng với cờ xóa được gỡ, sau đó còn xét mốc cập nhật.",
+        "steps": [
+          "Kiểm tra bản vừa khôi phục có mốc cũ hơn bản trong kho không.",
+          "Theo dõi detect rồi bronze của cùng lượt. Khi reload có giá trị, số restored có thể là cả bảng.",
+          "Nếu bộ lọc giữ bản cũ hơn mong đợi, đối chiếu thời gian nguồn và lập phương án sửa có kiểm soát."
+        ],
+        "verify": "Mã đơn có đúng một dòng hiện hành với trạng thái nguồn, cờ xóa được gỡ ở cả Bronze và Silver.",
+        "improve": "Theo dõi riêng số khóa thực sự khôi phục và số dòng nạp toàn bộ do thay cấu trúc."
+      },
+      "lakehouse.oltp.sync.detect_deletes"
+    ],
+    [
+      "Silver bỏ sót dòng dù Bronze đúng",
+      {
+        "group": "Silver",
+        "level": "manual",
+        "other": "macro.watermark",
+        "model": "dbt/models/silver/orders.sql",
+        "query": "difference",
+        "example": "Bronze đã ghi đơn 27 giá 150.000 đồng nhưng Silver vẫn giữ 100.000 đồng. Đọc lại nguồn một lần vẫn không đổi.",
+        "cause": "Silver chỉ nhận dòng có thời điểm nạp lớn hơn mốc lớn nhất đã xử lý. Một dòng có mốc bằng hoặc thấp hơn có thể không được chọn.",
+        "signal": "So cùng khóa ở hai bảng, cả tổng tiền và _ingested_at. Kiểm tra mốc cao nhất của Silver, đặc biệt khi có giá trị bất thường trong tương lai.",
+        "path": [
+          "Mốc lọc vượt dòng cần sửa",
+          "Silver giữ số cũ",
+          "Kiểm tra bảng đơn Gold"
+        ],
+        "response": "Điều kiện dùng dấu lớn hơn nghiêm ngặt. Nếu Bronze đã có đúng nội dung, bộ lọc Bronze có thể bỏ bản giống hệt khi replay. Kiểm tra chỉ so khóa cũng không phát hiện sai tiền.",
+        "steps": [
+          "Chứng minh nguồn và Bronze đã khớp. Tìm khoảng mốc và khóa bị bỏ qua.",
+          "Không hạ mốc hoặc sửa thời gian hàng loạt. Lập phương án dựng lại Silver từ Bronze đã xác minh nếu bộ lọc không thể nhận bản sửa.",
+          "Kiểm tra mốc riêng của từng bảng chi tiết Gold. Dựng lại các phần còn giữ kết quả cũ trước khi làm mới báo cáo."
+        ],
+        "verify": "Không còn dòng lệch trong phép so hai phía. Đơn 27 có giá trị 150.000 đồng ở cả Silver và Gold.",
+        "improve": "Thêm đối chiếu nội dung ngoài kiểm tra khóa, cảnh báo mốc thời gian bất thường."
+      },
+      "dbt/models/silver/orders.sql"
+    ],
+    [
+      "Thiếu khóa giữa Bronze và Silver",
+      {
+        "group": "Silver",
+        "level": "manual",
+        "other": "dbt/models/silver/orders.sql",
+        "model": "dbt/models/silver/orders.sql",
+        "query": "difference",
+        "example": "Hai bảng đều có 100 đơn, nhưng bảng thứ nhất có mã 27 còn bảng thứ hai lại có mã 28 thay thế.",
+        "cause": "Đếm số dòng không chỉ ra mã nào bị mất. Bảng đến từ hai lượt nạp khác nhau cũng có thể lệch tạm thời.",
+        "signal": "Tìm missing_in_silver hoặc missing_in_bronze trong kết quả matches_bronze. Ghi lại bên thiếu và khóa.",
+        "path": [
+          "Một bên thiếu mã đơn",
+          "Kiểm tra khóa có thể thất bại",
+          "Đối chiếu kết quả trên Gold"
+        ],
+        "response": "Phép nối hai phía trả các khóa chỉ xuất hiện ở một bảng. Nó không so tất cả cột và không tự bổ sung dòng.",
+        "steps": [
+          "Đợi hai phía ngừng ghi và xác minh cùng kỳ.",
+          "Tra lại nguồn, cờ xóa và lịch sử nạp của từng khóa thiếu. Không tự xóa bên thừa để cân số.",
+          "Khôi phục từ tầng đầu tiên thiếu dữ liệu. Chạy lại kiểm tra và các bước sau phụ thuộc vào bảng đó."
+        ],
+        "verify": "Hai phía có cùng bộ khóa, kiểm tra duy nhất cũng đạt và đơn mẫu khớp số tiền.",
+        "improve": "Bổ sung đối chiếu theo ngày và tổng số đơn hiện hành để phân biệt mất khóa với sai cờ xóa."
+      },
+      "dbt/tests/generic/matches_bronze.sql"
+    ],
+    [
+      "Cột mới chưa có dữ liệu lịch sử",
+      {
+        "group": "Silver",
+        "level": "manual",
+        "other": "lakehouse.oltp.schema.evolve_schema",
+        "model": "dbt/models/silver/orders.sql",
+        "query": "schema",
+        "example": "Cửa hàng bổ sung một cột mới. Đơn vừa tạo có giá trị còn những đơn cũ vẫn trống dù nguồn đã bổ sung đủ.",
+        "cause": "Thêm cột vào cấu trúc bảng và điền dữ liệu cho các dòng cũ là hai việc khác nhau.",
+        "signal": "Xem SCHEMA, silver_missing và cờ lakehouse.reload-pending. Phân biệt cột chưa duyệt với cột đã duyệt đang chờ nạp.",
+        "path": [
+          "Thay đổi cột nguồn",
+          "Lịch sử có thể còn trống",
+          "Kiểm tra báo cáo dùng cột mới"
+        ],
+        "response": "Sync từ chối cột chưa phân loại. Với cột mới đã duyệt, Bronze có thể được đánh dấu nạp lại. Thông báo silver_missing là cảnh báo cần đọc, không tự viết lại SQL.",
+        "steps": [
+          "Duyệt mục đích cột và khai báo trong columns hoặc excluded của sources.py.",
+          "Nếu cần giữ, cập nhật mô hình Silver và kiểm tra khả năng nhận cột ở đích.",
+          "Theo dõi sync nạp bù bảng giao dịch hoặc lượt nạp toàn bộ của bảng danh mục. Xác minh cả dữ liệu lịch sử."
+        ],
+        "verify": "Cột có đúng kiểu ở các tầng cần thiết. Mẫu bản ghi cũ có dữ liệu như nguồn và cờ chờ nạp đã được xử lý.",
+        "improve": "Kiểm tra tỷ lệ trống theo ngày tạo trước khi cho báo cáo dùng cột mới."
+      },
+      "lakehouse.oltp.sync.sync_schema"
+    ],
+    [
+      "Chia giảm giá bị hụt tiền",
+      {
+        "group": "Gold",
+        "level": "manual",
+        "other": "dbt/models/oltp/fact_order_item.sql",
+        "model": "dbt/models/oltp/fact_order_item.sql",
+        "query": "discount",
+        "example": "Ba món giá bằng nhau cùng hưởng 10 đồng giảm giá. Làm tròn xuống từng món còn 3 đồng, tổng chỉ 9 đồng.",
+        "cause": "Làm tròn từng phần độc lập dễ mất phần dư. Nếu phần chia không đủ, doanh thu theo món bị cao hơn thực tế.",
+        "signal": "Tìm order_id trong kết quả discount_allocation_conserves. So mức giảm được phép với tổng allocated_discount_vnd của các món.",
+        "path": [
+          "Chia thiếu một đồng",
+          "Doanh thu từng món sai",
+          "Kiểm tra tổng theo đơn"
+        ],
+        "response": "Mô hình dùng hiệu hai mức giảm lũy kế để giữ phần dư. Phép kiểm so với số nhỏ hơn giữa tiền giảm của đơn và tổng giá trị dòng hàng.",
+        "steps": [
+          "Đối chiếu các món, thứ tự mã dòng và dòng bị xóa.",
+          "Tính tay mức giảm lũy kế. Với ba món bằng nhau, các mốc là 3, 6, 10.",
+          "Nếu công thức sai, sửa và tính lại các dòng của đơn cùng các báo cáo theo sản phẩm. Không cộng bù trực tiếp vào báo cáo."
+        ],
+        "verify": "Từng món nhận 3, 3 và 4 đồng. Tổng bằng 10, kiểm tra giảm giá không còn trả đơn vi phạm.",
+        "improve": "Thêm ví dụ hồi quy có phần dư và dòng xóa xen giữa các món."
+      },
+      "dbt/tests/oltp/discount_allocation_conserves.sql"
+    ],
+    [
+      "Số đơn hoặc giá trị đặt hàng lệch",
+      {
+        "group": "Gold",
+        "level": "manual",
+        "other": "dbt/models/oltp/mart_orders_daily.sql",
+        "model": "dbt/models/oltp/fact_order.sql",
+        "query": "totals",
+        "example": "Silver có 100 đơn còn bảng tổng hợp đơn đặt lại có 99. Báo cáo doanh thu vẫn trông hợp lý.",
+        "cause": "Một đơn có thể bị bỏ khi nối bảng hoặc bị đánh dấu xóa khác nhau. Tổng giá trị đặt hàng và doanh thu được ghi nhận cũng là hai chỉ số riêng.",
+        "signal": "Đọc orders_match_silver. So đồng thời số đơn và total_vnd ở Silver, fact_order và số đã tổng hợp trong mart_orders_daily.",
+        "path": [
+          "Chênh số đơn",
+          "Tổng đặt hàng có thể sai",
+          "Kiểm tra trang đơn hàng"
+        ],
+        "response": "Khi phép đối chiếu trả vi phạm và task kiểm tra lỗi, luồng Gold dừng trước bước công bố. Các bảng vừa dựng có thể đã thay đổi.",
+        "steps": [
+          "Xác định cặp bảng đầu tiên có kết quả lệch.",
+          "Thu hẹp theo ngày và mã đơn, kiểm tra cờ xóa và phép nối thiếu khóa.",
+          "Sửa nguồn lệch, tính lại bảng chi tiết và bảng tổng hợp rồi kiểm tra lại trước khi công bố."
+        ],
+        "verify": "Cả ba bên khớp số đơn và giá trị. Kiểm tra riêng các đơn mẫu vì tổng khớp vẫn có thể che lỗi bù trừ.",
+        "improve": "Lưu số liệu đối chiếu theo kênh và ngày để giảm phạm vi tìm đơn lệch."
+      },
+      "dbt/tests/oltp/orders_match_silver.sql"
+    ],
+    [
+      "Tồn kho bị đếm hai lần trong ngày",
+      {
+        "group": "Gold",
+        "level": "manual",
+        "other": "dbt/models/oltp/fact_inventory_daily.sql",
+        "model": "dbt/models/oltp/fact_inventory_daily.sql",
+        "query": "grain",
+        "example": "Cùng ngày, cùng cửa hàng và cùng áo cỡ M có hai số dư cuối ngày. Cộng hai dòng sẽ làm lượng hàng có vẻ tăng gấp đôi.",
+        "cause": "Bảng này chỉ được có một dòng cho một ngày, loại vị trí, cửa hàng và biến thể. Nối với một bảng có nhiều dòng khớp có thể phá vỡ quy tắc.",
+        "signal": "Tìm nhóm có count lớn hơn 1 trong inventory_daily_grain. Giữ đủ bốn thành phần của khóa khi điều tra.",
+        "path": [
+          "Trùng số dư theo ngày",
+          "Có thể đếm dư hàng",
+          "Kiểm tra báo cáo tồn cuối kỳ"
+        ],
+        "response": "Phép kiểm phát hiện nhóm trùng ngay cả khi hai số dư bằng nhau. Nó không chọn hộ dòng đúng.",
+        "steps": [
+          "Tách kho trung tâm với cửa hàng, không gộp mọi dòng có store_key trống với nhau.",
+          "Lần qua từng bước nối và cập nhật để tìm chỗ tăng số dòng.",
+          "Sửa phép nối hoặc cách dựng bảng, tính lại ngày bị tác động rồi chạy cả kiểm tra đối chiếu sổ kho."
+        ],
+        "verify": "Mỗi nhóm chỉ còn một số dư, số đó phù hợp với tổng biến động của vị trí.",
+        "improve": "Kiểm tra tính duy nhất ngay sau mỗi phép nối có nguy cơ nhân dòng."
+      },
+      "dbt/tests/oltp/inventory_daily_grain.sql"
+    ],
+    [
+      "Silver xong nhưng Gold vẫn chờ",
+      {
+        "group": "Airflow",
+        "level": "retry",
+        "other": "dags.lakehouse_oltp_full_daily",
+        "model": "dbt/models/oltp/dim_product.sql",
+        "query": "-",
+        "example": "Sáng nay đơn đã xử lý xong nhưng tên các mẫu áo mới chưa được nạp. Báo cáo vẫn ở kỳ cũ.",
+        "cause": "Công việc wait_full_daily chờ lượt nạp danh mục của cùng kỳ. Một lượt thành công hôm qua không thay được lượt đang thiếu.",
+        "signal": "Kiểm tra ngày logic, trạng thái full_daily, task wait_full_daily và thời gian chờ. Phân biệt nhánh còn chạy với nhánh đã failed.",
+        "path": [
+          "Danh mục chưa sẵn sàng",
+          "Gold chưa được phép chạy",
+          "Kiểm tra ngày báo cáo"
+        ],
+        "response": "Sensor nhường chỗ giữa các lần kiểm tra, dự kiến cách 60 giây, giới hạn chờ cấu hình 6 giờ. Trạng thái failed của DAG đích cũng làm lần chờ lỗi.",
+        "steps": [
+          "Tra lượt full_daily cùng kỳ và bước đầu tiên bị kẹt.",
+          "Nếu còn chạy bình thường, tiếp tục theo dõi. Nếu thiếu hoặc lỗi, khôi phục đúng kỳ danh mục trước.",
+          "Khi cả hai nhánh đã thành công, cho bước chờ xét lại nếu cần. Không đánh dấu thành công thủ công để bỏ qua kiểm tra."
+        ],
+        "verify": "Gold chỉ chạy sau khi đủ cả hai nhánh. Mẫu áo mới có tên chính xác và ngày công bố đúng kỳ.",
+        "improve": "Cảnh báo riêng khi thiếu hẳn lượt danh mục thay vì chờ tới hết thời gian."
+      },
+      "dags.lakehouse_oltp_incremental_daily"
+    ],
+    [
+      "Không xác định được kỳ nạp",
+      {
+        "group": "Airflow",
+        "level": "manual",
+        "other": "tasks.oltp._replay_window",
+        "model": "dbt/models/silver/orders.sql",
+        "query": "cursor",
+        "example": "Người vận hành muốn lấy đơn hôm qua nhưng lượt vừa tạo không có thời điểm bắt đầu và kết thúc rõ ràng.",
+        "cause": "Nạp tăng dần cần hai đầu mốc hợp lệ để biết phải đọc khoảng nào. Thời điểm nhấn chạy không tự xác định được kỳ cần sửa.",
+        "signal": "Tìm lỗi needs a data interval, interval start must precede its end hoặc replay needs timezone-aware bounds.",
+        "path": [
+          "Kỳ không hợp lệ",
+          "Không thể lập cửa sổ đọc",
+          "Kiểm tra ngày nào còn thiếu"
+        ],
+        "response": "staging_incremental từ chối kỳ thiếu hoặc đảo mốc. Khoảng nạp bù phải có múi giờ và không vượt cuối kỳ.",
+        "steps": [
+          "Ghi lại ngày nghiệp vụ, múi giờ và hai mốc dự kiến.",
+          "Chọn lượt theo lịch hoặc backfill có khoảng dữ liệu rõ ràng. Chỉ thêm replay khi thực sự cần đọc phần cũ hơn.",
+          "Kiểm tra STAGING_WINDOW trước khi dùng kết quả và bảo đảm không có lượt khác ghi trùng bảng."
+        ],
+        "verify": "Khoảng đọc phủ đủ mốc cần sửa, lấy đầu và loại cuối. Đơn đúng ranh giới xuất hiện đúng một lần trong kết quả cuối.",
+        "improve": "Hiển thị trước khoảng đọc thực tế khi người vận hành chọn kỳ chạy bù."
+      },
+      "tasks.oltp.staging_incremental"
+    ],
+    [
+      "Nạp bù nhiều kỳ trùng lúc đồng bộ",
+      {
+        "group": "Airflow",
+        "level": "gap",
+        "other": "dags.lakehouse_oltp_incremental_daily",
+        "model": "dbt/models/silver/orders.sql",
+        "query": "stage",
+        "example": "Đợt bù ngày thứ Hai chưa kết thúc toàn bộ công việc, trong khi một lượt đồng bộ cũng chuẩn bị ghi vào bảng tạm cho đơn hàng.",
+        "cause": "Hai quy trình có thể cùng dùng Staging. Giới hạn một lượt đang chạy của từng DAG không đồng nghĩa khóa chung giữa hai DAG.",
+        "signal": "So thời điểm task thực sự đọc và ghi, mã lượt, STAGING_WINDOW và SYNC. Hai DAG cùng hoạt động chưa đủ để khẳng định dữ liệu đã bị ghi đè.",
+        "path": [
+          "Hai bên dùng bảng tạm",
+          "Có thể đọc nhầm bản trích",
+          "Kiểm tra các kỳ chồng nhau"
+        ],
+        "response": "Tín hiệu OLTP_LOADED gắn với công bố. Mã DAG sync lưu ý nguy cơ chồng khi chạy đuổi nhiều kỳ. Không nên suy ra đã có khóa chung chỉ từ max_active_runs.",
+        "steps": [
+          "Trước khi nạp bù nhiều kỳ, tạm dừng lịch sync và kiểm tra các task đang chạy đã kết thúc.",
+          "So bảng tạm với kỳ mà Bronze đã đọc. Nếu chưa rõ, tạo lại bản trích của kỳ bị nghi sau khi hết ghi cạnh tranh.",
+          "Hoàn tất lần lượt các kỳ thiếu rồi thực hiện một lượt sync có kiểm soát và khôi phục lịch bình thường."
+        ],
+        "verify": "Đủ khóa và tổng tiền từng kỳ, đúng trạng thái xóa và khôi phục. Không còn tiến trình dùng nhầm bản trích.",
+        "improve": "Dùng vùng tạm riêng theo mã lượt hoặc khóa ghi chung có kiểm chứng cho các DAG."
+      },
+      "dags.lakehouse_oltp_sync"
+    ],
+    [
+      "Phiên bản báo cáo không còn đọc được",
+      {
+        "group": "Iceberg",
+        "level": "gap",
+        "other": "lakehouse.utils.maintenance.statement",
+        "model": "dbt/models/oltp/mart_sales_daily.sql",
+        "query": "history",
+        "example": "Trang báo cáo yêu cầu đọc phiên bản 41 của bảng bán hàng. Phiên bản hiện tại là 48, nhưng truy vấn tới 41 gặp lỗi.",
+        "cause": "Một view có thể vẫn chỉ tới phiên bản cũ sau nhiều lần ghi. Nếu phiên bản đó hết hạn hoặc tệp liên quan không đọc được, báo cáo có thể lỗi.",
+        "signal": "Đọc định nghĩa view để lấy mã phiên bản, tra lịch sử snapshot và phân biệt lỗi thiếu phiên bản với lỗi quyền truy cập tệp.",
+        "path": [
+          "Phiên bản được ghim không đọc được",
+          "Truy vấn view có thể lỗi",
+          "Kiểm tra dashboard đang phục vụ"
+        ],
+        "response": "Công việc expire sử dụng ngưỡng 7 ngày. Macro ghi mã snapshot vào view, không tự chuyển view lỗi sang một bản khác.",
+        "steps": [
+          "Giữ nguyên log và tạm tránh các bước dọn tiếp trên phạm vi đang điều tra.",
+          "Nếu phiên bản vẫn còn, kiểm tra kết nối, quyền và tệp. Nếu đã mất, đánh giá bản sao lưu cùng metadata hoặc tập mới đã kiểm chứng.",
+          "Chỉ công bố lại khi đã xác minh trọn bộ bảng và ngày chốt. Không trỏ tùy tiện tới bản mới nhất."
+        ],
+        "verify": "Đọc được chính phiên bản view tham chiếu. Kỳ và số liệu khớp nguồn, kể cả các biểu đồ ít dùng.",
+        "improve": "Đối chiếu danh sách snapshot đang phục vụ với lịch bảo trì trước mỗi lần cho hết hạn."
+      },
+      "macro.publish_gold"
+    ],
+    [
+      "Polaris từ chối tài khoản dịch vụ",
+      {
+        "group": "Hạ tầng",
+        "level": "manual",
+        "other": "lakehouse.utils.iceberg.iceberg_catalog",
+        "model": "dbt/models/silver/orders.sql",
+        "query": "-",
+        "example": "Sau khi thay thông tin đăng nhập, chương trình lấy đơn không mở được danh mục bảng trong kho.",
+        "cause": "Tài khoản của chương trình có thể chưa nhận thông tin mới, chọn nhầm vùng quản lý hoặc thiếu vai trò đọc bảng.",
+        "signal": "Xác định chương trình gửi yêu cầu, địa chỉ dịch vụ, mã phản hồi và thao tác lỗi. Phân biệt lỗi xác thực với từ chối quyền trên bảng.",
+        "path": [
+          "Không tra được danh mục",
+          "Chương trình chưa mở được bảng",
+          "Kiểm tra lượt nạp bị dừng"
+        ],
+        "response": "PyIceberg lấy cấu hình truy cập danh mục và yêu cầu thông tin truy cập kho được ủy quyền. Nó không tự gán thêm quyền cho tài khoản.",
+        "steps": [
+          "Kiểm tra tài khoản trong Quản trị quyền, nơi cấp cho workload và trạng thái chuyển giao cấu hình. Không đưa khóa bí mật vào log.",
+          "Nếu vừa đổi thông tin, xác minh đúng chương trình nhận cấu hình mới rồi khởi động lại bên sử dụng khi cần.",
+          "Thử thao tác đọc được phép trước khi cho tác vụ lỗi chạy lại. Không thay bằng tài khoản quản trị."
+        ],
+        "verify": "Tài khoản đọc được đúng bảng cần dùng và vẫn bị giới hạn ngoài phạm vi. Tác vụ hoàn tất với danh tính dự kiến.",
+        "improve": "Theo dõi thời điểm cập nhật cấu hình ở từng dịch vụ mà không lưu giá trị bí mật."
+      },
+      "lakehouse.utils.iceberg.catalog_properties"
+    ],
+    [
+      "MinIO từ chối đọc tệp",
+      {
+        "group": "Hạ tầng",
+        "level": "manual",
+        "other": "infrastructure/minio/init.sh",
+        "model": "dbt/models/oltp/mart_sales_daily.sql",
+        "query": "-",
+        "example": "Tra được tên bảng nhưng đến lúc mở tệp doanh số thì hệ thống báo lỗi 403.",
+        "cause": "Quyền tra bảng và quyền mở tệp được kiểm tra ở hai nơi. Tài khoản lưu trữ, vùng chứa hoặc tiền tố đường dẫn có thể không phù hợp.",
+        "signal": "Kiểm tra lỗi trả về từ dịch vụ S3, tên vùng chứa và thao tác bị từ chối. Không nhầm với lỗi từ Polaris hay quy tắc SQL của Trino.",
+        "path": [
+          "Không mở được tệp",
+          "Phép đọc hoặc ghi bị ngắt",
+          "Kiểm tra bảng và lượt chạy liên quan"
+        ],
+        "response": "Chính sách lưu trữ giới hạn thao tác với tệp trong vùng warehouse. Lỗi 403 không chứng minh tệp đã mất.",
+        "steps": [
+          "Đối chiếu địa chỉ MinIO, phạm vi đường dẫn và kết quả minio-init của đúng môi trường.",
+          "Nhờ người quản trị khôi phục quyền tối thiểu đã duyệt và kiểm tra cơ chế cấp thông tin cho dịch vụ.",
+          "Thử đọc tệp hợp lệ bằng chương trình bị lỗi. Nếu lần trước đang ghi, xác minh snapshot trước khi chạy lại."
+        ],
+        "verify": "Mở được dữ liệu cần dùng qua đúng danh tính, không phát sinh quyền ngoài phạm vi và bảng vẫn khớp số liệu.",
+        "improve": "Thêm phép thử đọc nhỏ sau khi thay cấu hình kho, tách lỗi danh mục khỏi lỗi mở tệp."
+      },
+      "infrastructure/minio/policies/lakehouse-polaris.json"
+    ],
+    [
+      "Trino từ chối ghi bảng",
+      {
+        "group": "Hạ tầng",
+        "level": "manual",
+        "other": "infrastructure/trino/catalog/lakehouse_etl.properties",
+        "model": "dbt/models/oltp/fact_order.sql",
+        "query": "-",
+        "example": "Báo cáo vẫn xem được nhưng công việc dựng bảng mới báo không có quyền ghi.",
+        "cause": "Dự án tách đường đọc lakehouse khỏi đường xử lý lakehouse_etl. Gửi câu ghi vào đường chỉ đọc sẽ bị từ chối dù bảng tồn tại.",
+        "signal": "Tra PERMISSION_DENIED, tên tài khoản, catalog và bảng trong truy vấn lỗi. Nếu người xem báo cáo thử ghi, đây có thể là hành vi đúng.",
+        "path": [
+          "Quyền ghi không phù hợp",
+          "Bảng mới chưa dựng xong",
+          "Kiểm tra các bước sau bị chặn"
+        ],
+        "response": "Quy tắc Trino giới hạn thao tác theo tài khoản và catalog. Thử lại với cùng cấu hình không tự tạo quyền mới.",
+        "steps": [
+          "Xác định đây là việc của người xem hay tác vụ xây bảng.",
+          "Đối chiếu cấu hình dbt và quyền đã duyệt cho tài khoản ghi. Giữ nguyên giới hạn tài khoản đọc.",
+          "Chỉ chạy lại tác vụ sau khi xác nhận môi trường đúng và xem các bảng đã được ghi trước lỗi."
+        ],
+        "verify": "Công việc hợp lệ hoàn tất trên đường ghi, tài khoản báo cáo vẫn chỉ đọc được phạm vi cho phép.",
+        "improve": "Kiểm tra danh tính và đích gửi câu lệnh trước khi dựng bảng."
+      },
+      "infrastructure/trino/access-rules.json"
+    ],
+    [
+      "Đơn mới không xuất hiện trên biểu đồ",
+      {
+        "group": "Báo cáo BI",
+        "level": "manual",
+        "other": "retail.within_history",
+        "model": "dbt/models/oltp/mart_orders_daily.sql",
+        "query": "biOrders",
+        "example": "Ngày 2 tháng 4 cửa hàng có thêm 30 đơn. Bảng báo cáo đã cập nhật nhưng biểu đồ vẫn dừng ở 31 tháng 3.",
+        "cause": "Bộ dữ liệu có thể được cấu hình chốt lịch sử tới một ngày cố định để trình bày. Bộ lọc trên trang cũng có thể giới hạn ngày.",
+        "signal": "So ngày trong view đã công bố, điều kiện thời gian của bộ dữ liệu, SUPERSET_HISTORY_END và bộ lọc đang chọn.",
+        "path": [
+          "Ngày bị giới hạn",
+          "Đơn ngoài khoảng không hiện",
+          "Kiểm tra biểu đồ cùng phạm vi"
+        ],
+        "response": "history_cut tạo giới hạn ngày khi có cấu hình. Nạp lại các bảng không làm điều kiện ngày này biến mất.",
+        "steps": [
+          "Xác nhận mục tiêu là trình bày lịch sử cố định hay theo dõi số mới nhất.",
+          "Nếu view đã thiếu ngày, điều tra công bố trước. Nếu view đủ, kiểm tra giới hạn ngày và quyền cửa hàng.",
+          "Chỉ khi cần đổi ngày chốt, cập nhật cấu hình đã thống nhất rồi đồng bộ lại Superset. Nếu do bộ lọc, chỉnh phạm vi xem."
+        ],
+        "verify": "Với cùng tài khoản và phạm vi ngày, số đơn trên trang khớp view. Chế độ lịch sử vẫn phải loại ngày sau mốc đã chọn.",
+        "improve": "Hiển thị riêng ngày chốt trình bày bên cạnh ngày nạp gần nhất."
+      },
+      "retail.history_cut"
+    ],
+    [
+      "Quản lý thấy nhầm dữ liệu cửa hàng",
+      {
+        "group": "Báo cáo BI",
+        "level": "manual",
+        "other": "access_sync.sync_dashboard_roles",
+        "model": "dbt/models/oltp/mart_sales_daily.sql",
+        "query": "scope",
+        "example": "Quản lý cửa hàng 3 mở đúng trang nhưng nhìn thấy số liệu thuộc cửa hàng 5. Đây là vấn đề truy cập dữ liệu cần ưu tiên xử lý.",
+        "cause": "Quyền mở trang và quy tắc giới hạn dòng dữ liệu là hai lớp riêng. Vai trò cũ, sai mã cửa hàng hoặc bộ dữ liệu thiếu quy tắc đều cần kiểm tra.",
+        "signal": "Ghi nhận tên trang, bộ dữ liệu, vai trò và phạm vi được phép. Tránh sao chép thông tin khách hay chia sẻ ảnh chứa dữ liệu ngoài quyền.",
+        "path": [
+          "Sai phạm vi cửa hàng",
+          "Có thể lộ số liệu ngoài quyền",
+          "Kiểm tra mọi biểu đồ cùng nguồn"
+        ],
+        "response": "Bước đồng bộ tạo quy tắc lọc theo store_key cho các bộ dữ liệu đã cấu hình. Mở được trang không chứng minh mọi biểu đồ đều lọc đúng.",
+        "steps": [
+          "Báo quản trị viên và hạn chế ngay quyền đang cấp sai trong phạm vi được phép.",
+          "Đối chiếu tài khoản nguồn, cửa hàng, vai trò được gán và danh sách bộ dữ liệu áp dụng. Không đồng bộ một danh sách rỗng ngoài ý muốn.",
+          "Sửa ánh xạ đã duyệt rồi đồng bộ quyền. Kiểm tra lại bằng các tài khoản thử nghiệm được phép của hai cửa hàng."
+        ],
+        "verify": "Mỗi người chỉ thấy cửa hàng của mình. Chọn cửa hàng khác không trả dữ liệu và trang ngoài vai trò vẫn bị chặn.",
+        "improve": "Kiểm thử riêng trường hợp được xem và phải bị từ chối sau mỗi lần đổi vai trò."
+      },
+      "access_sync.sync_rls_rules"
+    ],
+    [
+      "Kiểm tra Gold thất bại trước khi công bố",
+      {
+        "phase": "Trước công bố",
+        "group": "Gold",
+        "level": "manual",
+        "other": "macro.publish_gold",
+        "model": "dbt/models/oltp/mart_sales_daily.sql",
+        "query": "publish",
+        "example": "Bảng tổng hợp mới đã có doanh thu hôm qua, nhưng trang quản lý vẫn hiện kỳ trước. Trong Airflow, các bước tạo bảng đã xanh còn gold.tests báo lỗi.",
+        "cause": "Tính xong một bảng không đảm bảo số liệu giữa các bảng khớp nhau. Chẳng hạn báo cáo sản phẩm ghi nhận thiếu một khoản hoàn so với báo cáo bán hàng.",
+        "signal": "Xác nhận gold.tests thất bại và gold.publish chưa chạy trong lượt này. Đọc tên phép kiểm, các dòng vi phạm và phân biệt sai dữ liệu với lỗi truy vấn.",
+        "path": [
+          "Kiểm tra Gold lỗi",
+          "Kỳ mới chưa được công bố",
+          "Xem báo cáo còn đọc được kỳ cũ không"
+        ],
+        "response": "Airflow chỉ cho chạy gold.publish sau khi các phép kiểm thành công. Nếu chưa có lượt khác công bố, các view cũ vẫn trỏ tới phiên bản cũ. Lần khởi tạo đầu tiên có thể chưa có bản để xem.",
+        "steps": [
+          "Ghi nhận mã lần chạy, ngày nghiệp vụ và mã công bố hiện có. So kết quả kiểm tra với bảng nguồn tương ứng.",
+          "Nếu lỗi do dữ liệu, sửa nguyên nhân rồi dựng lại những bảng bị ảnh hưởng. Nếu lỗi khi kết nối, xác nhận trạng thái câu lệnh trước khi thử lại.",
+          "Chạy lại các kiểm tra bắt buộc trên đúng bộ bảng. Chỉ tiếp tục công bố khi tất cả đều đạt, không bỏ qua bước kiểm tra."
+        ],
+        "verify": "Đối chiếu số liệu mới qua view phục vụ báo cáo, kiểm tra ngày và mã công bố. Nếu kỳ chưa đổi, xác nhận bước publish thực sự đã hoàn tất.",
+        "improve": "Hiển thị ngày công bố gần nhất kèm cảnh báo kỳ mới bị chặn để người dùng tránh nhầm số cũ với số mới."
+      },
+      "tasks.dbt.gold_task_group"
+    ]
+  ],
+  "queries": {
+    "schema": [
+      "Trino · cấu trúc bảng",
+      "So tên và kiểu giữa ba tầng. Thay orders bằng bảng cần tra, rồi đối chiếu với cấu trúc đã duyệt ở nguồn. Các cột kỹ thuật có thể khác nhau.",
+      "SELECT table_schema, column_name, data_type\nFROM lakehouse_etl.information_schema.columns\nWHERE table_name = 'orders'\n  AND table_schema IN ('staging','bronze','silver')\nORDER BY column_name, table_schema"
+    ],
+    "cursor": [
+      "Trino · đơn mẫu 27",
+      "Thay 27 bằng mã đang điều tra. So thời gian sửa ở nguồn (updated_at) với thời gian đưa vào kho (_ingested_at). Tra thêm đơn trong PostgreSQL để biết bên nào đúng.",
+      "SELECT 'Bronze' AS layer, status, updated_at, _ingested_at\nFROM lakehouse_etl.bronze.orders WHERE order_id = 27\nUNION ALL\nSELECT 'Silver', status, updated_at, _ingested_at\nFROM lakehouse_etl.silver.orders WHERE order_id = 27"
+    ],
+    "duplicate": [
+      "Trino · khóa bị lặp",
+      "Không có dòng trả về nghĩa là không thấy mã lặp trong Bronze tại thời điểm đọc. Đổi tên tầng để khoanh vùng tiếp.",
+      "SELECT order_id, count(*) AS copies\nFROM lakehouse_etl.bronze.orders\nGROUP BY order_id HAVING count(*) > 1\nORDER BY copies DESC LIMIT 20"
+    ],
+    "refund": [
+      "Trino · ngày hoàn minh họa",
+      "Đổi ngày theo nhóm vi phạm. So tổng từng kênh, cửa hàng với ngày hoàn trong sales_marts_agree. Mở mã phép kiểm để xem cả phía thanh toán và sản phẩm.",
+      "SELECT channel, store_key, sum(refund_vnd) AS refund_vnd\nFROM lakehouse_etl.gold.mart_sales_daily\nWHERE revenue_date = DATE '2026-04-02'\nGROUP BY channel, store_key"
+    ],
+    "stock": [
+      "Trino · số tồn cuối ngày",
+      "Thay ngày và mã biến thể. So từng vị trí với tổng biến động tính tới cùng ngày theo giờ Việt Nam trong inventory_matches_ledger.",
+      "SELECT location_type, store_key, variant_key, closing_qty\nFROM lakehouse_etl.gold.fact_inventory_daily\nWHERE inventory_date = DATE '2026-04-02'\n  AND variant_key = 27 AND NOT _is_deleted"
+    ],
+    "source": [
+      "PostgreSQL · kết nối nguồn",
+      "Dùng đúng tài khoản đọc của lượt nạp. Truy vấn thành công chỉ chứng minh truy cập được bảng tại thời điểm thử.",
+      "SELECT order_id, updated_at\nFROM public.orders\nORDER BY updated_at DESC LIMIT 1"
+    ],
+    "snap": [
+      "Trino · phiên bản đã ghi",
+      "Thay bronze.orders bằng đúng tầng và bảng bị gián đoạn. Đối chiếu giờ ghi với log và dữ liệu từng khóa. Một mã mới không đủ chứng minh toàn bộ lô đã thành công.",
+      "SELECT committed_at, snapshot_id, operation\nFROM lakehouse_etl.bronze.\"orders$snapshots\"\nORDER BY committed_at DESC LIMIT 10"
+    ],
+    "publish": [
+      "Trino · kỳ đang phục vụ",
+      "So mã với điều kiện EXISTS trong từng view và kiểm tra mã sau FOR VERSION AS OF. Chạy từng câu riêng. Sau đó đọc chính view với quyền của người xem.",
+      "SELECT publication_id, business_date, verified_at\nFROM lakehouse.gold._bi_publication;\n\nSHOW CREATE VIEW lakehouse.gold.bi_mart_sales_daily;\n\nSELECT revenue_date, sum(net_revenue_vnd) AS net_vnd\nFROM lakehouse.gold.bi_mart_sales_daily\nGROUP BY revenue_date ORDER BY revenue_date DESC LIMIT 5"
+    ],
+    "checkout": [
+      "PostgreSQL · đơn đã lưu",
+      "Điền mã đơn đã xác minh. Kiểm tra thêm giao dịch thanh toán và sổ kho. Không tìm thấy mã mẫu không có nghĩa là có thể đặt lại.",
+      "SELECT order_id, status, total_vnd, created_at\nFROM public.orders WHERE order_id = 27"
+    ],
+    "cutoff": [
+      "PostgreSQL · cùng giờ chốt",
+      "Thay thời điểm mẫu bằng run_after của lượt init, so với số dòng và tổng tiền Staging trong cùng lượt. Không dùng số hiện tại của bảng tạm khi nó đã bị thay.",
+      "SELECT count(*) AS rows_before_cutoff, sum(total_vnd) AS total_vnd\nFROM public.orders\nWHERE created_at < TIMESTAMPTZ '2026-04-03 03:00:00+07:00'"
+    ],
+    "stage": [
+      "Trino · bảng tạm của đơn",
+      "Mốc nạp khác nhau cần được giải thích bằng log. Staging có thể đã bị lượt khác thay. Đếm dòng không đo được mức sử dụng RAM.",
+      "SELECT _ingested_at, count(*) AS row_count,\n       min(updated_at) AS first_change, max(updated_at) AS last_change\nFROM lakehouse_etl.staging.orders\nGROUP BY _ingested_at ORDER BY _ingested_at DESC"
+    ],
+    "deleted": [
+      "Trino · dấu xóa",
+      "Đổi mã đơn và đối chiếu cả hai tầng. true là đã đánh dấu xóa, khác với không tìm thấy dòng nào.",
+      "SELECT 'Bronze' AS layer, _is_deleted, _deleted_at, _ingested_at\nFROM lakehouse_etl.bronze.orders WHERE order_id = 27\nUNION ALL\nSELECT 'Silver', _is_deleted, _deleted_at, _ingested_at\nFROM lakehouse_etl.silver.orders WHERE order_id = 27"
+    ],
+    "difference": [
+      "Trino · khác biệt hai tầng",
+      "Kết quả nêu tối đa 20 mẫu thiếu khóa, lệch tiền hoặc cờ xóa. Kiểm tra riêng khóa lặp và cột khác nếu cần. Với bảng lớn, giới hạn phạm vi ở cả hai phía trước khi nối.",
+      "SELECT coalesce(b.order_id, s.order_id) AS id,\n       b.total_vnd AS bronze_vnd, s.total_vnd AS silver_vnd,\n       b._ingested_at AS bronze_time, s._ingested_at AS silver_time\nFROM lakehouse_etl.bronze.orders b\nFULL JOIN lakehouse_etl.silver.orders s ON b.order_id = s.order_id\nWHERE b.order_id IS NULL OR s.order_id IS NULL\n   OR b.total_vnd IS DISTINCT FROM s.total_vnd\n   OR b._is_deleted IS DISTINCT FROM s._is_deleted\nLIMIT 20"
+    ],
+    "discount": [
+      "Trino · phân bổ trên từng món",
+      "Đổi mã đơn rồi cộng các phần giảm. So với mức giảm được phép trên fact_order. Thứ tự dòng quyết định phần dư.",
+      "SELECT order_item_id, line_total_vnd, allocated_discount_vnd\nFROM lakehouse_etl.gold.fact_order_item\nWHERE order_id = 27 ORDER BY order_item_id"
+    ],
+    "totals": [
+      "Trino · trước công bố",
+      "Ba dòng cần khớp số đơn và giá trị. Đây là tổng đặt hàng, không phải doanh thu thuần. Xác nhận kết quả đã công bố riêng qua view BI.",
+      "SELECT 'Silver' AS layer, count(*) AS n, sum(total_vnd) AS vnd\nFROM lakehouse_etl.silver.orders WHERE NOT _is_deleted\nUNION ALL\nSELECT 'Fact', count(*), sum(total_vnd)\nFROM lakehouse_etl.gold.fact_order WHERE NOT _is_deleted\nUNION ALL\nSELECT 'Mart', sum(orders), sum(order_value_vnd)\nFROM lakehouse_etl.gold.mart_orders_daily"
+    ],
+    "grain": [
+      "Trino · số dư bị lặp",
+      "Mỗi dòng trả về là một nhóm đang có nhiều hơn một số dư. Kiểm tra cả các vị trí không có store_key.",
+      "SELECT inventory_date, location_type, store_key, variant_key,\n       count(*) AS copies\nFROM lakehouse_etl.gold.fact_inventory_daily\nGROUP BY 1, 2, 3, 4 HAVING count(*) > 1 LIMIT 20"
+    ],
+    "history": [
+      "Trino · lịch sử bảng",
+      "So mã phiên bản trong view với các snapshot còn được liệt kê của chính bảng đó. Có mã cũng chưa chứng minh mọi tệp đều đọc được.",
+      "SELECT snapshot_id, committed_at\nFROM lakehouse_etl.gold.\"mart_sales_daily$snapshots\"\nORDER BY committed_at DESC"
+    ],
+    "biOrders": [
+      "Trino · dữ liệu đã công bố",
+      "So ngày mới nhất trong view với ngày chốt và bộ lọc ở Superset. Ngày không có đơn có thể không xuất hiện.",
+      "SELECT order_date, sum(orders) AS order_count\nFROM lakehouse.gold.bi_mart_orders_daily\nGROUP BY order_date ORDER BY order_date DESC LIMIT 10"
+    ],
+    "scope": [
+      "Trino · đối chiếu cửa hàng đã được phép",
+      "Chỉ dùng phạm vi được phép. Truy vấn trực tiếp qua Trino không kiểm tra bộ lọc theo tài khoản của Superset. Cần kiểm tra riêng bằng giao diện.",
+      "SELECT store_key, sum(net_revenue_vnd) AS net_vnd\nFROM lakehouse.gold.bi_mart_sales_daily\nWHERE store_key = 3 AND revenue_date = DATE '2026-04-02'\nGROUP BY store_key"
+    ],
+    "factHistory": [
+      "Trino · lịch sử bảng đơn",
+      "Tra bảng dbt vừa dựng, thay fact_order nếu cần. So mốc ghi, mã truy vấn và các khóa đầu ra trước khi chạy lại.",
+      "SELECT committed_at, snapshot_id, operation\nFROM lakehouse_etl.gold.\"fact_order$snapshots\"\nORDER BY committed_at DESC LIMIT 10"
+    ]
+  }
+}

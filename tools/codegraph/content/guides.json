@@ -3746,6 +3746,7 @@
       "silver =": "Gắn phép đối chiếu matches_bronze với đúng model Silver, khóa và dòng YAML khai báo.",
       "baseline =": "So mã của mỗi tệp, hàm và API với dấu nhận diện đã lưu để chỉ ra phần cần duyệt lại.",
       "technologies =": "Đối chiếu từng chú giải với một dòng duy nhất, giữ vị trí dòng chính và sắp theo thứ tự mã. Dừng dựng trang khi có dòng mơ hồ, trùng, thiếu lời giải thích hoặc liên kết công nghệ sai.",
+      "recovery =": "Kiểm tra liên kết tới mã, bảng và truy vấn mẫu của từng sự cố trước khi đưa vào Atlas.",
       "terms =": "Ghép từ điển tham số và cột rồi trả dữ liệu cho trình đọc, các trang khám phá và báo cáo sức khỏe."
     }
   },
