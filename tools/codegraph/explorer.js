@@ -1329,11 +1329,11 @@ function kpi(page,key){
     return '<div style="margin:6px 0 10px"><div class="row"><strong>'+esc(title(m))+'</strong>'+
       source(m,'Mở SQL')+nav('catalog',m,'Xem trên sơ đồ','btn')+
       (mRulesCount?nav('quality',m,'Kiểm tra ('+mRulesCount+')','btn'):'')+'</div>'+
-      (colExpr?'<code>'+esc(colExpr)+'</code>':'')+'</div>';
+      (colExpr?codeSnippet(colExpr,'sql'):'')+'</div>';
   }).join('');
   const techCard='<details class="box kpi-tech"><summary>Chi tiết kỹ thuật (SQL &amp; model nguồn)</summary>'+
     '<div class="kpi-tech-meta"><span><code>'+esc(ds+'.'+col)+'</code></span><span>Cột ngày: <code>'+esc(data.date)+'</code></span><span>'+source('retail','retail.py')+'</span></div>'+
-    '<h3>Biểu thức SQL trên Superset</h3><code>'+esc(formula)+'</code>'+
+    '<h3>Biểu thức SQL trên Superset</h3>'+codeSnippet(formula,'sql')+
     '<h3>Model Gold nguồn</h3>'+modelBlocks+
   '</details>';
   return intro+'<div class="kpi-layout">'+side+'<div class="kpi-main">'+businessCard+techCard+'</div></div>';
@@ -2437,7 +2437,7 @@ function canvasInspectorHtml(id,model,edgesList){
     const ms=Object.entries(d.metrics);
     if(ms.length){
       body+='<h3>Chỉ số KPI ('+ms.length+')</h3><table class="cv-cols"><thead><tr><th>KPI</th><th>Công thức</th></tr></thead><tbody>'+
-        ms.map(([c,[nm,f]])=>'<tr><td>'+nav('kpi',id.slice(3)+'.'+c,nm)+'</td><td><code>'+esc(f)+'</code></td></tr>').join('')+'</tbody></table>';
+        ms.map(([c,[nm,f]])=>'<tr><td>'+nav('kpi',id.slice(3)+'.'+c,nm)+'</td><td><code class="code-inline">'+highlightLine(f,'sql')+'</code></td></tr>').join('')+'</tbody></table>';
     }
   }else{
     const n=nodes[id],info=catalog[id],spec=nodes['bronze.'+n.name]?.spec,root=catalog['postgres.'+n.name];
@@ -2483,7 +2483,7 @@ function canvasInspectorHtml(id,model,edgesList){
           const fkBtn=fk?' → <button class="cv-rel" data-cv-jump="postgres.'+esc(fk[0])+'">'+esc(fk.join('.'))+'</button>':'';
           const excluded=spec&&n.kind==='PostgreSQL'&&!spec.columns.includes(c)?'<br><span class="cv-excluded">Loại khi nạp</span>':'';
           const searchStr=(c+' '+note+' '+expr+(fk?' '+fk.join('.'):'')).toLowerCase();
-          return '<tr data-search="'+esc(searchStr)+'"><td>'+esc(c)+'</td><td>'+esc(note)+fkBtn+'</td><td><code>'+esc(expr)+'</code>'+excluded+'</td></tr>';
+          return '<tr data-search="'+esc(searchStr)+'"><td>'+esc(c)+'</td><td>'+esc(note)+fkBtn+'</td><td><code class="code-inline">'+highlightLine(expr,'sql')+'</code>'+excluded+'</td></tr>';
         }).join('')+'</tbody></table>';
     }
   }
