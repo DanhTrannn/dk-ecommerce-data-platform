@@ -8,14 +8,20 @@
 *{box-sizing:border-box}body{margin:0;background:#f5f7fb;color:#14293e;font:14px/1.55 system-ui,sans-serif}
 button,input,select{font:inherit;color:inherit;cursor:pointer}button{border:0;background:none;text-align:left;padding:0}button:hover{color:#007569}
 h1,h2,h3,p{margin:0}h1{font-size:24px;letter-spacing:-.8px}h2{font-size:16px}small,.mute{color:#597087;font-size:12px}
-aside{position:fixed;inset:0 auto 0 0;width:275px;padding:22px 14px 0;background:#112539;color:#dce9f4;display:flex;flex-direction:column}
+aside{position:fixed;inset:0 auto 0 0;width:275px;padding:22px 14px 0;background:#112539;color:#dce9f4;display:flex;flex-direction:column;z-index:60;transition:transform .2s ease,box-shadow .2s ease}
+.aside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 aside h2{padding:0 6px;font-size:19px;letter-spacing:-.4px}aside small{color:#9db4cb}aside b{color:#62dfc3}
+#sidePin{padding:4px 8px;border-radius:6px;background:#213b54;color:#b8d4e8;font-size:11.5px;font-weight:600;white-space:nowrap;flex-shrink:0}
+#sidePin:hover{background:#2c4e6e;color:#91f4d8}
+#edgeHover{position:fixed;inset:0 auto 0 0;width:14px;z-index:55;display:none}
+#sideFab{position:fixed;top:12px;left:12px;z-index:56;width:36px;height:36px;border-radius:9px;background:#112539;color:#91f4d8;display:none;align-items:center;justify-content:center;font-size:17px;box-shadow:0 4px 14px rgba(17,37,57,.28);border:1px solid #2a4863;transition:opacity .15s ease,background .15s ease}
+#sideFab:hover{background:#1d3c5a;color:#b5ffea}
 input,select{width:100%;background:#213b54;border:1px solid #39546f;padding:9px;border-radius:7px;min-width:0}
 input{cursor:text;margin:18px 0 7px}input::placeholder{color:#b2c8d8}aside select{font-size:13px;padding:6px}
 #list{overflow:auto;margin-top:7px;scrollbar-width:thin;flex:1}#list button{display:block;width:100%;padding:8px;border-radius:6px}
 #list button:hover,#list .on{background:#294963;color:#92ffe1}#list strong,#list small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #list strong{font-size:13px;font-weight:550}#list small{font-size:11px;direction:rtl;text-align:left}
-main{margin-left:275px;padding:22px 3%;max-width:1750px}header,.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}
+main{margin-left:275px;padding:22px 3%;max-width:1750px;transition:margin-left .2s ease,padding-left .2s ease}header,.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}
 .btn,#track button,main select{border:1px solid #d2dce5;background:white;border-radius:7px;padding:6px 11px;font-size:13px;width:auto}
 .btn:hover,#track button:hover{border-color:#159988}#track{margin:12px 0 5px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:#74879b}
 #track button{font-weight:550;color:#27405b}#track .on{background:#087b70;color:white;border-color:#087b70}
@@ -249,10 +255,20 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}code,pre{font:13p
 .imp-chain{display:flex;flex-direction:column;gap:4px;margin:4px 0 8px}
 .imp-chain-step{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:12px;color:#334e68;padding:4px 8px;background:#f8fafc;border:1px solid #e2eaf2;border-radius:7px}
 .imp-chain-step small{color:#64748b}
-@media(max-width:780px){#menu{display:flex;overflow:auto;margin:8px 0;white-space:nowrap}#menu small{display:none}#study{padding:14px}#study.canvas-mode{height:calc(100vh - 110px);padding:8px}#study .box{padding:13px}#study table{display:block;overflow:auto}#study td{min-width:105px}}
+@media(min-width:781px){
+  body.side-collapsed aside{transform:translateX(-100%);box-shadow:none}
+  body.side-collapsed aside.peek{transform:translateX(0);box-shadow:12px 0 36px rgba(10,25,41,.38)}
+  body.side-collapsed #edgeHover{display:block}
+  body.side-collapsed #sideFab{display:flex}
+  body.side-collapsed.side-peeking #sideFab{opacity:0;pointer-events:none}
+  body.side-collapsed main{margin-left:0;padding-left:60px;max-width:none}
+  body.side-collapsed #study:not(.canvas-mode){max-width:1280px}
+  body.side-collapsed #study.canvas-mode{padding-left:58px}
+}
+@media(max-width:780px){#sidePin,#sideFab,#edgeHover{display:none!important}#menu{display:flex;overflow:auto;margin:8px 0;white-space:nowrap}#menu small{display:none}#study{padding:14px}#study.canvas-mode{height:calc(100vh - 110px);padding:8px}#study .box{padding:13px}#study table{display:block;overflow:auto}#study td{min-width:105px}}
 </style>
 <aside>
-<h2><b>D&K</b> / Code Atlas</h2>
+<div class="aside-head"><h2><b>D&K</b> / Code Atlas</h2><button id="sidePin" title="Ghim hoặc tự ẩn thanh bên ([)"></button></div>
 <small id="stats"></small>
 <nav id="menu"></nav>
 <div id="codeNav"><button id="home" class="link">← Khám phá Atlas</button>
@@ -262,6 +278,8 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}code,pre{font:13p
 <small id="count"></small><div id="list"></div>
 </div>
 </aside>
+<div id="edgeHover" aria-hidden="true"></div>
+<button id="sideFab" title="Mở menu (rê chuột mép trái hoặc bấm [)">☰</button>
 <main id="study"></main>
 <main id="reader">
 <header><div><span class="label">Công cụ</span><h1>Bản đồ mã nguồn</h1></div><div class="row"><button class="btn" id="back">← Quay lại</button><button class="btn" id="save">Xuất JSON</button></div></header>
@@ -479,7 +497,54 @@ $('save').onclick=()=>{
 document.addEventListener('keydown',e=>{
   if(!$('reader').hidden&&e.key==='/'&&document.activeElement!==$('search')){e.preventDefault();$('search').focus()}
   if(e.key==='Enter'&&document.activeElement===$('search'))$('list').querySelector('button')?.click()
+  if(e.key==='['&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName)){
+    e.preventDefault();toggleSidebar()
+  }
 });
+const sideEl=document.querySelector('aside'),sidePin=$('sidePin'),sideFab=$('sideFab'),edgeHover=$('edgeHover');
+const SIDE_KEY='dk_atlas_side_collapsed';
+let sideCollapsed=true,peekTimer=null;
+try{const saved=localStorage.getItem(SIDE_KEY);if(saved==='0')sideCollapsed=false}catch{}
+const closePeek=()=>{
+  clearTimeout(peekTimer);
+  sideEl.classList.remove('peek');
+  document.body.classList.remove('side-peeking');
+};
+const openPeek=()=>{
+  if(!sideCollapsed)return;
+  clearTimeout(peekTimer);
+  sideEl.classList.add('peek');
+  document.body.classList.add('side-peeking');
+};
+const scheduleClosePeek=()=>{
+  clearTimeout(peekTimer);
+  peekTimer=setTimeout(()=>{
+    const active=document.activeElement;
+    if(sideEl.contains(active)&&['INPUT','SELECT'].includes(active.tagName))return;
+    closePeek();
+  },220);
+};
+const applySidebar=()=>{
+  document.body.classList.toggle('side-collapsed',sideCollapsed);
+  if(!sideCollapsed)closePeek();
+  sidePin.textContent=sideCollapsed?'📌 Ghim':'« Ẩn';
+  sidePin.title=sideCollapsed?'Ghim cố định thanh bên ([)':'Thu gọn tự ẩn thanh bên ([)';
+  if(!$('reader').hidden)setTimeout(draw,220);
+};
+const toggleSidebar=()=>{
+  sideCollapsed=!sideCollapsed;
+  try{localStorage.setItem(SIDE_KEY,sideCollapsed?'1':'0')}catch{}
+  applySidebar();
+};
+sidePin.onclick=toggleSidebar;
+sideFab.onclick=openPeek;
+edgeHover.addEventListener('mouseenter',openPeek);
+sideFab.addEventListener('mouseenter',openPeek);
+sideEl.addEventListener('mouseenter',()=>clearTimeout(peekTimer));
+sideEl.addEventListener('mouseleave',scheduleClosePeek);
+$('menu').addEventListener('click',e=>{if(sideCollapsed&&e.target.closest('a'))closePeek()});
+$('list').addEventListener('click',e=>{if(sideCollapsed&&e.target.closest('button'))closePeek()});
+applySidebar();
 /*EXPLORER*/
 window.onhashchange=render;
 window.onresize=()=>{if(!$('reader').hidden)draw()};
