@@ -24,6 +24,8 @@ def table_guide(item, lines, nodes, atlas):
         inputs = [[pk, "Khóa chính của bảng"]]
         inputs.extend([col, f"Khóa ngoại tới {parent}.{key}"] for col, (parent, key) in definition["fk"].items())
         rule = f"Khóa chính {pk} định danh từng dòng."
+        if "public_id" in definition["columns"]:
+            rule += f" API có thể tra public_id (UUID) để lấy {pk} (BIGINT) dùng khi nối bảng."
         if checks:
             rule += f" {checks} điều kiện CHECK giới hạn dữ liệu hợp lệ ngay khi ghi."
         apply_guide(
@@ -266,6 +268,9 @@ def explain_sources(nodes, files, edges, definitions, atlas):
                         [nodes[target]["name"], "Chỉ dòng chưa xóa" if relation == "live" else "Quan hệ qua ref"]
                     )
             starts = guide_steps(item["start"], item["end"], source, lesson, key)
+            if kind == "Gold" and key.endswith(".sql"):
+                item["rationale"] = lesson["rationale"]
+                item["questions"] = lesson["questions"]
             if kind == "Notebook":
                 item["math"] = {line: note["math"] for line, note in starts}
                 item["sections"] = lesson["sections"]

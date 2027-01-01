@@ -1,0 +1,2912 @@
+{
+  "pyarrow": {
+    "name": "PyArrow",
+    "group": "Xử lý dữ liệu",
+    "purpose": "Xếp dữ liệu vào đúng cột",
+    "role": "PyArrow giúp chương trình sắp thông tin của nhiều đơn hàng thành một bảng trong bộ nhớ máy tính. Cột tiền chứa các con số để cộng trừ, còn cột ngày thanh toán chứa thời gian để biết khách trả tiền lúc nào.",
+    "why": "Cả ba đơn đầu đều chưa thanh toán. Làm sao máy biết ô trống dùng để ghi ngày hay ghi tiền?",
+    "story": [
+      "Cửa hàng chuyển đơn sang hệ thống báo cáo theo từng đợt. Đợt đầu có ba đơn trả tiền khi nhận hàng. Cả ba đều để trống ngày thanh toán.",
+      "Chương trình đọc mô tả cột từ nơi lưu đơn. PyArrow dựa vào đó để tạo cột “Ngày thanh toán” có kiểu thời gian và giữ ba ô trống đúng vị trí.",
+      "Đợt sau, đơn 104 có ngày thanh toán 12/03. PyArrow ghép được hai đợt thành một bảng. Ba đơn đầu vẫn chưa có ngày thanh toán."
+    ],
+    "uses": [
+      [
+        "Ánh xạ kiểu dữ liệu · Schema",
+        "Đọc kiểu cột từ kết quả PostgreSQL rồi dựng schema Arrow. Với NUMERIC có đủ thông tin, decimal128 giữ số chữ số và số lẻ đã khai báo. Kiểu chưa hỗ trợ sẽ làm bước đọc báo lỗi.",
+        "lakehouse.oltp.source.arrow_source_schema",
+        "pa.decimal128(",
+        "Đọc từ trái sang phải hai tham số của decimal128. NUMERIC(12,2) dành tối đa 12 chữ số, trong đó có 2 chữ số sau dấu thập phân. Nhờ vậy 19,90 vẫn được hiểu là số thập phân có hai vị trí lẻ.",
+        {
+          "dtype = PG_TYPES.get(column.type_code)": "Tra mã kiểu PostgreSQL trong bảng ánh xạ chung.",
+          "if column.type_code == 1700 and column.precision and column.scale is not None:": "Mã 1700 chỉ NUMERIC. Kiểm tra scale bằng is not None để vẫn chấp nhận scale = 0.",
+          "raise ValueError(f\"Unsupported PostgreSQL type for source column {column.name}\")": "Dừng ngay nếu không xác định được kiểu, tránh âm thầm đoán sai kiểu tiền."
+        }
+      ],
+      [
+        "Chuyển dòng thành cột · Table",
+        "Mỗi đơn ban đầu là một dòng Python. Hàm chuyển UUID thành chuỗi, chuẩn hóa thời gian về UTC rồi tạo bảng Arrow theo schema đã xác định.",
+        "lakehouse.oltp.source.to_arrow",
+        "pa.Table.from_pylist",
+        "from_pylist gom cùng tên trường từ nhiều bản ghi thành một cột. Truyền schema tường minh giúp lô toàn NULL ở paid_at vẫn là cột thời gian, kể cả lúc danh sách rỗng.",
+        {
+          "record[column.name] = value": "Tên cột từ kết quả SQL làm khóa cho giá trị đã chuẩn hóa.",
+          "records.append(record)": "Mỗi từ điển đại diện một dòng nguồn. Danh sách này cũng chiếm RAM.",
+          "value = str(value)": "Nguồn là UUID nhưng bảng Arrow mong chuỗi. Chỉ chuyển khi giá trị có mặt.",
+          "value.replace(tzinfo=UTC)": "Với thời gian chưa có múi giờ, code giả định giá trị gốc là UTC. Nếu đã có múi giờ thì chuyển về UTC và giữ nguyên thời điểm."
+        }
+      ],
+      [
+        "Căn cột và giữ đúng kiểu NULL",
+        "Duyệt theo thứ tự cột của bảng đích. Cột vắng hoặc toàn giá trị trống được tạo lại với kiểu đích. Các cột còn lại được ép kiểu trước khi ghép thành bảng.",
+        "lakehouse.oltp.staging.align_arrow",
+        "pa.nulls(",
+        "Nếu có 3 dòng và thiếu paid_at thì tạo 3 giá trị NULL mang kiểu thời gian đích. Không tự thay bằng ngày hiện tại hay số 0.",
+        {
+          "for field in schema:": "Đi theo thứ tự đích để hai cột cùng kiểu không bị tráo vị trí.",
+          "if field.name not in data.column_names or data[field.name].null_count == len(data):": "Phân biệt trường vắng và trường có mặt nhưng mọi dòng đều trống.",
+          "column = data[field.name].cast(field.type)": "Với cột còn dữ liệu, cast yêu cầu chuyển được sang kiểu đích.",
+          "return pa.Table.from_arrays(arrays, schema=schema)": "Ghép các mảng cùng chiều dài thành bảng có đúng schema đích."
+        }
+      ],
+      [
+        "Gom lô trước khi ghi · concat_tables",
+        "Mỗi lô đọc có tối đa 10.000 dòng. Staging thêm thời điểm nạp, gom tới ngưỡng 200.000 dòng rồi nối các bảng trước khi ghi. Phần dư cuối cùng vẫn được ghi.",
+        "lakehouse.oltp.staging.write_staging",
+        "                transaction.append(align_arrow(pa.concat_tables(buffer)",
+        "Đọc biểu thức từ trong ra ngoài. concat_tables nối các bảng, align_arrow sắp cột và ép kiểu theo target.schema(), rồi append gửi bảng đã chuẩn hóa vào giao dịch đang mở.",
+        {
+          "buffer.append(chunk)": "Giữ tham chiếu tới bảng vừa đọc. Chưa ghi dữ liệu ở bước này.",
+          "buffered += chunk.num_rows": "Cộng số dòng thực tế vì lô cuối có thể ngắn.",
+          "if buffered >= BATCH_ROWS:": "So sánh ≥ để lô vượt ngưỡng cũng được ghi.",
+          "                written += buffered": "Đếm số dòng đã đưa vào giao dịch. Chỉ khi commit thành công mới có phiên bản mới.",
+          "buffer.clear()": "Bỏ các tham chiếu trong danh sách. Vùng nhớ còn được đối tượng khác dùng có thể chưa được giải phóng.",
+          "                buffered = 0": "Đưa bộ đếm về 0 cho lượt gom tiếp theo.",
+          "if buffered:": "Nếu sau vòng lặp vẫn còn dòng, nhánh này gọi append một lần cuối. Bỏ bước này sẽ mất 50.000 dòng trong ví dụ bên dưới.",
+          "transaction.delete(AlwaysTrue())": "Dọn nội dung cũ trong phạm vi giao dịch thay Staging trước khi thêm các lô mới.",
+          "chunk.append_column(": "Thêm _ingested_at để các bước sau biết dòng đi vào hệ thống ở lượt nào."
+        }
+      ],
+      [
+        "Đọc tuần tự · RecordBatchReader",
+        "Khi thay toàn bộ Bronze, chương trình lần lượt đưa các lô còn hiệu lực rồi các dòng cần giữ dấu xóa vào cùng một luồng để PyIceberg ghi.",
+        "lakehouse.oltp.bronze.replace_table",
+        "pa.RecordBatchReader.from_batches",
+        "from_batches nhận schema chung và một bộ sinh lô. Bên ghi có thể lấy lần lượt từng RecordBatch mà không cần dựng trước một Table chứa toàn bộ Bronze.",
+        {
+          "write = target.overwrite if target.current_snapshot() is not None else target.append": "Đã có snapshot thì ghi đè, chưa có thì ghi lần đầu bằng append."
+        }
+      ],
+      [
+        "Trao đổi với Polars",
+        "Polars nhận bảng Arrow để so sánh dữ liệu mới với phiên bản đã có. Sau khi lọc, kết quả quay lại dạng Arrow để khớp với cấu trúc Bronze.",
+        "lakehouse.oltp.bronze.filter_current",
+        "frame.to_arrow()",
+        "to_arrow đổi biểu diễn từ Polars về Arrow. Dùng schema của delta làm chuẩn để bên ghi nhận đúng kiểu và thứ tự cột.",
+        {
+          "frame = pl.from_arrow(delta).join(existing_rows, on=table.pk, how=\"left\")": "Nối thông tin hiện có vào từng khóa mới để có cơ sở so sánh.",
+          "frame = frame.filter(keep_row).select(delta.column_names)": "Giữ những dòng cần ghi và gỡ các cột phụ dùng để so sánh."
+        }
+      ]
+    ],
+    "managed": "Arrow quản lý vùng nhớ theo cột và dấu hiệu giá trị trống. Một số phép trao đổi có thể dùng chung vùng nhớ (zero-copy) khi kiểu dữ liệu và bố cục tương thích.",
+    "limit": "to_arrow vẫn tạo danh sách từ điển Python. Việc chia lô giới hạn số dòng xử lý cùng lúc nhưng chưa chứng minh toàn bộ pipeline không sao chép dữ liệu.",
+    "extension": "Thử đo bộ nhớ và thời gian của từng bước chuyển đổi khi thay đổi kích thước lô. Tách chi phí tạo bản ghi Python khỏi chi phí ghép bảng.",
+    "related": [
+      "psycopg",
+      "polars",
+      "pyiceberg"
+    ],
+    "concepts": [
+      [
+        "Xếp theo cột nghĩa là sao?",
+        "Hình dung hai phiếu ghi “Áo, 120.000 đồng” và “Quần, 200.000 đồng”. Khi xếp thành bảng, tên hàng nằm cùng một cột, hai số tiền nằm cùng một cột. Muốn cộng tiền, máy chỉ cần lấy cột tiền. Trong đồ án, PyArrow là thư viện, tức bộ công cụ viết sẵn mà người lập trình có thể gọi từ ngôn ngữ Python.",
+        "Lưu theo cột",
+        "Hai dòng (1, 100) và (2, 250) trở thành cột mã [1, 2] và số tiền [100, 250]. Muốn cộng tiền, thư viện có thể duyệt riêng cột thứ hai."
+      ],
+      [
+        "Vì sao tên cột chưa đủ?",
+        "Mã đơn “0012” và số lượng 12 trông đều giống số. Nếu coi mã là số để tính toán, ta sẽ làm mất hai số 0 ở đầu. Mỗi cột cần cả tên lẫn quy định về loại giá trị được phép ghi.",
+        "Schema và Field",
+        "Field mô tả tên, kiểu và khả năng để trống của một cột. Schema là danh sách Field có thứ tự. Dữ liệu trống vẫn cần kiểu để các lô ghép được với nhau."
+      ],
+      [
+        "Ô trống khác số 0 thế nào?",
+        "Phí giao hàng 0 đồng có thể là miễn phí. Ô phí để trống có thể là chưa tính. PyArrow ghi nhớ ô nào thiếu để bước tính sau còn phân biệt được hai trường hợp.",
+        "Buffer và Array",
+        "Buffer là vùng nhớ chứa byte. Với một mảng số nguyên có giá trị thiếu, bitmap có thể ghi 1, 0, 1 cho ba vị trí. Bit 0 có nghĩa là thiếu dữ liệu, khác số tiền bằng 0."
+      ],
+      [
+        "Bảng lớn có phải được tạo một lần không?",
+        "Có thể nhận từng nhóm đơn rồi coi nhiều nhóm là một bảng để xử lý tiếp. Trong đồ án, chương trình đọc tối đa 10.000 dòng mỗi lượt và gom nhiều lượt trước khi ghi vào kho.",
+        "RecordBatch và Table",
+        "Một RecordBatch chứa các mảng có cùng số dòng. Một Table có thể giữ nhiều đoạn mảng cho mỗi cột (ChunkedArray). Số đoạn vật lý và số bảng logic là hai chuyện khác nhau."
+      ]
+    ],
+    "mechanism": "Khi ghép các bảng cùng schema, concat_tables có thể giữ các đoạn của từng cột rồi đặt chúng nối tiếp nhau về mặt logic. Ví dụ [10, 20] và [30] được đọc như [10, 20, 30]. Điều này giải thích vì sao không nhất thiết phải chép mọi giá trị sang một mảng mới. Tạo bảng từ đối tượng Python hay đổi kiểu vẫn có thể cần vùng nhớ mới.",
+    "flow": [
+      "Psycopg đọc một nhóm đơn từ nơi lưu đơn hàng (PostgreSQL)",
+      "Hàm to_arrow dùng PyArrow xếp các đơn thành bảng có kiểu dữ liệu rõ ràng",
+      "Bước chuẩn bị dữ liệu (Staging) thêm thời điểm nạp rồi gom nhiều nhóm",
+      "concat_tables ghép các nhóm thành một bảng",
+      "align_arrow sắp cột và đổi kiểu cho khớp với bảng cần ghi",
+      "PyIceberg ghi kết quả vào bảng tạm để bước tiếp theo sử dụng"
+    ],
+    "simulation": {
+      "title": "Nếu có 450.000 dòng thì cần ghi theo bao nhiêu đợt?",
+      "rows": [
+        [
+          "Lô 1–19",
+          "19 × 10.000 = 190.000 dòng",
+          "Chưa chạm ngưỡng. Giữ các bảng trong buffer."
+        ],
+        [
+          "Lô 20",
+          "190.000 + 10.000 = 200.000",
+          "Append lần 1, đưa bộ đếm về 0."
+        ],
+        [
+          "Lô 21–40",
+          "Thêm 200.000 dòng",
+          "Append lần 2 trong cùng giao dịch."
+        ],
+        [
+          "Lô 41–45",
+          "Còn 50.000 dòng khi hết nguồn",
+          "Nhánh if buffered ghi lần 3."
+        ]
+      ],
+      "result": "Kết quả lý thuyết với các lô đầy là 45 lô có dữ liệu và 3 lần append trong 1 giao dịch. Khi số dòng chia hết cho 10.000, còn một lượt đọc rỗng để phát hiện hết nguồn. Số file Parquet thực tế phụ thuộc bộ ghi."
+    },
+    "choices": [
+      [
+        "Gom tới 200.000 dòng như đồ án",
+        "Giảm số lần gọi append so với ghi riêng từng lô 10.000.",
+        "Giữ nhiều bảng trong RAM. Một dòng có chuỗi dài tốn nhiều byte hơn một dòng số. Ngưỡng này chưa được chứng minh tối ưu."
+      ],
+      [
+        "Ghi ngay mỗi lô",
+        "Buffer nhỏ hơn. Với ví dụ trên có 45 lô có dữ liệu.",
+        "Nhiều lượt ghi hơn, có nguy cơ tạo nhiều tệp nhỏ."
+      ],
+      [
+        "Đọc hết vào một DataFrame Pandas",
+        "Thuận tiện khi khám phá một tập nhỏ trong bộ nhớ.",
+        "Cần đủ RAM cho toàn bộ dữ liệu và vẫn phải đưa về dạng phù hợp với nơi ghi. Pandas cũng có thể đọc theo lô nếu thiết kế riêng."
+      ]
+    ],
+    "illustration": [
+      [
+        "Đợt nhận",
+        "Mã đơn",
+        "Ngày thanh toán"
+      ],
+      [
+        "Đợt 1",
+        "101",
+        "Chưa có"
+      ],
+      [
+        "Đợt 1",
+        "102",
+        "Chưa có"
+      ],
+      [
+        "Đợt 1",
+        "103",
+        "Chưa có"
+      ],
+      [
+        "Đợt 2",
+        "104",
+        "12/03"
+      ]
+    ]
+  },
+  "polars": {
+    "name": "Polars",
+    "group": "Xử lý dữ liệu",
+    "purpose": "So sánh, lọc và cộng dữ liệu",
+    "role": "Polars là công cụ giúp Python làm việc với các bảng số liệu. Trong đồ án, nó giúp tìm đơn nào thật sự thay đổi và kiểm tra số hàng còn trong kho.",
+    "why": "Cùng một đơn áo xuất hiện trong hai lần lấy dữ liệu. Nên giữ bản nào?",
+    "story": [
+      "Cửa hàng đã ghi đơn 27 là “đã giao” lúc 10 giờ. Một đợt lấy lại dữ liệu cũ mang tới bản “đang giao” từ 9 giờ.",
+      "Polars đặt hai bản có cùng mã đơn cạnh nhau. Chương trình dùng thời điểm cập nhật và nội dung của từng bản để quyết định có cần ghi lại hay không.",
+      "Bản 9 giờ bị loại. Kho báo cáo vẫn ghi “đã giao”, dù bản cũ đến sau."
+    ],
+    "uses": [
+      [
+        "JOIN và so sánh có NULL",
+        "Nối lô mới với Bronze theo khóa. Giữ dòng mới hơn, hoặc cùng mốc thời gian nhưng có thay đổi. ne_missing giúp so sánh được cả khi một bên trống.",
+        "lakehouse.oltp.bronze.filter_current",
+        "pl.from_arrow(delta).join",
+        "how=\"left\" lấy delta làm phía cần giữ. Nối trong sẽ làm biến mất đơn chưa từng có trong Bronze.",
+        {
+          "keep_row = previous.is_null() | (cursor > previous) | ((cursor == previous) & changed)": "Mốc cũ trống, mốc mới lớn hơn hoặc cùng mốc nhưng có thay đổi đều đủ để giữ dòng.",
+          "frame = frame.filter(keep_row).select(delta.column_names)": "Chỉ trả các cột gốc, tránh mang cột đối chiếu sang bảng đích."
+        }
+      ],
+      [
+        "Anti join · Tìm khóa biến mất",
+        "Lấy các khóa còn sống ở Bronze nhưng vắng ở nguồn để đánh dấu xóa. Đảo hai phía giúp phát hiện khóa có lại ở nguồn.",
+        "lakehouse.oltp.sync.detect_deletes",
+        "deleted = bronze.join",
+        "Anti join trả các dòng bên trái không có khóa tương ứng bên phải. Với Bronze {1,2,3} và nguồn {2,3,4}, kết quả là {1}.",
+        {
+          "restored = source.join(bronze, on=table.pk, how=\"anti\")[table.pk].to_list()": "Đảo hai phía thu được {4}. Đây là khóa cần lấy lại, có thể mới xuất hiện hoặc vừa được khôi phục.",
+          "flagged = mark_deleted(catalog, table, deleted.to_arrow(), detected_at, ingested_at)": "Đưa các khóa đã biến mất sang nhánh đánh dấu xóa."
+        }
+      ],
+      [
+        "Group by · Đối chiếu sổ kho",
+        "Cộng biến động theo cửa hàng và biến thể, sau đó đối chiếu với số dư. Nhờ giữ cả hai khóa, tồn của cùng mã áo ở hai cửa hàng không bị cộng lẫn.",
+        "lakehouse.oltp.reconcile.ledger_failures",
+        "movements.group_by",
+        "Nhóm theo cặp cửa hàng và biến thể rồi cộng cả số dương lẫn âm. Nhập 10, bán 3 thì sổ cho số dư 7.",
+        {
+          "movements = read_extract(catalog, ledger, [\"store_id\", \"variant_id\", \"quantity_delta\"])": "Chỉ đọc hai khóa và lượng thay đổi vì các trường khác không tham gia phép cộng.",
+          "key = (row[\"store_id\"], row[\"variant_id\"])": "Dùng lại đúng cặp khóa khi tra số dư."
+        }
+      ]
+    ],
+    "managed": "Polars thực hiện phép nối, nhóm và lọc trên các cột. Mã Python mô tả điều kiện chọn dòng và khóa cần so sánh.",
+    "limit": "So toàn bộ tập khóa vẫn cần bộ nhớ cho hai phía. Kích thước một lô đọc không cho biết tổng bộ nhớ của lần đồng bộ.",
+    "extension": "Thử kế hoạch thực thi lazy cho phép đối chiếu lớn và so kết quả với cách đang dùng.",
+    "related": [
+      "pyarrow",
+      "pyiceberg",
+      "numpy"
+    ],
+    "concepts": [
+      [
+        "Có phải viết lệnh cho từng dòng không?",
+        "Ta có thể yêu cầu “cộng số lượng theo từng cửa hàng”. Polars thực hiện cùng quy tắc cho mọi dòng và trả về kết quả của từng nhóm.",
+        "DataFrame và biểu thức",
+        "DataFrame là bảng gồm các cột. pl.col(\"quantity_delta\").sum() mô tả phép cộng trên một cột, thư viện thực hiện trên cả nhóm dòng."
+      ],
+      [
+        "Làm sao ghép đúng hai bản của một đơn?",
+        "Dùng mã đơn giống như đối chiếu số trên hai liên hóa đơn. Ghép theo tên khách dễ nhầm vì một người có thể mua nhiều lần.",
+        "Khóa nối",
+        "Khóa chính cho biết hai dòng có cùng đại diện một đối tượng hay không. Nối theo tên sản phẩm có thể gộp nhầm hai biến thể."
+      ],
+      [
+        "Nếu cả hai ô ngày giao đều trống thì sao?",
+        "Khi so bản cũ và mới, hai ô cùng trống có thể coi là chưa thay đổi. Nếu hôm nay một ô đã có ngày giao thì đó là thông tin mới cần xét.",
+        "NULL và so sánh",
+        "Trống khác 0. ne_missing coi hai giá trị cùng trống là bằng nhau và chỉ một bên trống là khác nhau."
+      ],
+      [
+        "Khi nào phép tính được thực hiện?",
+        "Có thể tính ngay sau từng lệnh hoặc ghi lại nhiều yêu cầu để máy sắp xếp cách làm rồi tính một lần. Đoạn so sánh đơn trong đồ án dùng cách tính ngay trên bảng đã có.",
+        "Eager và lazy",
+        "Eager thực hiện thao tác trên bảng hiện có. Lazy lập kế hoạch rồi mới thu kết quả. Các ví dụ Bronze dùng DataFrame trực tiếp."
+      ]
+    ],
+    "mechanism": "Có thể hình dung bộ lọc như một dãy cờ giữ hoặc bỏ, một cờ cho mỗi dòng. Sau phép nối trái, dòng chưa từng có sẽ thiếu mốc cũ. Biểu thức kết hợp ba điều kiện bằng OR rồi filter chọn các vị trí đúng. Việc viết biểu thức theo cột giúp tránh vòng lặp so sánh từng bản ghi ở Python.",
+    "flow": [
+      "Đọc nhóm đơn vừa lấy về từ bảng tạm (Staging)",
+      "Dùng mã đơn để tìm bản đang có trong kho (Bronze)",
+      "So thời điểm cập nhật và nội dung từng cặp đơn",
+      "Giữ đơn mới hoặc đơn có thay đổi hợp lệ",
+      "Chuyển kết quả sang dạng bảng Arrow để PyIceberg thêm hoặc sửa đúng đơn"
+    ],
+    "simulation": {
+      "title": "Có cần ghi lại cả bốn đơn?",
+      "rows": [
+        [
+          "A chưa có",
+          "Mốc cũ trống",
+          "Giữ để tạo mới."
+        ],
+        [
+          "B đã có lúc 09 giờ",
+          "Dòng đến mang mốc 08 giờ",
+          "Bỏ để tránh ghi đè bản mới hơn."
+        ],
+        [
+          "C cùng mốc",
+          "Trạng thái đổi từ chờ sang đã trả",
+          "Giữ vì nội dung đổi."
+        ],
+        [
+          "D cùng mốc",
+          "Các trường so sánh đều như cũ",
+          "Bỏ bản lặp."
+        ]
+      ],
+      "result": "Còn A và C. Nếu chỉ kiểm tra mốc lớn hơn, cập nhật của C sẽ bị bỏ sót."
+    },
+    "choices": [
+      [
+        "So sánh sau phép nối trái",
+        "Giữ được cả khóa mới và khóa cần đối chiếu.",
+        "Phải đọc và giữ dữ liệu cũ liên quan."
+      ],
+      [
+        "Ghi lại toàn bộ lô",
+        "Ít logic so sánh hơn.",
+        "Có thể ghi lại dòng y hệt hoặc để bản cũ hơn thay thế bản mới."
+      ]
+    ]
+  },
+  "numpy": {
+    "name": "NumPy",
+    "group": "Xử lý dữ liệu",
+    "purpose": "Tạo dữ liệu mua hàng giả lập",
+    "role": "NumPy giúp chương trình tạo và tính nhiều con số cùng lúc. Đồ án dùng nó để dựng một cửa hàng giả lập có khách chỉ xem, khách mua một lần và khách quay lại nhiều lần.",
+    "why": "Muốn thử hệ thống với hàng nghìn khách, có phải tự nhập từng đơn không?",
+    "story": [
+      "Giả sử cần tạo lịch sử cho An, Bình và Chi. An và Chi đã mua hàng, Bình chỉ đăng ký tài khoản.",
+      "Chương trình dùng NumPy để chọn số đơn cho mỗi người theo quy luật đã đặt. Một lần tạo thử có thể cho An 2 đơn, Bình 0 đơn và Chi 1 đơn.",
+      "Chương trình có ba đơn để tạo tiếp ngày mua và các món trong giỏ. Đây là dữ liệu mô phỏng, không phải lịch sử của khách thật."
+    ],
+    "uses": [
+      [
+        "Lấy mẫu số đơn · Log-series",
+        "Chọn số đơn cho hàng loạt khách bằng cùng một phân phối. np.where đặt số đơn của nhóm chưa mua bằng 0.",
+        "datagen.oltp.customers.generate_customers",
+        "rng.logseries(",
+        "logseries sinh số dương cho từng vị trí. where chọn số đó khi mặt nạ đúng, ngược lại nhận 0.",
+        {
+          "is_buyer[rng.choice(count, size=batch.buyer_count, replace=False)] = True": "Lấy mẫu không hoàn lại để cùng khách không được tính hai lần khi chọn người mua.",
+          "theta = log_series_theta(preset.customers.purchase_frequency.alpha_years, preset.history_years)": "Tính θ phù hợp với chiều dài lịch sử đang mô phỏng."
+        }
+      ],
+      [
+        "Khoảng cách mua lại · Phân phối mũ",
+        "Tạo khoảng chờ cho các đơn dựa trên số lần từng người mua. Chương trình giới hạn khoảng cách và điều chỉnh để lịch sử nằm trong kỳ mô phỏng.",
+        "datagen.oltp.orders.draw_order_times",
+        "rng.exponential(",
+        "maximum đặt sàn 1 ngày cho mẫu vừa rút trước các điều chỉnh tiếp theo. Đây chưa phải khoảng cách cuối cùng.",
+        {
+          "gap[starts] = 0.0": "Đơn đầu mỗi khách không có lần mua trước nên nhận 0.",
+          "span = np.add.reduceat(gap, starts)": "Cộng riêng khoảng chờ từng khách để kiểm tra độ dài lịch sử.",
+          "scale = np.where(span > days - 1, (days - 1) / np.maximum(span, 1e-9), 1.0)": "Nếu tổng quá dài, hệ số nhỏ hơn 1 giúp co lịch vào số ngày sẵn có."
+        }
+      ],
+      [
+        "Kích thước giỏ · Phân phối hình học",
+        "Coi mỗi lần chọn thêm mẫu là một lần quyết định có dừng hay không. Chương trình tạo một mảng số mẫu cần chọn, mỗi đơn một giá trị.",
+        "datagen.oltp.orders._distinct_products",
+        "rng.geometric(",
+        "Kỳ vọng ban đầu là 1/p sản phẩm mỗi đơn. Ví dụ p = 0,5 cho trung bình 2 trước khi xử lý trùng.",
+        {
+          "order_index = np.repeat(np.arange(order_count), basket)": "Với hai giỏ [2, 1], chỉ số đơn [0, 1] được lặp thành [0, 0, 1].",
+          "weights = reference.products[\"weight\"].to_numpy()": "Trọng số phổ biến quyết định cơ hội chọn từng sản phẩm."
+        }
+      ]
+    ],
+    "managed": "Bộ sinh số giả ngẫu nhiên tạo cả mảng theo phân phối được chọn. NumPy cũng thực hiện các phép tính theo phần tử mà không cần vòng lặp Python cho từng khách.",
+    "limit": "Kết quả phụ thuộc tham số và cách lấy mẫu. Tỷ lệ quan sát được trong một lần chạy có thể khác tỷ lệ kỳ vọng.",
+    "extension": "Chạy nhiều hạt giống ngẫu nhiên và đo khoảng dao động của tỷ lệ khách mua một lần.",
+    "related": [
+      "scipy",
+      "matplotlib",
+      "polars"
+    ],
+    "concepts": [
+      [
+        "Máy nhớ số nào thuộc về ai bằng cách nào?",
+        "Danh sách tên là An, Bình, Chi. Danh sách số đơn là 2, 0, 1. Số ở vị trí thứ hai thuộc về Bình. Hai danh sách phải giữ cùng thứ tự.",
+        "Mảng và mặt nạ",
+        "Mảng lưu nhiều giá trị cùng kiểu. Một mảng True, False có cùng độ dài cho biết khách ở từng vị trí đã mua hay chưa."
+      ],
+      [
+        "Vì sao không cho ai cũng mua hai lần?",
+        "Cửa hàng thường có nhiều người mua một lần và ít khách mua rất nhiều. Đồ án chọn số đơn ngẫu nhiên có thiên hướng như vậy, rồi cho nhóm chưa mua số đơn bằng 0.",
+        "Log-series",
+        "Với 0 < θ < 1 và k ≥ 1, P(K=k) = −θᵏ / (k ln(1−θ)). Nhiều người chỉ mua một lần, số ít mua nhiều. Nhóm không mua được gán riêng."
+      ],
+      [
+        "Các đơn của An cách nhau bao lâu?",
+        "Chương trình chọn một khoảng chờ từ nhiều khả năng. Có lúc An mua lại sớm, có lúc chờ lâu. Sau đó chương trình điều chỉnh để ngày mua vẫn nằm trong khoảng đang mô phỏng.",
+        "Phân phối mũ",
+        "Nếu khoảng cách trung bình là μ ngày thì xác suất phải chờ quá t ngày là exp(−t/μ) trước khi cắt và co khoảng cách."
+      ],
+      [
+        "Một giỏ nên có mấy món?",
+        "Hình dung sau mỗi món, khách có thể dừng hoặc chọn tiếp. Nếu khả năng dừng cao, đa số giỏ sẽ nhỏ. NumPy giúp tạo hàng loạt kích cỡ giỏ theo quy luật này.",
+        "Phân phối hình học",
+        "P(K=k) = (1−p)ᵏ⁻¹p với k từ 1. p càng cao thì càng dễ dừng chọn sản phẩm sớm."
+      ]
+    ],
+    "mechanism": "Thay vì viết vòng lặp cho từng khách, bộ sinh tạo các mảng cùng thứ tự. where chọn giá trị theo vị trí, repeat mở rộng một giá trị theo số lần cần dùng, reduceat gom lại từng đoạn. Nếu sắp xếp lại một mảng mà bỏ quên mảng còn lại thì số đơn có thể thuộc nhầm người.",
+    "flow": [
+      "Đọc các quy tắc mô phỏng, chẳng hạn tỷ lệ khách có mua hàng",
+      "Chọn những khách đã mua trong danh sách tài khoản giả lập",
+      "Chọn số đơn cho từng khách theo quy luật đã đặt",
+      "Xác định thời điểm đặt đơn đầu và khoảng cách giữa các lần mua",
+      "Chọn số sản phẩm cho từng giỏ rồi chọn sản phẩm cụ thể"
+    ],
+    "simulation": {
+      "title": "Ba khách tạo ra bao nhiêu đơn?",
+      "rows": [
+        [
+          "Chọn khách",
+          "Mặt nạ [đúng, sai, đúng]",
+          "Khách B không mua."
+        ],
+        [
+          "Lấy mẫu",
+          "Giả sử log-series cho [2, 4, 1]",
+          "where trả [2, 0, 1]."
+        ],
+        [
+          "Mở rộng",
+          "A có 2 đơn, C có 1 đơn",
+          "Ba vị trí đơn thuộc [A, A, C]."
+        ],
+        [
+          "Chọn giỏ",
+          "Giả sử kích cỡ [2, 1, 1]",
+          "Có 4 lượt chọn trước khi loại trùng."
+        ]
+      ],
+      "result": "Các giá trị là một khả năng minh họa. Trung bình của phân phối mô tả nhiều lần lấy mẫu."
+    },
+    "choices": [
+      [
+        "Tách người mua rồi lấy mẫu dương",
+        "Kiểm soát số người mua và vẫn có khách mua nhiều.",
+        "Cần ước lượng cả tỷ lệ mua lẫn tham số tần suất."
+      ],
+      [
+        "Gán cùng số đơn cho mọi người",
+        "Đơn giản và dễ dự tính tổng số dòng.",
+        "Làm mất khác biệt giữa khách vãng lai và khách quen."
+      ]
+    ]
+  },
+  "psycopg": {
+    "name": "Psycopg",
+    "group": "Ghi và lấy dữ liệu",
+    "purpose": "Chuyển dữ liệu giữa Python và PostgreSQL",
+    "role": "Psycopg giúp chương trình viết bằng ngôn ngữ Python gửi và nhận dữ liệu với PostgreSQL, nơi cửa hàng lưu đơn. Đồ án dùng công cụ này để đọc đơn theo từng đợt và đưa dữ liệu giả lập vào cửa hàng.",
+    "why": "Lấy 25.000 đơn sang nơi làm báo cáo mà không tải hết cùng lúc bằng cách nào?",
+    "story": [
+      "Các đơn nằm trong PostgreSQL. Chương trình làm báo cáo cần đọc đủ số đơn thuộc kỳ đang xét, trong khi cửa hàng vẫn tiếp tục bán.",
+      "Qua Psycopg, chương trình gửi yêu cầu một lần rồi nhận lần lượt 10.000, 10.000 và 5.000 dòng. PostgreSQL nhớ vị trí đã đọc.",
+      "Python có thể chuyển từng phần sang PyArrow để xếp thành bảng. Đến lượt sau, chương trình đọc tiếp từ vị trí đã dừng."
+    ],
+    "uses": [
+      [
+        "Con trỏ phía máy chủ · Named cursor",
+        "Mở con trỏ có tên cho từng bảng và gọi fetchmany để lấy từng phần. Ví dụ, 25.000 dòng có thể đọc thành ba lô 10.000, 10.000 và 5.000.",
+        "lakehouse.oltp.source.source_chunks",
+        "connection.cursor(name=",
+        "Tên con trỏ gắn với tên bảng để PostgreSQL duy trì vị trí trong tập kết quả.",
+        {
+          "cursor.execute(query, None if keys is None else {\"keys\": keys})": "Thực thi câu SQL một lần và chỉ truyền danh sách khóa khi có yêu cầu đọc theo khóa.",
+          "rows = cursor.fetchmany(CHUNK_ROWS)": "Lấy tối đa CHUNK_ROWS dòng cho lượt hiện tại.",
+          "chunk = to_arrow(rows, cursor.description)": "Dùng mô tả cột đi cùng kết quả để chuyển sang Arrow.",
+          "yield chunk": "Chuyển quyền xử lý sang bên ghi trước khi đọc tiếp."
+        }
+      ],
+      [
+        "Giữ cùng ảnh chụp khi đọc",
+        "Đặt mức cô lập REPEATABLE READ cho giao dịch đọc. Khối finally kết thúc giao dịch bằng rollback, kể cả khi có lỗi.",
+        "lakehouse.utils.postgres.source_read_transaction",
+        "IsolationLevel.REPEATABLE_READ",
+        "Mức cô lập được đặt trước khi đọc. Hai SELECT cùng giao dịch dùng chung ảnh chụp dữ liệu đã commit của các phiên khác.",
+        {
+          "yield": "Giao mã gọi quyền sử dụng kết nối trong phạm vi khối with.",
+          "connection.rollback()": "Kết thúc giao dịch đọc ở finally để không giữ ảnh chụp sau khi rời khối."
+        }
+      ],
+      [
+        "Nạp hàng loạt · COPY",
+        "Bộ sinh chuyển bảng thành CSV và dùng copy_expert để gửi dữ liệu từ Python qua STDIN. Thứ tự bảng phải phù hợp các ràng buộc khóa ngoại.",
+        "datagen.postgres.copy_tables",
+        "cursor.copy_expert(",
+        "copy_expert cho phép chỉ định rõ cú pháp COPY và đưa luồng CSV vào thay vì gửi từng INSERT. Đây là mã của bộ sinh.",
+        {
+          "columns = \", \".join(frame.columns)": "Danh sách cột phải cùng thứ tự với các trường trong CSV.",
+          "f\"COPY public.{table} ({columns}) FROM STDIN WITH (FORMAT csv, HEADER true)\", _csv(frame)": "STDIN nhận dữ liệu qua kết nối, HEADER true bỏ dòng tiêu đề."
+        }
+      ]
+    ],
+    "managed": "Trình điều khiển chuyển yêu cầu và kết quả giữa Python với PostgreSQL. Chính máy chủ quản lý trạng thái con trỏ có tên và ảnh chụp giao dịch.",
+    "limit": "Con trỏ cần giao dịch còn mở trong lúc đọc. Một ảnh chụp chỉ bao phủ giao dịch đó, không tự đồng bộ mọi tác vụ Airflow.",
+    "extension": "So sánh thời gian đọc và mức dùng RAM khi thay đổi số dòng mỗi lần fetchmany.",
+    "related": [
+      "postgresql",
+      "pyarrow",
+      "airflow"
+    ],
+    "concepts": [
+      [
+        "Kết nối và vị trí đọc khác nhau ra sao?",
+        "Hãy hình dung mở một cuốn sổ và đặt dấu trang. Kết nối cho phép làm việc với cuốn sổ. Con trỏ giúp biết đang đọc tới đâu trong kết quả của một yêu cầu.",
+        "Connection và cursor",
+        "Connection duy trì phiên với PostgreSQL. Cursor gửi câu SQL và cho phép lấy kết quả. Cursor có tên giữ trạng thái đọc phía máy chủ."
+      ],
+      [
+        "Vì sao phải chia nhỏ?",
+        "Nếu nhận cả triệu dòng một lúc, máy chạy Python phải giữ rất nhiều dữ liệu cùng lúc. Nhận từng phần giúp chuyển phần đã đọc cho bước sau sớm hơn.",
+        "Lô đọc",
+        "fetchmany(n) yêu cầu tối đa n dòng một lần. Dùng nhiều lượt lấy cho cùng một truy vấn, không phải chạy lại truy vấn từ đầu."
+      ],
+      [
+        "Khách đặt thêm đơn lúc đang đọc thì sao?",
+        "Trong cùng một lần đọc có kiểm soát, chương trình giữ một góc nhìn cố định. Đơn được lưu sau mốc đó sẽ được xét ở lượt thích hợp tiếp theo.",
+        "Ảnh chụp giao dịch",
+        "REPEATABLE READ giữ góc nhìn nhất quán từ truy vấn đầu của giao dịch. Những commit của phiên khác sau đó sẽ được thấy ở giao dịch mới."
+      ],
+      [
+        "Có gửi dữ liệu theo chiều ngược lại được không?",
+        "Có. Khi dựng cửa hàng giả lập, chương trình gửi nhiều dòng vào PostgreSQL thành một luồng. Khi làm báo cáo, chương trình lấy các dòng từ PostgreSQL ra.",
+        "COPY",
+        "Một luồng dữ liệu đi qua kết nối tới PostgreSQL. Đồ án dùng nó khi tạo dữ liệu nguồn, ngược chiều với bước trích xuất."
+      ]
+    ],
+    "mechanism": "Đồ án dùng Psycopg 3 khi đọc đơn và psycopg2 khi đưa lịch sử giả lập vào cơ sở dữ liệu. Trong pipeline, vòng lặp gọi fetchmany rồi yield một bảng Arrow. Khi Staging đang xử lý, bộ sinh tạm dừng tại yield. Lượt lấy tiếp theo dùng lại vị trí đã đọc của cùng cursor. Đóng giao dịch quá sớm sẽ làm mất con trỏ thông thường này.",
+    "flow": [
+      "Chương trình Python mở một lượt đọc có góc nhìn nhất quán",
+      "Psycopg tạo con trỏ có tên để PostgreSQL nhớ vị trí đọc",
+      "Gửi lệnh chọn những dòng cần lấy trong kỳ",
+      "Nhận từng nhóm dòng bằng fetchmany rồi chuyển cho bước sau bằng yield",
+      "Bước chuẩn bị dữ liệu nhận từng nhóm để ghi vào bảng tạm",
+      "Kết thúc lượt đọc và giải phóng tài nguyên"
+    ],
+    "simulation": {
+      "title": "Đọc 25.000 dòng khi nguồn tiếp tục thay đổi",
+      "rows": [
+        [
+          "Lượt đầu",
+          "Ảnh chụp có 25.000 dòng",
+          "Nhận 10.000 dòng."
+        ],
+        [
+          "Phiên khác",
+          "Thêm 1 đơn và commit",
+          "Ảnh đã mở vẫn có 25.000 dòng."
+        ],
+        [
+          "Hai lượt sau",
+          "Nhận 10.000 rồi 5.000 dòng",
+          "Lô ngắn báo hết dữ liệu."
+        ],
+        [
+          "Đóng giao dịch",
+          "Kết thúc ảnh chụp",
+          "Giao dịch mới có thể thấy đơn vừa thêm nếu thỏa bộ lọc."
+        ]
+      ],
+      "result": "Đọc nhất quán trong một giao dịch vẫn cần cửa sổ của lần nạp sau đủ bao phủ thay đổi mới."
+    },
+    "choices": [
+      [
+        "Cursor có tên",
+        "Giới hạn dữ liệu chuyển về phía Python mỗi lượt.",
+        "Giữ giao dịch và tài nguyên máy chủ suốt thời gian đọc."
+      ],
+      [
+        "fetchall",
+        "Thuận tiện cho một danh sách nhỏ.",
+        "Tập kết quả lớn có thể chiếm hết bộ nhớ của tiến trình."
+      ]
+    ]
+  },
+  "postgresql": {
+    "name": "PostgreSQL",
+    "group": "Ghi và lấy dữ liệu",
+    "purpose": "Lưu đơn, thanh toán và tồn kho",
+    "role": "PostgreSQL là phần mềm quản lý cơ sở dữ liệu. Bạn có thể hình dung đây là bộ sổ điện tử của cửa hàng, nơi lưu thông tin khách, đơn hàng, thanh toán và các lần nhập xuất kho.",
+    "why": "Khách bấm đặt hàng hai lần vì mạng chậm. Làm sao tránh lưu hai đơn?",
+    "story": [
+      "Hai yêu cầu cùng mang một mã do ứng dụng gắn cho lần đặt áo này. Nếu xử lý độc lập, cả hai có thể cùng định tạo đơn.",
+      "Ứng dụng kiểm tra đơn đã có chưa. PostgreSQL còn đặt quy tắc ở nơi lưu dữ liệu rằng hai đơn không được dùng chung mã yêu cầu đó.",
+      "Chỉ một đơn mang mã ấy được lưu. Khi đúng khách gửi lại yêu cầu, ứng dụng có thể tìm đơn cũ và trả kết quả cho họ."
+    ],
+    "uses": [
+      [
+        "Khóa dòng · SELECT FOR UPDATE",
+        "Checkout khóa dòng khách hàng trước khi kiểm tra giỏ và tồn kho. Nếu cùng khách gửi hai yêu cầu đồng thời, giao dịch thứ hai phải chờ giao dịch đầu nhả khóa.",
+        "platform_app.api.modules.checkout.service.checkout._work",
+        "select(Customer).where(Customer.customer_id",
+        "WHERE chọn đúng người mua. with_for_update yêu cầu khóa ở PostgreSQL trong giao dịch hiện tại.",
+        {
+          "if customer is None or customer.status != \"active\":": "Dòng không tồn tại hoặc tài khoản ngừng hoạt động đều chặn checkout."
+        }
+      ],
+      [
+        "Khóa duy nhất · Chống đơn trùng",
+        "Chỉ mục duy nhất trên khóa yêu cầu đặt hàng giúp chặn ghi hai đơn dùng cùng khóa. Ứng dụng còn kiểm tra chủ đơn trước khi trả lại kết quả cũ.",
+        "database/schema.sql",
+        "ON orders (checkout_idempotency_key)",
+        "Hai đơn có cùng khóa yêu cầu khác NULL sẽ vi phạm chỉ mục duy nhất. Đây là quy tắc riêng với mã đơn hiển thị.",
+        {
+          "CREATE UNIQUE INDEX uq_orders_cart_id ON orders (cart_id);": "Khóa giỏ bảo vệ quan hệ một giỏ với một đơn ngay cả khi gửi hai mã yêu cầu khác nhau.",
+          "CREATE UNIQUE INDEX uq_orders_order_number ON orders (order_number);": "Mã đơn dùng để tra cứu cũng có ràng buộc duy nhất riêng."
+        }
+      ],
+      [
+        "Khoảng thời gian nửa mở",
+        "Truy vấn tăng dần lấy dòng từ đầu kỳ đến trước cuối kỳ. Dòng đúng mốc cuối thuộc kỳ sau. Nếu có đọc lùi thì các kỳ vẫn có thể chồng lấn có chủ đích.",
+        "lakehouse.utils.postgres.source_query",
+        "lower.isoformat()",
+        "Cửa sổ [đầu, cuối) nhận 00 giờ ngày 1 và bỏ 00 giờ ngày 2. Kỳ kế tiếp bắt đầu đúng mốc ngày 2 nên không hở ranh giới.",
+        {
+          "column = identifier(table.cursor_field)": "Chọn cột thời gian do từng bảng khai báo để có thể lấy cả bản ghi được sửa sau ngày tạo."
+        }
+      ]
+    ],
+    "managed": "PostgreSQL quản lý phiên bản bản ghi (MVCC), khóa và ràng buộc. Với REPEATABLE READ, các lần đọc trong cùng giao dịch nhìn thấy cùng ảnh chụp dữ liệu.",
+    "limit": "Khóa có thể khiến giao dịch khác phải chờ. Một chỉ mục duy nhất cũng không quyết định khách nào được phép xem đơn.",
+    "extension": "Đọc kế hoạch EXPLAIN của truy vấn tăng dần để xem khi nào bộ tối ưu dùng chỉ mục.",
+    "related": [
+      "psycopg",
+      "sqlalchemy",
+      "fastapi"
+    ],
+    "concepts": [
+      [
+        "Nếu đã ghi đơn mà chưa kịp trừ kho thì sao?",
+        "Có thể gộp các thay đổi vào cùng một lần xác nhận. Nếu lỗi trước khi xác nhận, hệ thống hủy phần đang làm để tránh lưu đơn mà bỏ quên thay đổi tồn kho.",
+        "Giao dịch và ACID",
+        "Một giao dịch gom các thay đổi cùng thành công hoặc cùng hoàn tác. Ràng buộc bảo vệ tính hợp lệ, mức cô lập chi phối điều phiên khác thấy và commit ghi nhận kết quả bền vững theo cấu hình."
+      ],
+      [
+        "Hai người có cùng đọc sổ được không?",
+        "Có. Trong khi nhân viên đang sửa một dòng, người tra cứu thường vẫn có thể đọc phiên bản đã lưu trước đó. Họ không thấy một dòng mới sửa được một nửa.",
+        "MVCC",
+        "PostgreSQL quản lý các phiên bản dòng. Một truy vấn đọc thường có thể thấy phiên bản đã commit trước đó trong lúc phiên khác đang sửa."
+      ],
+      [
+        "Khi nào cần đợi nhau?",
+        "Nếu cả hai cùng muốn sửa một dòng, người xử lý trước có thể giữ quyền sửa tạm thời. Người sau phải đợi hoặc xử lý lỗi nếu không lấy được quyền sửa.",
+        "Khóa dòng",
+        "FOR UPDATE yêu cầu khóa trên các dòng được chọn. Giao dịch khác xin khóa xung đột phải đợi hoặc gặp lỗi tùy cách cấu hình."
+      ],
+      [
+        "Tìm một đơn trong cả triệu đơn thế nào?",
+        "Giống mục lục cuối sách, chỉ mục giúp tìm vị trí theo mã thay vì lần từng trang. Có loại chỉ mục còn ngăn lưu hai đơn có cùng mã.",
+        "Chỉ mục và kế hoạch đọc",
+        "Chỉ mục hỗ trợ tra theo khóa. UNIQUE còn buộc giá trị có mặt không được trùng. Muốn biết một truy vấn có thực sự dùng chỉ mục cần xem kế hoạch thực thi."
+      ]
+    ],
+    "mechanism": "Giữa lúc kiểm tra và lúc ghi có thể xuất hiện một yêu cầu khác. Khóa dòng giúp tuần tự hóa các thao tác tranh chấp trên cùng đối tượng. Chỉ mục duy nhất kiểm tra ngay tại nơi ghi, kể cả khi hai tiến trình đều từng thấy khóa chưa tồn tại. Khóa khách hàng chỉ bảo vệ dòng khách được chọn, tồn kho còn cần kiểm soát riêng.",
+    "flow": [
+      "Ứng dụng nhận yêu cầu đặt hàng",
+      "PostgreSQL tạm giữ quyền sửa dòng thông tin của khách đang đặt",
+      "Ứng dụng tìm xem mã yêu cầu này đã gắn với đơn nào chưa",
+      "Nếu là yêu cầu mới và giỏ hợp lệ, ứng dụng ghi đơn cùng các thay đổi liên quan",
+      "PostgreSQL xác nhận lưu các thay đổi cùng nhau (commit)",
+      "Đến kỳ làm báo cáo, chương trình nạp dữ liệu đọc những dòng thuộc khoảng thời gian cần lấy"
+    ],
+    "simulation": {
+      "title": "Người mua nhấn xác nhận hai lần",
+      "rows": [
+        [
+          "Yêu cầu A",
+          "Khóa khách 7, chưa thấy mã K",
+          "Tiếp tục tạo đơn 101."
+        ],
+        [
+          "Yêu cầu B",
+          "Cùng khách 7, cũng xin khóa",
+          "Chờ A kết thúc."
+        ],
+        [
+          "A lưu thành công",
+          "Đơn 101 gắn mã K",
+          "Khóa dòng được nhả."
+        ],
+        [
+          "B kiểm tra lại",
+          "Nếu thấy K thuộc chính khách 7",
+          "Trả về đơn 101 theo logic checkout."
+        ]
+      ],
+      "result": "Chỉ mục duy nhất là lớp bảo vệ khi ghi. Trả lại đơn cũ và xác minh người sở hữu là việc ứng dụng thực hiện."
+    },
+    "choices": [
+      [
+        "Khóa dòng và ràng buộc duy nhất",
+        "Bảo vệ cả lúc xử lý lẫn lúc ghi.",
+        "Yêu cầu tranh chấp có thể phải đợi. Giao dịch cần ngắn."
+      ],
+      [
+        "Chỉ SELECT trước INSERT",
+        "Dễ đọc khi chạy tuần tự.",
+        "Hai phiên có thể cùng nhìn thấy kết quả rỗng trước khi phiên nào kịp ghi."
+      ]
+    ]
+  },
+  "iceberg": {
+    "name": "Apache Iceberg",
+    "group": "Lưu trữ dữ liệu",
+    "purpose": "Quản lý các phiên bản của bảng",
+    "role": "Iceberg là cách tổ chức nhiều tệp thành một bảng có lịch sử phiên bản. Nhờ đó, báo cáo có thể tiếp tục đọc bộ số liệu đã kiểm tra trong lúc cửa hàng chuẩn bị số liệu mới.",
+    "why": "Hôm qua kho còn 10 áo, hôm nay còn 9. Mở lại báo cáo hôm qua có thấy số 10 không?",
+    "story": [
+      "Bản đầu của bảng tồn kho ghi 10 áo. Sau khi cập nhật, bản mới còn 9 áo. Một số tệp của cả hai bản vẫn nằm trong kho.",
+      "Iceberg ghi lại tệp nào thuộc từng phiên bản. Khi công bố báo cáo, chương trình chọn rõ phiên bản mà báo cáo được đọc.",
+      "Có thể xem lại con số 10 nếu phiên bản cũ và các tệp liên quan còn được giữ. Bản mới cho kết quả 9, không cộng lẫn hai phiên bản thành 19."
+    ],
+    "uses": [
+      [
+        "Phiên bản bảng · Snapshot",
+        "Macro công bố đọc mã snapshot mà nhánh main của từng bảng đang trỏ tới. Mỗi bảng có mã phiên bản riêng.",
+        "macro.publish_gold",
+        "SELECT snapshot_id FROM",
+        "$refs cho biết main hiện trỏ tới snapshot nào của đúng bảng đang duyệt.",
+        {
+          "{% set snapshot_id = refs.columns[0].values() | first | default(none) %}": "Lấy giá trị đầu, dùng none nếu chưa có mã để macro có thể chặn dữ liệu."
+        }
+      ],
+      [
+        "Đọc theo phiên bản · Time travel",
+        "View BI dùng FOR VERSION AS OF để đọc đúng phiên bản đã chọn. Nếu không tìm thấy snapshot, macro tạo điều kiện để view không trả dữ liệu.",
+        "macro.publish_gold",
+        "FOR VERSION AS OF",
+        "FOR VERSION AS OF gắn mã vào câu SELECT khi tạo view. Các lần ghi sau không tự đổi mã trong câu này.",
+        {
+          "WHERE {% if snapshot_id is none %}false AND {% endif %}": "Không có mã thì thêm điều kiện false để không đọc nhầm phiên bản hiện hành.",
+          "SELECT 1 FROM {{ publication }} WHERE publication_id = '{{ publication_id }}'": "Kiểm tra mã công bố ở thời điểm truy vấn trước khi trả dữ liệu."
+        }
+      ],
+      [
+        "Quản lý vòng đời tệp",
+        "Sau Gold, Airflow xếp lần lượt các bước gom tệp nhỏ, hết hạn snapshot cũ và dọn tệp mồ côi. Trino thực thi lệnh bảo trì trên các bảng.",
+        "dags.lakehouse_oltp_incremental_daily",
+        "optimize >> expire >> orphan",
+        "Toán tử >> của Airflow tạo thứ tự phụ thuộc. Gom file trước, loại snapshot đủ điều kiện sau, cuối cùng mới dọn tệp không còn tham chiếu.",
+        {
+          "[silver, wait_full_daily] >> gold >> maintenance": "Maintenance nằm sau Gold. Khi nó lỗi phải kiểm tra trạng thái publish trước khi kết luận BI đang xem bản cũ."
+        }
+      ]
+    ],
+    "managed": "Iceberg dùng metadata để xác định các tệp thuộc một phiên bản. Một lần commit thành công cập nhật trạng thái của bảng đó.",
+    "limit": "Nhiều bảng có nhiều lần commit riêng. Các view BI được thay lần lượt và có thể tạm trả rỗng nếu mã công bố chưa khớp. Việc đọc bản cũ còn phụ thuộc thời gian giữ snapshot.",
+    "extension": "Thử tình huống gián đoạn giữa hai lần thay view và kiểm tra từng dashboard đang thấy kỳ nào.",
+    "related": [
+      "pyiceberg",
+      "minio",
+      "trino",
+      "dbt"
+    ],
+    "concepts": [
+      [
+        "Vì sao cần bảng khi đã có tệp?",
+        "Giống một bản báo cáo nhiều trang đã qua chỉnh sửa, trong thư mục có thể có cả trang cũ và mới. Cần biết chính xác những trang nào ghép thành bản muốn xem.",
+        "Tệp dữ liệu và bảng",
+        "Parquet chứa các dòng. Iceberg mô tả tập tệp nào hợp thành bảng ở một thời điểm. Trong kho vẫn có thể còn tệp của lần ghi trước."
+      ],
+      [
+        "Mỗi lần sửa có phải chép lại mọi thứ?",
+        "Hai phiên bản có thể dùng chung những tệp giữ nguyên. Mỗi bản có thông tin ghi lại tập tệp cần đọc ở thời điểm đó.",
+        "Metadata và snapshot",
+        "Metadata ghi cấu trúc và lịch sử. Snapshot xác định một trạng thái dữ liệu của một bảng. Nhánh main trỏ đến snapshot hiện hành."
+      ],
+      [
+        "Làm sao tìm tệp khi có quá nhiều?",
+        "Hãy hình dung một mục lục lớn chỉ tới nhiều danh sách nhỏ. Mỗi danh sách nhỏ cho biết các tệp liên quan và một số đặc điểm của chúng.",
+        "Manifest list và manifest",
+        "Danh sách manifest chỉ đến các manifest. Mỗi manifest mô tả các tệp, trạng thái và thống kê giúp lập kế hoạch đọc."
+      ],
+      [
+        "Xem bản cũ có làm thay đổi bản đang dùng không?",
+        "Chọn đọc bản cũ giống mở lại số báo tháng trước. Việc đọc ấy không đưa toàn bộ bảng hiện tại trở về tháng trước.",
+        "Time travel",
+        "Chọn snapshot cụ thể để đọc lại trạng thái cũ khi metadata và tệp của trạng thái đó còn được giữ."
+      ]
+    ],
+    "mechanism": "Khi ghi, tiến trình chuẩn bị tệp và metadata mới rồi đề nghị catalog cập nhật phiên bản bảng. Nếu tiến trình khác đã thay đổi bảng, cơ chế kiểm tra xung đột có thể yêu cầu thử lại hoặc dừng. Độc giả đã chọn một snapshot có thể đọc theo danh sách tệp của nó mà không phải quét mọi object trong bucket.",
+    "flow": [
+      "dbt gửi lệnh tạo các bảng tổng hợp dùng cho báo cáo (Gold)",
+      "Iceberg ghi nhận phiên bản mới của từng bảng (snapshot)",
+      "Sau khi kiểm tra, chương trình công bố tra mã phiên bản hiện tại của mỗi bảng",
+      "Tạo câu truy vấn dùng cho báo cáo (view) với mã phiên bản đã chọn",
+      "Khi công bố có hiệu lực, Trino đọc dữ liệu theo các mã đó để gửi cho Superset"
+    ],
+    "simulation": {
+      "title": "Gold đã có dữ liệu mới thì dashboard thấy gì?",
+      "rows": [
+        [
+          "Đầu kỳ",
+          "View dùng snapshot 41, mã công bố A đang có hiệu lực",
+          "Đọc phiên bản 41."
+        ],
+        [
+          "Build xong",
+          "main chuyển sang 42, chưa thay view",
+          "View vẫn chỉ tới 41 nếu còn giữ phiên bản này."
+        ],
+        [
+          "Đang publish",
+          "Một view mới ghim 42 với mã B, bảng công bố chưa có B",
+          "Điều kiện EXISTS không thỏa nên view đó trả rỗng."
+        ],
+        [
+          "Kích hoạt B",
+          "Mã B khớp và snapshot 42 còn đọc được",
+          "View mới trả dữ liệu 42."
+        ]
+      ],
+      "result": "Số 41 và 42 chỉ minh họa hai mã của một bảng. Muốn kiểm tra nhiều mart phải lưu cặp bảng và phiên bản tương ứng."
+    },
+    "choices": [
+      [
+        "Ghim snapshot theo bảng",
+        "Tách thời điểm hoàn tất build khỏi lúc BI thấy dữ liệu.",
+        "Cần quản lý thời hạn giữ phiên bản và theo dõi publish dở dang."
+      ],
+      [
+        "Đọc main trực tiếp",
+        "Luôn trỏ tới trạng thái bảng hiện hành.",
+        "Có thể thấy mart mới trước khi đối soát xong."
+      ],
+      [
+        "Đọc mọi tệp Parquet trong thư mục",
+        "Đơn giản với tập tĩnh.",
+        "Có thể đọc lẫn tệp mới và cũ sau cập nhật."
+      ]
+    ]
+  },
+  "pyiceberg": {
+    "name": "PyIceberg",
+    "group": "Lưu trữ dữ liệu",
+    "purpose": "Đọc và cập nhật bảng Iceberg bằng Python",
+    "role": "PyIceberg giúp chương trình viết bằng ngôn ngữ Python đọc và sửa những bảng có lịch sử phiên bản (bảng Iceberg). Đồ án dùng công cụ này để đưa đơn mới vào kho và cập nhật đơn đã có.",
+    "why": "Hôm qua có đơn 12, hôm nay có thêm đơn 13 và đơn 12 đổi trạng thái. Phải ghi thế nào?",
+    "story": [
+      "Kho đã có đơn 12 ở trạng thái “đang giao”. Đợt mới mang đến đơn 12 đã giao và đơn 13 vừa tạo.",
+      "Chương trình kiểm tra bản nào cần giữ, rồi dùng PyIceberg ghi theo mã đơn. Mã 12 đã có nên được cập nhật. Mã 13 chưa có nên được thêm.",
+      "Bảng hiện tại có hai đơn, trong đó đơn 12 mang trạng thái mới. Những đơn khác ngoài đợt cập nhật vẫn được giữ."
+    ],
+    "uses": [
+      [
+        "REST Catalog · Mở đúng kho bảng",
+        "Dùng thông tin cấu hình của tài khoản chạy batch để mở catalog Polaris. PyIceberg nhận cấu hình truy cập tệp thông qua PyArrowFileIO.",
+        "lakehouse.utils.iceberg.iceberg_catalog",
+        "return load_catalog(",
+        "load_catalog nhận tên từ biến môi trường và mở rộng bộ thuộc tính kết nối. Mở catalog mới chỉ giúp tìm bảng, chưa tải các dòng về RAM.",
+        {}
+      ],
+      [
+        "Giao dịch Staging",
+        "Đặt thao tác xóa bản cũ và thêm các lô mới vào cùng một giao dịch của bảng. Hàm trả số dòng nguồn đã đưa vào.",
+        "lakehouse.oltp.staging.write_staging",
+        "with target.transaction()",
+        "Khối with xác định ranh giới giao dịch của một bảng. Thoát bình thường mới hoàn tất thay đổi.",
+        {
+          "transaction.delete(AlwaysTrue())": "AlwaysTrue chọn toàn bộ dữ liệu cũ của Staging để thay thế.",
+          "for chunk in chunks:": "Nhiều lô đi vào cùng giao dịch dù được đọc ở các thời điểm khác nhau."
+        }
+      ],
+      [
+        "Upsert theo khóa chính",
+        "Mỗi lô Bronze đọc các khóa tương ứng, lọc phiên bản cũ hoặc không đổi, rồi cập nhật dòng đã có hoặc thêm dòng mới theo khóa chính.",
+        "lakehouse.oltp.bronze.upsert_table",
+        "target.upsert(",
+        "join_cols chỉ định cột dùng để khớp phiên bản. Cùng khóa thì xét cập nhật, chưa có thì thêm.",
+        {
+          "delta = filter_current(delta, current, table)": "Bộ lọc phía ứng dụng đã loại phiên bản đến muộn hoặc giống bản cũ trước khi upsert.",
+          "if delta.num_rows:": "Lô rỗng không cần gọi bên ghi."
+        }
+      ],
+      [
+        "Thay đổi cấu trúc · Schema evolution",
+        "Sau khi phân loại thay đổi, chương trình ghép các cột được duyệt theo tên. Các bước ở Staging và Bronze có phạm vi ghi riêng.",
+        "lakehouse.oltp.schema.evolve_schema",
+        "with transaction.update_schema()",
+        "Mở phần cập nhật cấu trúc bên trong giao dịch Bronze. Thay đổi cấu trúc và bổ sung giá trị là hai công việc riêng.",
+        {
+          "                update.union_by_name(changes)": "Ghép trường theo tên với các thay đổi đã được phân loại.",
+          "pending = sorted({*reload_pending(bronze), *drift.approved})": "Ghi nhớ cả cột đang chờ và cột vừa duyệt để có thể nạp bù sau."
+        }
+      ]
+    ],
+    "managed": "Thư viện lập kế hoạch đọc tệp và thực hiện giao thức commit với catalog, dựa trên dữ liệu và thao tác mà mã Python cung cấp.",
+    "limit": "Upsert Bronze diễn ra theo lô. Nếu một lô sau gặp lỗi, cần kiểm tra các lô trước đã ghi tới đâu trước khi chạy lại.",
+    "extension": "Đo số tệp bị viết lại và thời gian commit khi một lô chỉ sửa vài khóa nằm rải ở nhiều tệp.",
+    "related": [
+      "iceberg",
+      "pyarrow",
+      "polaris"
+    ],
+    "concepts": [
+      [
+        "Tìm bảng bằng cách nào?",
+        "Trước tiên chương trình tra tên trong danh mục các bảng, giống tìm vị trí cuốn sổ trong thư viện. Biết sổ ở đâu rồi mới chọn phần cần đọc.",
+        "Catalog và Table",
+        "Catalog là nơi tra bảng theo tên. Đối tượng Table đại diện cho bảng với schema, thông tin phiên bản và thao tác đọc ghi."
+      ],
+      [
+        "Có cần đọc mọi thông tin của mỗi đơn?",
+        "Nếu chỉ muốn biết đơn nào còn tồn tại, có thể yêu cầu riêng cột mã đơn. Địa chỉ người nhận chẳng hạn không cần cho phép so sánh này.",
+        "Scan",
+        "Một yêu cầu đọc cho phép chọn cột hoặc điều kiện trước khi lấy dữ liệu. Bảng Arrow là phần dữ liệu đã đọc về bộ nhớ."
+      ],
+      [
+        "Khi nào thêm, thay hay cập nhật?",
+        "Thêm giống ghi nối vào cuối sổ. Thay giống đổi cả danh sách cũ lấy danh sách mới. Cập nhật theo mã cho phép sửa dòng đã có và thêm dòng chưa có trong cùng một thao tác.",
+        "Append, overwrite và upsert",
+        "Append thêm dòng. Overwrite thay phần dữ liệu được chọn. Upsert tìm theo khóa để cập nhật dòng cũ và thêm dòng chưa có."
+      ],
+      [
+        "Thêm cột mới có tự bổ sung thông tin cũ không?",
+        "Khi bổ sung cột “ngày giao”, những đơn đã ghi trước đó vẫn cần lấy ngày giao từ nguồn nếu muốn điền lại lịch sử.",
+        "Tiến hóa schema",
+        "Cấu trúc có thể đổi theo thời gian. Thêm cột vào schema không tự điền lại giá trị cho lịch sử."
+      ]
+    ],
+    "mechanism": "PyIceberg tạo kế hoạch ghi cho từng bảng rồi làm việc với catalog để commit metadata. Khối transaction cho phép gom nhiều thao tác. Hai lời gọi trên hai bảng không nghiễm nhiên cùng thành công hoặc cùng thất bại. Đó là lý do phải nhìn phạm vi của khối with khi phân tích lỗi.",
+    "flow": [
+      "PyIceberg tra tên bảng trong danh mục do Polaris quản lý",
+      "Mở bảng tạm chứa dữ liệu của một đợt lấy đơn (Staging)",
+      "Thay dữ liệu cũ của bảng tạm bằng đợt mới và xác nhận một lần",
+      "Đọc lại từng nhóm đơn rồi so với các đơn đã có trong kho",
+      "Cập nhật đơn trùng mã hoặc thêm đơn mới vào bảng dữ liệu gốc (Bronze)"
+    ],
+    "simulation": {
+      "title": "Lỗi ở lô thứ hai xảy ra ở đâu?",
+      "rows": [
+        [
+          "Trước khi chạy",
+          "Staging có dữ liệu S0, Bronze có B0",
+          "Hai bảng có trạng thái độc lập."
+        ],
+        [
+          "Lỗi trước commit Staging",
+          "Đã gọi delete và append lần đầu trong cùng khối",
+          "Chưa công bố thay đổi, người đọc vẫn thấy S0."
+        ],
+        [
+          "Lần thử khác",
+          "Staging thành công, lô Bronze đầu đã upsert",
+          "Bronze có thể đã ở B1."
+        ],
+        [
+          "Lô Bronze sau lỗi",
+          "Lỗi xảy ra sau commit của lô đầu",
+          "Kiểm tra B1 và các khóa còn thiếu trước khi chạy lại."
+        ]
+      ],
+      "result": "Hai nhánh lỗi minh họa vì sao không thể suy ra trạng thái mọi bảng từ một nhãn failed."
+    },
+    "choices": [
+      [
+        "Thay Staging theo giao dịch, upsert Bronze",
+        "Staging đại diện lô hiện tại còn Bronze giữ được các khóa ngoài lô.",
+        "Phải kiểm tra trạng thái từng lô Bronze khi gián đoạn."
+      ],
+      [
+        "Chỉ append vào Bronze",
+        "Đường ghi ngắn cho dữ liệu chỉ thêm.",
+        "Cùng đơn hàng có thể xuất hiện nhiều phiên bản, cần cơ chế chọn dòng mới nhất."
+      ]
+    ]
+  },
+  "minio": {
+    "name": "MinIO",
+    "group": "Lưu trữ dữ liệu",
+    "purpose": "Lưu các tệp dữ liệu dùng chung",
+    "role": "MinIO là phần mềm tạo kho lưu tệp mà nhiều chương trình có thể truy cập qua mạng. Trong đồ án, chương trình nạp dữ liệu ghi tệp ở đây để chương trình làm báo cáo có thể đọc lại.",
+    "why": "Một chương trình ghi dữ liệu, một chương trình khác tính doanh thu. Hai bên lấy tệp ở đâu?",
+    "story": [
+      "Chương trình nạp đơn và chương trình tính doanh thu chạy ở hai môi trường riêng. Tệp chỉ nằm trong thư mục riêng của bên ghi thì bên đọc chưa chắc thấy được.",
+      "Bên ghi gửi tệp vào MinIO và đặt tên cho nó. Khi cần tính doanh thu, Trino tra thông tin bảng để biết phải lấy những tệp nào rồi yêu cầu MinIO trả về.",
+      "Hai chương trình dùng chung dữ liệu. MinIO giữ và gửi tệp, Iceberg ghi nhận tệp nào thuộc bảng, còn Trino thực hiện phép tính."
+    ],
+    "uses": [
+      [
+        "Khởi tạo bucket nhiều lần",
+        "Dịch vụ khởi tạo gọi mc mb với tùy chọn bỏ qua nếu bucket đã có. Chạy lại bước chuẩn bị không đòi tạo một bucket mới.",
+        "infrastructure/minio/init.sh",
+        "mc mb --ignore-existing",
+        "mb tạo bucket nếu còn thiếu. --ignore-existing xử lý trường hợp đã tồn tại, không bỏ qua mọi lỗi kết nối hoặc quyền.",
+        {
+          "mc admin policy create lakehouse lakehouse-polaris /tmp/lakehouse-polaris.json": "Đăng ký chính sách để bước cấp quyền có thể dùng tên chính sách này."
+        }
+      ],
+      [
+        "Phạm vi của policy",
+        "Chính sách cho Polaris giới hạn thao tác với đối tượng vào đường dẫn warehouse/ của bucket đã cấu hình. Phạm vi liệt kê cũng có điều kiện tiền tố.",
+        "infrastructure/minio/policies/lakehouse-polaris.json",
+        "__MINIO_BUCKET__/warehouse/*",
+        "warehouse/* chọn các key dưới tiền tố kho. Một key có tên backup/a.parquet nằm ngoài phạm vi của dòng này. Cần đọc cùng danh sách Action để biết phép thao tác.",
+        {}
+      ],
+      [
+        "Kết nối S3 từ Trino",
+        "Cấu hình catalog chỉ Trino đến dịch vụ minio trong mạng Compose để đọc các tệp mà metadata Iceberg tham chiếu.",
+        "infrastructure/trino/catalog/lakehouse.properties",
+        "s3.endpoint=",
+        "MinIO được gọi bằng tên dịch vụ trong mạng nội bộ. Địa chỉ của giao diện quản trị không thay thế endpoint S3.",
+        {
+          "fs.s3.enabled=true": "Bật hệ thống tệp S3 trong connector.",
+          "s3.path-style-access=true": "Đặt tên bucket trong phần đường dẫn của yêu cầu tới endpoint."
+        }
+      ]
+    ],
+    "managed": "MinIO xử lý yêu cầu đọc và ghi đối tượng, kiểm tra quyền lưu trữ và phục vụ nội dung theo tên đối tượng.",
+    "limit": "Một danh sách tệp trong bucket có thể gồm cả tệp của phiên bản cũ. Đếm tệp trong kho không cho biết bảng đang có bao nhiêu dòng.",
+    "extension": "Đánh giá phương án sao lưu đồng bộ dữ liệu trong bucket và metadata của catalog rồi thử khôi phục trong môi trường riêng.",
+    "related": [
+      "iceberg",
+      "polaris",
+      "compose"
+    ],
+    "concepts": [
+      [
+        "Một tệp được lưu như thế nào?",
+        "Khi tải tệp lên, chương trình gửi nội dung kèm tên để tìm lại về sau. Trong kho này, đơn vị được lưu như thế gọi là một đối tượng.",
+        "Object storage",
+        "Mỗi object gồm nội dung và thông tin mô tả. Chương trình gọi API để đọc theo tên thay vì mở một đường dẫn đĩa cục bộ."
+      ],
+      [
+        "Nếu hai tệp cùng tên thì sao?",
+        "Cần biết cả vùng chứa và tên đầy đủ. Chẳng hạn “đơn tháng 3” trong kho thử nghiệm và “đơn tháng 3” trong kho chính có thể là hai tệp khác nhau.",
+        "Bucket và key",
+        "Bucket là vùng chứa. Trong warehouse/orders/a.parquet, toàn bộ chuỗi là key. Dấu gạch chéo giúp nhóm theo tiền tố."
+      ],
+      [
+        "Các chương trình biết cách hỏi MinIO bằng cách nào?",
+        "Chúng cần địa chỉ của kho và cách gửi yêu cầu mà hai bên cùng hiểu. Đồ án dùng một quy ước phổ biến tên là S3 để gửi và nhận tệp.",
+        "Endpoint và S3",
+        "Endpoint chỉ dịch vụ nhận yêu cầu. S3 là giao thức mà các thành phần dùng để liệt kê, đọc hoặc ghi object."
+      ],
+      [
+        "Biết tên tệp là đọc được sao?",
+        "Kho còn kiểm tra người yêu cầu được phép làm gì ở vị trí đó. Quyền xem danh sách tên tệp và quyền đọc nội dung từng tệp có thể được cấp riêng.",
+        "Policy",
+        "Một quy tắc nêu hành động được phép và tài nguyên áp dụng. Liệt kê bucket và đọc nội dung một object là hai hành động khác nhau."
+      ]
+    ],
+    "mechanism": "Khi đọc bảng, engine tìm danh sách tệp qua metadata Iceberg. Máy khách gửi yêu cầu S3 cho các key cần đọc. MinIO kiểm tra quyền rồi trả byte của object. MinIO không tự quyết định dòng nào là đơn mới nhất hay doanh thu nào được phép xuất hiện trên báo cáo.",
+    "flow": [
+      "Docker Compose khởi động kho tệp MinIO",
+      "Công cụ quản trị mc tạo vùng chứa tệp nếu chưa có",
+      "Chương trình khởi tạo thiết lập phạm vi được đọc và ghi",
+      "Khi ghi bảng, Iceberg ghi lại những tệp nào thuộc phiên bản vừa tạo",
+      "Khi có yêu cầu báo cáo, Trino lấy các tệp cần đọc từ MinIO"
+    ],
+    "simulation": {
+      "title": "Hai object có tương ứng hai đơn không?",
+      "rows": [
+        [
+          "Lần ghi đầu",
+          "Tệp a chứa đơn 1 và 2",
+          "Snapshot A dẫn tới a."
+        ],
+        [
+          "Thay dữ liệu",
+          "Tệp b chứa phiên bản mới của cả hai đơn",
+          "Snapshot B chỉ dẫn tới b trong ví dụ này."
+        ],
+        [
+          "Liệt kê bucket",
+          "Có thể vẫn thấy cả a và b",
+          "Đọc cả hai sẽ đếm thành bốn dòng."
+        ],
+        [
+          "Đọc đúng snapshot B",
+          "Engine chọn b",
+          "Kết quả có hai dòng."
+        ]
+      ],
+      "result": "Vẫn phải giữ a nếu còn cần snapshot A. Không xóa thủ công chỉ vì thấy dữ liệu dường như trùng."
+    },
+    "choices": [
+      [
+        "Kho object dùng chung",
+        "Các dịch vụ truy cập cùng tệp qua tên và API thống nhất.",
+        "Cần cấu hình mạng, quyền và vòng đời tệp."
+      ],
+      [
+        "Đĩa riêng trong container",
+        "Dễ thử với một tiến trình.",
+        "Dịch vụ khác không tự nhìn thấy đường dẫn đó và dữ liệu có thể mất khi thay container."
+      ]
+    ]
+  },
+  "dbt": {
+    "name": "dbt",
+    "group": "Tính toán và lập báo cáo",
+    "purpose": "Tạo và kiểm tra các bảng báo cáo",
+    "role": "dbt giúp nhóm làm dữ liệu viết và sắp xếp các bước biến những bảng ghi chép bán hàng thành bảng có thể dùng để báo cáo. Nhóm cũng khai báo các phép kiểm tra số liệu ở đây.",
+    "why": "Vì sao hôm nay phải tính lại một đơn đã bán từ tháng trước?",
+    "story": [
+      "Khách mua áo tháng trước và hôm nay được hoàn 30.000 đồng. Thông tin hoàn tiền được ghi ở sổ thanh toán, còn dòng đơn hàng cũ vẫn như trước.",
+      "Trong dbt, nhóm viết quy tắc lần từ khoản hoàn tới lần thanh toán, rồi tới mã đơn. Quy tắc này giúp tìm đúng đơn cần tính lại và kiểm tra kết quả.",
+      "Bảng tổng hợp của đơn ghi nhận thêm 30.000 đồng đã hoàn. Cách tính đã viết có thể dùng lại cho các đợt sau, kể cả khi không ai sửa dòng đơn gốc."
+    ],
+    "uses": [
+      [
+        "Chọn cách dựng bảng · Materialization",
+        "Cấu hình chung của thư mục oltp là table. Riêng fact_order ghi đè thành incremental và dùng order_id làm khóa. Tham số merge chỉ có tác dụng khi mô hình thực sự chạy tăng dần.",
+        "dbt/models/oltp/fact_order.sql",
+        "config(materialized=",
+        "materialized chọn cách ghi. unique_key xác định dòng cần khớp, còn month(order_date) là cách chia dữ liệu theo tháng. Chúng giải quyết hai việc riêng.",
+        {
+          "{% if is_incremental() %}": "Chỉ sinh phần SQL tìm thay đổi khi điều kiện incremental được thỏa."
+        }
+      ],
+      [
+        "Tìm đơn thay đổi · ref và watermark",
+        "Tập changed gom khóa từ nhiều nguồn. Khoản hoàn mới được nối qua thanh toán để tìm lại cả đơn cũ dù dòng orders không vừa thay đổi.",
+        "dbt/models/oltp/fact_order.sql",
+        "WHERE r._ingested_at >",
+        "So mốc nạp của khoản hoàn với watermark để tìm khoản mới vào hệ thống, dù đơn đã tạo từ lâu.",
+        {
+          "SELECT p.order_id": "Theo quan hệ từ khoản hoàn qua thanh toán, lấy order_id của đơn phải tính lại."
+        }
+      ],
+      [
+        "Kiểm tra dữ liệu bằng SQL",
+        "Phép đối chiếu tồn kho trả về các dòng mà tổng biến động lệch số dư. Một phía bị thiếu cũng có thể tạo ra vi phạm.",
+        "dbt/tests/oltp/inventory_matches_ledger.sql",
+        "WHERE l.balance",
+        "IS DISTINCT FROM phát hiện lệch cả khi một số dư là NULL và bên kia là số. Hai số bằng nhau không tạo vi phạm.",
+        {
+          "FULL JOIN latest f": "FULL JOIN giữ được khóa chỉ xuất hiện ở một bên để đối chiếu."
+        }
+      ],
+      [
+        "Chặn công bố khi kiểm tra lỗi",
+        "Airflow nối các mô hình Gold tới bước kiểm tra liên bảng, rồi mới gọi macro publish_gold khi kiểm tra thành công.",
+        "tasks.dbt.gold_task_group",
+        "checks >> publish",
+        "Các tác vụ dựng model phải qua checks rồi mới tới publish. Dòng này thuộc DAG, còn quy tắc phát hiện sai lệch nằm trong các test dbt.",
+        {}
+      ]
+    ],
+    "managed": "dbt phân tích ref để nhận ra quan hệ phụ thuộc, biên dịch mẫu Jinja thành SQL và dùng adapter chuyển lệnh tới Trino.",
+    "limit": "Một lần kiểm tra thành công chỉ xác nhận những điều kiện đã viết. Nếu cả hai mart cùng bỏ sót một nguồn thì chúng vẫn có thể khớp nhau.",
+    "extension": "So kết quả dựng lại toàn bộ với bản tăng dần trên cùng bộ dữ liệu có đơn được hoàn ở kỳ sau.",
+    "related": [
+      "jinja",
+      "sql",
+      "trino",
+      "airflow"
+    ],
+    "concepts": [
+      [
+        "Một bảng báo cáo được tạo ra từ đâu?",
+        "Nhóm viết công thức chỉ rõ cần bảng nào, ghép theo mã gì và cộng những khoản nào. dbt biết bảng nào phải chuẩn bị trước nhờ các chỗ tham chiếu đó.",
+        "Model và ref",
+        "Một model SQL mô tả tập kết quả. ref tìm quan hệ nguồn và cung cấp thông tin để dbt sắp thứ tự xây dựng."
+      ],
+      [
+        "Ngày nào cũng phải tính lại từ đầu sao?",
+        "Với bảng nhỏ, có thể dựng lại toàn bộ. Với bảng lớn, có thể chỉ tính các đơn bị ảnh hưởng rồi thay phần tương ứng của bảng cũ.",
+        "Materialization",
+        "table dựng lại bảng. incremental có thể cập nhật một phần sau lần dựng đầu. Cấu hình riêng của model có thể ghi đè cấu hình thư mục."
+      ],
+      [
+        "Làm sao biết cần tính lại đơn nào?",
+        "Ghi nhớ mốc đã xử lý và tìm các thay đổi mới hơn mốc ấy ở đơn, hàng trong đơn, khoản hoàn và các nguồn liên quan. Sau đó gom mã đơn cần xét.",
+        "Watermark và changed",
+        "Watermark là mốc để tìm dữ liệu mới nạp. changed gom khóa nghiệp vụ cần tính lại, kể cả khi thay đổi nằm ở bảng con."
+      ],
+      [
+        "Làm sao biết con số đáng tin?",
+        "Ví dụ, lấy tổng lượng nhập trừ lượng xuất rồi so với số tồn. Nếu lệch, phép kiểm trả về chỗ sai để bước điều phối có thể chặn việc công bố.",
+        "Test và gate",
+        "Test SQL trả các dòng vi phạm. Gate là bước dùng kết quả kiểm tra để quyết định cho phép công bố."
+      ]
+    ],
+    "mechanism": "dbt dựng câu SQL từ Jinja rồi giao cho Trino thực thi. Lần đầu cần tạo bảng từ toàn bộ tập đầu vào. Khi chạy tăng dần, model chọn những khóa cần tính lại, dựng lại giá trị cho các khóa ấy rồi chiến lược merge khớp khóa vào bảng hiện có. Chỉ cấu hình merge trên một model table không biến nó thành incremental.",
+    "flow": [
+      "Các bảng đơn hàng, thanh toán và hoàn tiền đã được làm sạch ở tầng Silver",
+      "dbt xác định các bảng cần dùng qua những lời gọi ref",
+      "Với lần cập nhật tăng dần, gom các mã đơn cần tính lại vào danh sách changed",
+      "Tính lại bảng giao dịch chi tiết (fact) và bảng tổng hợp theo nhu cầu báo cáo (mart)",
+      "Chạy các phép kiểm tra số liệu do nhóm khai báo",
+      "Khi kiểm tra đạt, Airflow cho phép thực hiện bước công bố"
+    ],
+    "simulation": {
+      "title": "Hoàn tiền hôm nay cho đơn tháng trước",
+      "rows": [
+        [
+          "Ban đầu",
+          "Đơn 7 có thanh toán 25, chưa hoàn tiền",
+          "Fact đã có một dòng cho đơn 7."
+        ],
+        [
+          "Nạp mới",
+          "Hoàn thành công 30.000 cho thanh toán 25",
+          "Dòng orders có thể không đổi."
+        ],
+        [
+          "Tìm khóa",
+          "Nối refunds với payments qua 25",
+          "changed chứa order_id 7."
+        ],
+        [
+          "Dựng lại",
+          "Giả sử đây là khoản hoàn hợp lệ duy nhất",
+          "Fact đơn 7 có refunded_vnd = 30.000, vẫn một dòng."
+        ]
+      ],
+      "result": "Nếu chỉ lấy orders mới, khoản hoàn này sẽ bị bỏ sót. Ngày ghi vào mart còn phụ thuộc quy tắc ngày nghiệp vụ."
+    },
+    "choices": [
+      [
+        "Incremental theo khóa bị tác động",
+        "Thu hẹp tập cần tính khi lịch sử dài và thay đổi ít.",
+        "Phải liệt kê đầy đủ nguồn làm thay đổi kết quả và quản lý mốc."
+      ],
+      [
+        "Dựng lại bảng mỗi kỳ",
+        "Dễ kiểm tra lại toàn bộ lịch sử.",
+        "Lặp lại phép tính trên cả các đơn giữ nguyên."
+      ]
+    ]
+  },
+  "trino": {
+    "name": "Trino",
+    "group": "Tính toán và lập báo cáo",
+    "purpose": "Đọc dữ liệu và thực hiện phép tính",
+    "role": "Trino là phần mềm nhận câu hỏi viết bằng ngôn ngữ SQL, tìm dữ liệu trong kho rồi tính câu trả lời. Cả chương trình dựng bảng lẫn trang báo cáo của đồ án đều nhờ Trino làm việc này.",
+    "why": "Quản lý chọn một ngày trên báo cáo. Ai cộng tiền của hàng nghìn đơn để hiện ra một con số?",
+    "story": [
+      "Giả sử doanh thu của ngày cần xem nằm trong hai nhóm dữ liệu. Nhóm đầu có 100.000 và 50.000 đồng. Nhóm sau có 70.000 đồng cùng ngày và 40.000 đồng của hôm khác.",
+      "Trang báo cáo gửi yêu cầu tính tổng theo ngày. Trino tìm dữ liệu của bảng, bỏ dòng 40.000 đồng ngoài ngày đã chọn rồi cộng ba khoản còn lại.",
+      "Trino trả về 220.000 đồng. Trang báo cáo có thể hiện con số hoặc vẽ biểu đồ từ kết quả ấy."
+    ],
+    "uses": [
+      [
+        "Connector Iceberg và catalog REST",
+        "Catalog lakehouse dùng connector Iceberg, kết nối Polaris để tìm bảng, sau đó dùng S3 để đọc dữ liệu từ MinIO.",
+        "infrastructure/trino/catalog/lakehouse.properties",
+        "iceberg.catalog.type=rest",
+        "rest cho connector biết nơi tra cấu trúc bảng qua dịch vụ catalog. Việc đọc byte dữ liệu còn dùng cấu hình S3 riêng.",
+        {
+          "connector.name=iceberg": "Chọn connector hiểu định dạng bảng Iceberg.",
+          "iceberg.security=READ_ONLY": "Catalog phục vụ đọc đặt READ_ONLY để hạn chế thao tác ghi.",
+          "iceberg.rest-catalog.uri=http://polaris:8181/api/catalog": "Trỏ dịch vụ metadata về Polaris."
+        }
+      ],
+      [
+        "Phân biệt quyền đọc và ghi",
+        "Quy tắc Trino cho dbt_writer làm việc trên lakehouse_etl. Tài khoản SQL Lab bị giới hạn vào các view BI được chỉ định.",
+        "infrastructure/trino/access-rules.json",
+        "bi_mart_(orders|sales)_daily",
+        "Mẫu tên bảng chỉ khớp hai view theo ngày cho tài khoản SQL Lab và hành động ở đây là SELECT. Cần xem cả quyền catalog và các quy tắc còn lại.",
+        {
+          "{\"user\": \"(analytics_reader|dbt_writer)\", \"catalog\": \"(lakehouse|system)\", \"privileges\": [\"SELECT\"]},": "Tài khoản chạy analytics và dbt được mô tả bằng quy tắc riêng."
+        }
+      ],
+      [
+        "Bảo trì bảng qua SQL",
+        "Tác vụ Python dựng câu ALTER TABLE và gửi qua con trỏ Trino cho từng bảng. Nếu truy vấn lỗi, mã nhận diện truy vấn giúp tra cứu nguyên nhân.",
+        "lakehouse.utils.maintenance.maintain_tables",
+        "cursor.execute(statement(",
+        "statement chọn câu lệnh bảo trì theo action, execute chuyển câu lệnh qua kết nối tới Trino.",
+        {
+          "snapshot = current_snapshot(cursor, table)": "Trước optimize, lấy mã snapshot hiện tại để có điểm đối chiếu.",
+          "except trino.exceptions.TrinoQueryError as error:": "Lỗi do truy vấn được bắt riêng để hỗ trợ truy ngược."
+        }
+      ]
+    ],
+    "managed": "Trino lập kế hoạch truy vấn, phân công xử lý và gọi connector. Trong cấu hình hiện tại, máy điều phối cũng tham gia thực thi.",
+    "limit": "Cấu hình cho phép chạy trên máy điều phối. Chỉ từ mã nguồn chưa thể kết luận truy vấn đã chạy phân tán trên nhiều máy hay đọc ít tệp hơn.",
+    "extension": "Dùng EXPLAIN ANALYZE để so lượng dữ liệu đọc khi có và không có điều kiện lọc ngày phù hợp phân vùng.",
+    "related": [
+      "iceberg",
+      "dbt",
+      "superset",
+      "polaris"
+    ],
+    "concepts": [
+      [
+        "Khi có nhiều bảng cùng tên thì tìm thế nào?",
+        "Tương tự tìm cuốn sổ theo tòa nhà, phòng và tên sổ, câu lệnh có thể chỉ rõ nguồn dữ liệu, nhóm bảng và tên bảng cần dùng.",
+        "Catalog, schema và table",
+        "Trong lakehouse.gold.bi_mart_sales_daily, ba phần lần lượt chọn cấu hình nguồn, vùng dữ liệu và quan hệ cần truy vấn."
+      ],
+      [
+        "Trino đọc được những loại kho khác nhau bằng cách nào?",
+        "Mỗi loại nguồn cần một phần mềm kết nối hiểu cách tìm và đọc dữ liệu của nguồn đó. Trong đồ án có bộ kết nối dành cho bảng Iceberg.",
+        "Connector",
+        "Cầu nối giữa engine SQL và nguồn. Connector Iceberg hiểu cách tìm bảng, đọc metadata và chọn tệp."
+      ],
+      [
+        "Ai chia việc và ai tính?",
+        "Một phần của Trino lập kế hoạch, chia việc rồi gom kết quả. Phần còn lại thực hiện việc được giao. Cả hai vai trò có thể cùng chạy trên một máy.",
+        "Coordinator và worker",
+        "Coordinator lập kế hoạch, phân công và gom kết quả. Worker xử lý phần được giao. Một máy có thể kiêm nhiều vai trò."
+      ],
+      [
+        "Vì sao có thể chia nhỏ phép tính?",
+        "Muốn cộng tiền cả chuỗi, ta có thể cộng từng cửa hàng trước rồi cộng các tổng nhỏ lại. Trino cũng có thể chia một truy vấn lớn thành nhiều phần để xử lý.",
+        "Stage, task và split",
+        "Stage là một phần kế hoạch. Task thực thi phần đó trên một nút. Split là đơn vị công việc đọc mà connector cung cấp."
+      ]
+    ],
+    "mechanism": "Với tổng doanh thu theo ngày, engine có thể đọc riêng các cột cần thiết, tính tổng cục bộ rồi gộp theo ngày. Điều kiện lọc có thể được đẩy xuống connector hoặc dùng để loại tệp nhờ metadata. Mức giảm thực tế phụ thuộc kế hoạch, phân vùng và dữ liệu. Cần xem EXPLAIN và thống kê chạy để kết luận.",
+    "flow": [
+      "Người quản lý mở biểu đồ, Superset gửi yêu cầu tính số liệu bằng SQL",
+      "Trino kiểm tra quyền của tài khoản gửi yêu cầu",
+      "Bộ kết nối của Trino hỏi Polaris về bảng cần đọc",
+      "Trino lấy các tệp liên quan từ kho MinIO",
+      "Lọc và gộp các dòng theo yêu cầu, chẳng hạn cộng doanh thu theo ngày",
+      "Trả kết quả cho Superset vẽ biểu đồ"
+    ],
+    "simulation": {
+      "title": "Tổng doanh thu từ hai phần đọc",
+      "rows": [
+        [
+          "Yêu cầu",
+          "Chỉ lấy ngày D",
+          "Kế hoạch xác định các cột và tệp có thể liên quan."
+        ],
+        [
+          "Phần A",
+          "Hai dòng thuộc D có giá trị 100 và 50",
+          "Tổng bộ phận là 150."
+        ],
+        [
+          "Phần B",
+          "Một dòng ngày D là 70, một dòng ngày khác là 40",
+          "Sau lọc chỉ còn 70."
+        ],
+        [
+          "Gộp",
+          "150 + 70",
+          "Trả 220 cho ngày D."
+        ]
+      ],
+      "result": "Đây là cách hiểu phép cộng phân đoạn. Hai phần đọc không chứng minh có hai máy worker đang chạy."
+    },
+    "choices": [
+      [
+        "Trino dùng chung kho Iceberg",
+        "dbt và báo cáo có thể dùng SQL trên cùng bảng với quyền khác nhau.",
+        "Phụ thuộc kết nối tới catalog, kho tệp và tài nguyên chạy truy vấn."
+      ],
+      [
+        "Chép dữ liệu sang một cơ sở báo cáo riêng",
+        "Có thể tối ưu riêng tải phục vụ người dùng.",
+        "Phải vận hành thêm lần đồng bộ và kiểm tra độ trễ."
+      ]
+    ]
+  },
+  "sql": {
+    "name": "SQL",
+    "group": "Tính toán và lập báo cáo",
+    "purpose": "Viết câu hỏi cho dữ liệu",
+    "role": "SQL là ngôn ngữ dùng để yêu cầu máy tìm, ghép và tính dữ liệu trong các bảng. Người viết nêu điều muốn biết, còn phần mềm như Trino hoặc PostgreSQL thực hiện câu lệnh.",
+    "why": "Một hóa đơn có ba món. Làm sao đếm số đơn mà không đếm nhầm thành ba?",
+    "story": [
+      "Trong bảng chi tiết, áo, quần và mũ nằm ở ba dòng riêng. Cả ba dòng đều mang mã đơn 15.",
+      "Người viết dùng SQL để yêu cầu đếm các mã đơn khác nhau. Nếu cần tính tiền hàng, họ yêu cầu cộng số tiền của ba dòng thay vì đếm mã.",
+      "Báo cáo có thể cho biết cùng lúc cửa hàng nhận một đơn và bán ba món. Hai con số trả lời hai câu hỏi khác nhau."
+    ],
+    "uses": [
+      [
+        "Hàm cửa sổ · Phân bổ giảm giá",
+        "SUM OVER cộng dồn thành tiền trong từng đơn theo thứ tự dòng hàng. Hai mốc cộng dồn liên tiếp xác định phần giảm dành cho dòng hiện tại.",
+        "dbt/models/oltp/fact_order_item.sql",
+        "ROWS UNBOUNDED PRECEDING",
+        "PARTITION BY đặt lại phép cộng khi sang đơn khác. ORDER BY cố định thứ tự. ROWS UNBOUNDED PRECEDING cộng từ dòng đầu tới dòng hiện tại.",
+        {
+          "sum(CASE WHEN NOT _is_deleted THEN line_total_vnd ELSE 0 END) OVER (PARTITION BY order_id) AS order_lines_vnd,": "Tổng cả đơn làm mẫu số. Dòng xóa đóng góp 0.",
+          "{{ floor_allocate('least(o.discount_vnd, r.order_lines_vnd)', 'r.running_vnd', 'r.order_lines_vnd') }}": "Tính mức giảm lũy kế ở cuối dòng, chặn giảm giá vượt tiền hàng.",
+          "- {{ floor_allocate('least(o.discount_vnd, r.order_lines_vnd)', 'r.running_vnd - CASE WHEN NOT r._is_deleted THEN r.line_total_vnd ELSE 0 END', 'r.order_lines_vnd') }}": "Trừ phần lũy kế ngay trước dòng để lấy đúng phần của dòng này."
+        }
+      ],
+      [
+        "UNION ALL và GROUP BY · Ngày ghi nhận",
+        "Mart gom các sự kiện bán, hoàn tiền và điều chỉnh giá vốn. Một đơn bán tháng 3 được hoàn tháng 4 làm giảm doanh thu ở tháng 4.",
+        "dbt/models/oltp/mart_sales_daily.sql",
+        "AS net_revenue_vnd",
+        "Số tiền trên sự kiện đã mang ngày nghiệp vụ. Cộng tiền gộp rồi trừ giảm và hoàn, nên một ngày chỉ có hoàn có thể âm.",
+        {
+          "sum(e.gross_revenue_vnd - e.discount_vnd - e.refund_vnd - e.cogs_vnd + e.returned_cogs_vnd) AS gross_profit_vnd": "Lợi nhuận gộp còn trừ giá vốn và cộng lại phần giá vốn hàng trả."
+        }
+      ],
+      [
+        "FULL JOIN và so sánh NULL",
+        "Giữ cả dòng chỉ xuất hiện một phía khi đối chiếu tồn kho. IS NOT DISTINCT FROM cho phép hai khóa cửa hàng cùng trống khớp nhau ở kho trung tâm.",
+        "dbt/tests/oltp/inventory_matches_ledger.sql",
+        "IS NOT DISTINCT FROM",
+        "So loại vị trí và biến thể, cho phép hai store_key NULL của kho trung tâm khớp nhau.",
+        {
+          "FULL JOIN latest f": "Giữ cả khóa xuất hiện riêng trong sổ hoặc riêng trong số dư.",
+          "WHERE l.balance IS DISTINCT FROM f.closing_qty": "So sánh NULL với một số vẫn phát hiện chênh lệch."
+        }
+      ]
+    ],
+    "managed": "Bộ máy SQL chọn cách quét, nối và tổng hợp. Người viết xác định khóa, điều kiện và mức chi tiết của kết quả.",
+    "limit": "Nếu hai phía đều có nhiều dòng cùng khóa, phép nối có thể nhân bản số tiền. Cần kiểm tra tính duy nhất ở mức muốn tính.",
+    "extension": "Thử một đơn ba dòng hàng có số giảm giá không chia hết và kiểm tra tổng phân bổ có khớp đến từng đồng.",
+    "related": [
+      "dbt",
+      "jinja",
+      "trino"
+    ],
+    "concepts": [
+      [
+        "Điều gì cần biết trước khi cộng tiền?",
+        "Phải biết mỗi dòng đại diện cho gì. Nếu tổng tiền của cả đơn được lặp trên ba dòng hàng, cộng cột đó sẽ làm doanh thu cao gấp ba.",
+        "Mức chi tiết",
+        "Trước khi nối, xác định một dòng đại diện cho đơn, dòng hàng hay sự kiện. Một đơn có hai hàng và ba khoản thanh toán có thể thành sáu dòng nếu nối trực tiếp cả hai phía."
+      ],
+      [
+        "Có thể cộng mà vẫn xem từng món không?",
+        "Có. Chẳng hạn sau món đầu tổng tạm là 100.000 đồng, sau món thứ hai là 150.000 đồng. Mỗi dòng vẫn giữ được tên món và tổng tới thời điểm đó.",
+        "Hàm cửa sổ",
+        "OVER tính trên một nhóm nhưng giữ từng dòng chi tiết. GROUP BY thu nhiều dòng thành một kết quả của nhóm."
+      ],
+      [
+        "Hai khoản tiền bằng nhau có phải trùng không?",
+        "Hai khách cùng được hoàn 50.000 đồng là hai sự kiện riêng. Khi xếp hai danh sách sự kiện nối nhau, đôi khi cần giữ cả hai dòng dù số tiền giống hệt.",
+        "UNION ALL",
+        "Xếp chồng các sự kiện, giữ cả hai khoản khác nhau dù số tiền bằng nhau. Các nhánh cần thống nhất ý nghĩa cột."
+      ],
+      [
+        "Gặp một ô trống thì phải hiểu sao?",
+        "Ô trống có thể là chưa biết hoặc không áp dụng. Kho trung tâm không có mã cửa hàng, nên lúc so hai sổ phải quy định rõ cách ghép các dòng cùng thiếu mã này.",
+        "NULL",
+        "So sánh thông thường với NULL có thể cho kết quả chưa biết. IS DISTINCT FROM coi hai giá trị trống là không khác nhau."
+      ]
+    ],
+    "mechanism": "Để chia giảm giá D theo tỷ trọng từng dòng, gọi Sᵢ là tổng tiền đến dòng i và T là tổng tiền đủ điều kiện. Với T dương, tính Aᵢ = floor(D × Sᵢ / T). Dòng i nhận Aᵢ − Aᵢ₋₁. Khi cộng lại, các mốc giữa triệt tiêu, chỉ còn A cuối bằng D nếu D là số nguyên đã giới hạn theo T.",
+    "flow": [
+      "Lấy các dòng hàng chưa bị đánh dấu xóa",
+      "Cộng dồn tiền theo thứ tự món trong từng đơn",
+      "Tính phần giảm giá của mỗi món dựa trên tổng tiền trước và sau khi thêm món đó",
+      "Ghi nhận các khoản bán và hoàn theo đúng ngày phát sinh",
+      "Cộng các khoản cùng ngày để tính doanh thu thuần"
+    ],
+    "simulation": {
+      "title": "Chia 10 đồng giảm giá cho ba dòng bằng nhau",
+      "rows": [
+        [
+          "Dòng 1",
+          "floor(10 × 1/3) = 3",
+          "Nhận 3 − 0 = 3 đồng."
+        ],
+        [
+          "Dòng 2",
+          "floor(10 × 2/3) = 6",
+          "Nhận 6 − 3 = 3 đồng."
+        ],
+        [
+          "Dòng 3",
+          "floor(10 × 3/3) = 10",
+          "Nhận 10 − 6 = 4 đồng."
+        ]
+      ],
+      "result": "Tổng là 10 đồng. Nếu làm tròn xuống riêng từng dòng thì chỉ phân bổ được 9 đồng."
+    },
+    "choices": [
+      [
+        "Hiệu hai mức lũy kế",
+        "Phân đủ số tiền nguyên và cho kết quả lặp lại với thứ tự cố định.",
+        "Cần sắp thứ tự trong từng đơn và quy tắc cho tổng bằng 0."
+      ],
+      [
+        "Làm tròn riêng từng dòng",
+        "Công thức ngắn hơn.",
+        "Phần lẻ tích lũy có thể làm số tiền trên fact lệch số tiền gốc."
+      ]
+    ]
+  },
+  "jinja": {
+    "name": "Jinja",
+    "group": "Tính toán và lập báo cáo",
+    "purpose": "Viết một mẫu để dùng cho nhiều bảng",
+    "role": "Jinja là công cụ tạo văn bản theo mẫu. Đồ án dùng nó để viết một lần những phần câu lệnh tính dữ liệu giống nhau, rồi điền tên bảng hoặc tên cột tùy trường hợp.",
+    "why": "Nếu mười báo cáo đều cần bỏ dòng đã xóa thì phải viết cùng điều kiện mười lần sao?",
+    "story": [
+      "Một dòng hàng bị nhập nhầm đã được đánh dấu xóa nhưng vẫn còn trong sổ để tra cứu. Bảng tính tiền và nhiều bảng báo cáo khác đều cần loại những dòng như vậy.",
+      "Nhóm viết một mẫu có chỗ trống cho tên bảng. Khi dùng cho bảng đơn, Jinja điền tên bảng đơn. Khi dùng cho bảng hàng, nó điền tên bảng hàng.",
+      "Mỗi nơi nhận được câu lệnh riêng với cùng quy tắc. Trino chạy câu lệnh đã điền xong để lấy số liệu."
+    ],
+    "uses": [
+      [
+        "Macro dùng lại · live",
+        "Nhận tên mô hình, dùng ref để tìm bảng và loại dòng đã xóa mềm. Người viết mart gọi macro thay vì chép điều kiện ở từng chỗ.",
+        "macro.live",
+        "WHERE NOT _is_deleted",
+        "ref(model) giải tên bảng theo môi trường. Truy vấn con chỉ giữ dòng chưa xóa.",
+        {
+          "{% macro live(model) -%}": "Tham số model nhận tên nguồn để nhiều mart dùng lại quy tắc."
+        }
+      ],
+      [
+        "Rẽ nhánh lúc biên dịch",
+        "Khi chạy tăng dần, in_changed tạo điều kiện chỉ lấy khóa trong tập changed. Khi dựng toàn bộ, macro trả về điều kiện đúng.",
+        "macro.in_changed",
+        "if is_incremental()",
+        "is_incremental chọn đoạn SQL lúc dựng model. Trino chỉ nhận nhánh được sinh ra.",
+        {
+          "{% macro in_changed(column) -%}": "Truyền tên cột làm tham số giúp cùng macro lọc được khóa ở nhiều quan hệ."
+        }
+      ],
+      [
+        "Chuẩn hóa ngày nghiệp vụ",
+        "vn_date sinh SQL đổi múi giờ trước khi lấy ngày. Ví dụ, 18h UTC đã là 1h sáng hôm sau tại Việt Nam.",
+        "macro.vn_date",
+        "at_timezone(",
+        "at_timezone đổi cách biểu diễn thời điểm sang giờ Việt Nam trước khi CAST lấy ngày. Đảo thứ tự có thể làm sự kiện buổi tối UTC rơi vào ngày hôm trước.",
+        {
+          "{% macro vn_date(column) -%}": "Tham số column là biểu thức thời gian cần chuyển đổi."
+        }
+      ],
+      [
+        "Vòng lặp tạo view",
+        "Macro công bố duyệt các nút của dự án dbt, chọn mart và một số đầu vào Gold rồi tạo view theo cùng mẫu.",
+        "macro.publish_gold",
+        "for node in graph.nodes",
+        "Duyệt danh sách theo alias để sinh các view theo thứ tự xác định.",
+        {
+          "{% if node.resource_type == 'model' and 'oltp' in node.tags": "Giới hạn vào model có tag oltp.",
+          "and (node.alias.startswith('mart_') or node.alias in gold_inputs) %}": "Chọn các mart và những bảng đầu vào được BI dùng trực tiếp.",
+          "{% set relation = gold ~ '.' ~ node.alias %}": "Ghép vùng Gold với tên thực của model."
+        }
+      ]
+    ],
+    "managed": "Jinja thay biểu thức và xử lý vòng lặp khi dựng mẫu. Các hàm ref, is_incremental và run_query do môi trường dbt cung cấp.",
+    "limit": "Lỗi trong macro dùng chung có thể ảnh hưởng nhiều mô hình. Đọc riêng mẫu chưa đủ để biết câu SQL thực tế của một kỳ.",
+    "extension": "Đặt hai bản SQL đã biên dịch của cùng mô hình cạnh nhau, một lần chạy tăng dần và một lần dựng lại toàn bộ.",
+    "related": [
+      "dbt",
+      "sql",
+      "iceberg"
+    ],
+    "concepts": [
+      [
+        "Mẫu khác câu lệnh hoàn chỉnh ở đâu?",
+        "Giống giấy mời có chỗ trống cho tên khách, mẫu mô tả phần giống nhau. Sau khi điền tên cụ thể, ta mới có bản gửi cho từng người.",
+        "Mẫu và kết quả",
+        "Jinja thay các phần động trong văn bản trước khi SQL được gửi đi. Đọc mẫu và đọc SQL đã sinh là hai bước khác nhau."
+      ],
+      [
+        "Mẫu có thể tự chọn nội dung không?",
+        "Có thể yêu cầu thêm điều kiện chỉ lấy đơn thay đổi khi cập nhật hằng ngày, còn lần đầu thì bỏ điều kiện ấy để lấy đủ lịch sử.",
+        "Biểu thức và điều khiển",
+        "{{ ... }} chèn kết quả vào văn bản. {% ... %} điều khiển nhánh, vòng lặp hoặc gán biến."
+      ],
+      [
+        "Dùng lại một quy tắc như thế nào?",
+        "Đặt tên cho đoạn mẫu, chẳng hạn quy tắc đổi thời gian sang ngày Việt Nam. Các bảng khác gọi tên quy tắc và đưa vào cột thời gian của mình.",
+        "Macro",
+        "Một đoạn mẫu có tên và tham số dùng chung giữa nhiều model. Đối số có thể là tên model hoặc biểu thức SQL."
+      ],
+      [
+        "Ai cung cấp tên bảng thật?",
+        "Trong đồ án, dbt biết các bảng của dự án và cung cấp thông tin để Jinja điền tên thích hợp khi chuẩn bị câu lệnh.",
+        "Ngữ cảnh dbt",
+        "ref, graph và is_incremental do dbt cung cấp. Không phải mọi chương trình dùng Jinja đều có các biến này."
+      ]
+    ],
+    "mechanism": "Khi biên dịch model, dbt thay lời gọi macro bằng đoạn SQL phù hợp với lần chạy. Trino sau đó đánh giá biểu thức trên từng dòng. Riêng macro chạy lệnh như publish_gold còn dùng run_query để gửi truy vấn trong lúc thực thi macro, nên cần phân biệt phần sinh chữ với phần tác động tới kho.",
+    "flow": [
+      "Người viết báo cáo gọi một đoạn mẫu có tên (macro), chẳng hạn mẫu lấy ngày Việt Nam",
+      "dbt cung cấp tên bảng, cột và thông tin về lần chạy",
+      "Jinja điền giá trị vào mẫu và giữ phần phù hợp với lần chạy",
+      "Kết quả là câu lệnh SQL đã có tên cột và cách tính cụ thể",
+      "Trino thực hiện câu lệnh đó trên dữ liệu bán hàng"
+    ],
+    "simulation": {
+      "title": "Cùng lời gọi in_changed với hai chế độ dựng",
+      "rows": [
+        [
+          "Đầu vào",
+          "WHERE {{ in_changed('order_id') }}",
+          "Tên cột được truyền vào mẫu."
+        ],
+        [
+          "Dựng toàn bộ",
+          "Điều kiện incremental sai",
+          "Sinh WHERE true, không cần bảng tạm changed."
+        ],
+        [
+          "Dựng tăng dần",
+          "Điều kiện incremental đúng",
+          "Sinh WHERE order_id IN (SELECT key FROM changed)."
+        ],
+        [
+          "Dữ liệu",
+          "Các đơn 1, 2, 3 và changed chỉ có 2",
+          "Nhánh tăng dần giữ đơn 2 trước các lọc khác."
+        ]
+      ],
+      "result": "Hai câu SQL trên là minh họa kết quả rút gọn. Muốn xác nhận lần chạy cụ thể cần xem SQL đã biên dịch."
+    },
+    "choices": [
+      [
+        "Dùng macro chung",
+        "Một quy tắc giờ Việt Nam hoặc xóa mềm được áp dụng nhất quán.",
+        "Đổi macro cần xem lại mọi nơi gọi."
+      ],
+      [
+        "Viết điều kiện trong từng model",
+        "Nhìn thấy toàn bộ SQL tại chỗ.",
+        "Dễ quên lọc dòng xóa hoặc chọn lệch múi giờ giữa hai mart."
+      ]
+    ]
+  },
+  "airflow": {
+    "name": "Apache Airflow",
+    "group": "Sắp lịch công việc",
+    "purpose": "Hẹn giờ và sắp thứ tự công việc",
+    "role": "Airflow là phần mềm giúp các công việc tự chạy theo lịch và đúng thứ tự. Trong đồ án, nó theo dõi việc lấy dữ liệu, chuẩn bị bảng và kiểm tra kết quả trước khi báo cáo được cập nhật.",
+    "why": "Đơn hàng hôm qua đã về đủ nhưng danh sách sản phẩm mới chưa xong. Có nên tính báo cáo ngay?",
+    "story": [
+      "Lúc 3 giờ sáng, hệ thống bắt đầu đợt xử lý theo lịch. Đơn hàng đã có mã áo mới, nhưng bảng danh mục chưa có tên và loại của mẫu áo ấy.",
+      "Airflow cho các bước chuẩn bị đơn tiếp tục chạy. Đến bước lập báo cáo, nó đợi cả phần đơn hàng lẫn phần danh mục của cùng kỳ hoàn tất thành công.",
+      "Bước tính báo cáo chỉ được phép bắt đầu khi đã đủ điều kiện. Nếu danh mục gặp lỗi, người vận hành biết công việc nào đang chặn các bước sau."
+    ],
+    "uses": [
+      [
+        "Lịch và thử lại · Schedule, catchup, retry",
+        "DAG tăng dần có lịch 03:00 theo giờ Việt Nam, cho phép bắt kịp kỳ còn thiếu và giới hạn một lượt đang chạy. Mặc định tác vụ lỗi được thử lại hai lần, cách nhau hai phút.",
+        "dags.lakehouse_oltp_incremental_daily",
+        "default_args=",
+        "retries = 2 cho phép tối đa ba lần thực hiện gồm lần đầu và hai lần thử lại nếu task dùng mặc định. Khoảng chờ là hai phút.",
+        {
+          "schedule=\"0 3 * * *\",": "Cron đặt lịch 03 giờ hằng ngày, múi giờ được khai báo cùng start_date.",
+          "catchup=True,": "Cho phép tạo lượt theo các kỳ lịch bị thiếu.",
+          "max_active_runs=1,": "Giới hạn số DAG Run đang hoạt động của DAG này. Các task trong cùng lượt vẫn có thể chạy song song."
+        }
+      ],
+      [
+        "TaskGroup và Pool",
+        "Các tác vụ theo bảng được gom thành nhóm Staging, Bronze và Silver để dễ theo dõi. Pool giới hạn số tác vụ cùng dùng tài nguyên, ví dụ nhóm chạy dbt dùng DBT_POOL.",
+        "dags.lakehouse_oltp_incremental_daily",
+        "pool=DBT_POOL",
+        "Task dbt dùng chỗ trong DBT_POOL. Kích thước pool được quản lý riêng. Chỉ nhìn TaskGroup không thể suy ra số task chạy cùng lúc.",
+        {
+          "bash_command=dbt_command(\"build\", table.name),": "Mỗi bảng có lệnh dbt build tương ứng, nên có thể theo dõi lỗi tới bảng."
+        }
+      ],
+      [
+        "Chờ một DAG khác · ExternalTaskSensor",
+        "Sensor chờ DAG full_daily cùng kỳ thành công. Gold chỉ bắt đầu khi Silver và nhánh chờ đều thành công. Chế độ reschedule nhường chỗ chạy giữa các lần kiểm tra.",
+        "dags.lakehouse_oltp_incremental_daily",
+        "wait_full_daily = ExternalTaskSensor",
+        "ExternalTaskSensor biểu diễn nhánh chờ độc lập với chuỗi Staging, Bronze và Silver.",
+        {
+          "external_dag_id=\"lakehouse_oltp_full_daily\",": "Xác định chính xác DAG danh mục phải đợi.",
+          "external_task_id=None,": "Giá trị None nghĩa là xét trạng thái cả DAG thay vì một task cụ thể.",
+          "mode=\"reschedule\",": "reschedule trả chỗ chạy trong lúc đợi lượt kiểm tra sau.",
+          "poll_interval=60,": "Hai lần kiểm tra dự kiến cách nhau 60 giây.",
+          "timeout=6 * 3600,": "Mốc chờ được cấu hình là 6 giờ.",
+          "[silver, wait_full_daily] >> gold >> maintenance": "Gold cần cả Silver và nhánh chờ. Sau Gold mới chạy bảo trì."
+        }
+      ],
+      [
+        "Kích hoạt qua Asset",
+        "Tác vụ công bố phát tín hiệu OLTP_LOADED. DAG sync đăng ký tín hiệu này để kiểm tra cấu trúc và nhận diện dòng biến mất hay xuất hiện lại ở nguồn.",
+        "dags.lakehouse_oltp_sync",
+        "schedule=[oltp.OLTP_LOADED]",
+        "Asset được dùng như tín hiệu dữ liệu đã sẵn sàng cho DAG sync. Giá trị truyền ở đây là đối tượng lịch, dữ liệu thực vẫn ở kho.",
+        {
+          "catchup=False,": "DAG sync tắt catchup, khác với lịch incremental hằng ngày.",
+          "max_active_runs=1,": "Giới hạn một lượt sync hoạt động, không khóa tất cả DAG cùng hệ thống."
+        }
+      ]
+    ],
+    "managed": "Scheduler đánh giá lịch, quan hệ phụ thuộc, trạng thái và chỗ trống trong pool trước khi giao tác vụ cho môi trường thực thi.",
+    "limit": "Một tác vụ thành công có thể đã ghi dữ liệu trước khi tác vụ sau lỗi. Retry không tự hoàn tác những lần ghi đó. Cần kiểm tra tính an toàn khi chạy lại.",
+    "extension": "Tạo kịch bản thử nghiệm DAG danh mục đến trễ, theo dõi sensor và kiểm tra Gold có được chặn đúng kỳ không.",
+    "related": [
+      "dbt",
+      "pyiceberg",
+      "psycopg"
+    ],
+    "concepts": [
+      [
+        "Lịch làm việc và một lần làm khác nhau thế nào?",
+        "“Mỗi sáng lấy đơn rồi lập báo cáo” là kế hoạch. Lần chạy sáng thứ Hai và lần chạy sáng thứ Ba có kết quả riêng, nên có thể xem lại ngày nào gặp sự cố.",
+        "DAG và DAG Run",
+        "DAG là sơ đồ công việc có hướng và không tạo vòng. DAG Run là một lần chạy cụ thể. Cùng một task có trạng thái riêng cho từng lần chạy."
+      ],
+      [
+        "Chạy hôm nay có nhất thiết xử lý đơn hôm nay không?",
+        "Không. Ví dụ sáng thứ Ba mới tổng hợp đơn của thứ Hai. Nếu phải làm lại vào thứ Tư thì dữ liệu cần xử lý vẫn có thể là của thứ Hai.",
+        "Data interval và logical date",
+        "Khoảng dữ liệu mô tả kỳ cần xử lý. Ngày logic định danh lần chạy theo lịch. Thời điểm task thực sự bắt đầu có thể muộn hơn nhiều."
+      ],
+      [
+        "Ai quyết định khi nào được bắt đầu?",
+        "Một bộ phận theo dõi lịch và kết quả các việc trước. Khi đủ điều kiện, bộ phận phụ trách thực thi chuyển việc tới nơi có thể chạy chương trình.",
+        "Scheduler và executor",
+        "Scheduler xét các điều kiện để task đủ quyền chạy. Executor đưa task tới nơi thực thi. Một task đã đủ phụ thuộc vẫn có thể chờ tài nguyên."
+      ],
+      [
+        "Nếu một việc chưa xong thì mọi việc phải dừng sao?",
+        "Chỉ các bước phụ thuộc vào nó phải đợi. Các bước độc lập có thể tiếp tục nếu còn chỗ chạy. Nhờ vậy không cần dừng cả hệ thống khi một nguồn đến chậm.",
+        "TaskGroup, pool và sensor",
+        "Nhóm giúp đọc sơ đồ. Pool giới hạn số chỗ chạy. Sensor chờ một điều kiện, chẳng hạn DAG khác đã thành công."
+      ]
+    ],
+    "mechanism": "Đọc dấu >> như điều kiện “phải hoàn tất trước”. Nhánh dữ liệu giao dịch và nhánh chờ danh mục có thể tiến triển độc lập. Ở điểm hội tụ, Gold cần cả hai phía thành công. Thử lại task xử lý lỗi tạm thời khác với catchup tạo lượt cho kỳ lịch còn thiếu. Cả hai đều cần logic ghi an toàn khi lặp.",
+    "flow": [
+      "Airflow lên lịch xử lý dữ liệu hằng ngày lúc 3 giờ sáng theo giờ Việt Nam",
+      "Trong khi đợi danh mục, hệ thống lấy đơn vào vùng tạm (Staging), cập nhật dữ liệu gốc (Bronze) rồi làm sạch dữ liệu (Silver)",
+      "Chỉ chuyển sang bước sau khi cả dữ liệu đơn và danh mục của cùng kỳ đã sẵn sàng",
+      "Tổng hợp bảng báo cáo (Gold) rồi kiểm tra số liệu",
+      "Công bố dữ liệu và phát tín hiệu cho quy trình đồng bộ",
+      "Chạy các công việc bảo trì kho sau khi hoàn tất phần báo cáo"
+    ],
+    "simulation": {
+      "title": "Dữ liệu đơn đã làm sạch xong trước khi có danh mục thì sao?",
+      "rows": [
+        [
+          "03 giờ 00",
+          "Giả sử DAG bắt đầu, sensor chưa thấy full_daily thành công",
+          "Nhánh giao dịch có thể tiếp tục."
+        ],
+        [
+          "03 giờ 20",
+          "Silver xong, full_daily còn chạy",
+          "Gold vẫn chờ."
+        ],
+        [
+          "03 giờ 27",
+          "Sensor quan sát thấy full_daily thành công",
+          "Gold đủ điều kiện phụ thuộc, còn phải chờ tài nguyên."
+        ],
+        [
+          "Nếu full_daily lỗi",
+          "Sensor nhận failed hoặc chờ quá giới hạn",
+          "Gold bị chặn nếu nhánh chờ không thành công sau các lần thử áp dụng."
+        ]
+      ],
+      "result": "Các mốc sau 03 giờ là giả định. Cấu hình cho biết chu kỳ kiểm tra và thời gian chờ, không cam kết giờ dashboard cập nhật."
+    },
+    "choices": [
+      [
+        "Chờ trạng thái đúng kỳ",
+        "Có bằng chứng DAG danh mục thành công trước khi tính Gold.",
+        "Phụ thuộc lịch hai DAG khớp nhau và phải xử lý khi một kỳ bị thiếu."
+      ],
+      [
+        "Hẹn Gold chạy trễ cố định",
+        "Ít cấu hình điều phối.",
+        "Hôm danh mục chạy lâu, Gold vẫn có thể đọc dữ liệu cũ."
+      ]
+    ]
+  },
+  "polaris": {
+    "name": "Apache Polaris",
+    "group": "Phân quyền dữ liệu",
+    "purpose": "Tra cứu bảng và quản lý quyền",
+    "role": "Polaris quản lý danh mục các bảng dữ liệu trong kho. Khi một chương trình muốn đọc hoặc sửa bảng, Polaris giúp tìm thông tin của bảng và kiểm tra quyền được cấp cho chương trình đó.",
+    "why": "Cả chương trình nạp đơn và chương trình xem báo cáo đều cần bảng bán hàng. Có nên cho cả hai quyền sửa?",
+    "story": [
+      "Chương trình nạp cần cập nhật dữ liệu. Chương trình xem báo cáo chỉ cần lấy số liệu để hiển thị. Mỗi chương trình có thể được nhận diện bằng một tài khoản riêng.",
+      "Quản trị viên gán các tài khoản vào nhóm vai trò phù hợp. Khi chương trình hỏi về một bảng, Polaris xét những thao tác mà vai trò đó được phép thực hiện trong danh mục.",
+      "Có thể cho một chương trình đọc bảng mà không cấp thêm quyền sửa. Việc một nhân viên được mở trang báo cáo nào còn do phần mềm báo cáo kiểm soát."
+    ],
+    "uses": [
+      [
+        "Gán vai trò · RBAC",
+        "Mã quản trị nối danh tính (principal) với vai trò của nó, rồi nối vai trò này với vai trò trong catalog. Từng loại quan hệ có đường dẫn API riêng.",
+        "platform_app.access_admin.polaris.PolarisAccess.apply",
+        "if change.kind == \"principal_role\"",
+        "change.kind quyết định loại quan hệ cần sửa. Nhánh đầu gắn vai trò danh tính vào principal.",
+        {
+          "path = self.base + f\"/principals/{subject}/principal-roles\"": "Đường dẫn bắt đầu từ đối tượng nhận vai trò.",
+          "elif change.kind == \"catalog_role\":": "Nhánh kế xử lý liên kết tới vai trò của catalog."
+        }
+      ],
+      [
+        "Quyền theo phạm vi",
+        "Khi cấp quyền cho một bảng, chương trình gửi cả namespace và tên bảng. Với quyền cấp catalog, các trường này được bỏ qua.",
+        "platform_app.access_admin.polaris.PolarisAccess.grant",
+        "tableName",
+        "Tên bảng chỉ được thêm khi phạm vi là table. Cùng tên bảng ở hai namespace là hai tài nguyên khác nhau.",
+        {
+          "value[\"namespace\"] = change.namespace": "Đưa namespace vào yêu cầu nếu phạm vi hẹp hơn catalog."
+        }
+      ],
+      [
+        "Ủy quyền truy cập tệp",
+        "PyIceberg yêu cầu catalog cấp thông tin truy cập kho cho tác vụ batch thông qua cơ chế vended credentials. Trino cũng bật cơ chế này trong cấu hình catalog.",
+        "lakehouse.utils.iceberg.catalog_properties",
+        "X-Iceberg-Access-Delegation",
+        "Header yêu cầu catalog cung cấp thông tin truy cập phù hợp. Có yêu cầu chưa chứng minh danh tính đã được cấp quyền.",
+        {
+          "\"py-io-impl\": \"pyiceberg.io.pyarrow.PyArrowFileIO\",": "PyArrowFileIO phụ trách thao tác trên tệp khi đã có thông tin truy cập."
+        }
+      ]
+    ],
+    "managed": "Polaris xử lý yêu cầu catalog theo danh tính và các quyền đã gán. Client sử dụng thông tin được cấp để giao tiếp với kho lưu trữ.",
+    "limit": "Quyền catalog, quyền chạy SQL của Trino và quyền xem dashboard ở Superset là ba lớp khác nhau. Cần xác định đúng lớp khi giải thích một lần từ chối.",
+    "extension": "Lập bảng thử quyền theo từng danh tính và thao tác đọc, ghi, liệt kê. Đối chiếu quyền cấu hình với kết quả thực thi.",
+    "related": [
+      "iceberg",
+      "minio",
+      "trino",
+      "streamlit"
+    ],
+    "concepts": [
+      [
+        "Danh mục bảng lưu gì?",
+        "Giống mục lục cho biết tìm một chương ở đâu, danh mục cho chương trình biết phải tra thông tin bảng ở đâu. Nội dung các tệp của bảng nằm trong kho lưu trữ.",
+        "REST Catalog",
+        "Dịch vụ nhận yêu cầu tra và cập nhật thông tin bảng Iceberg. Tệp thực tế nằm ở kho object."
+      ],
+      [
+        "Vì sao chương trình cũng cần tài khoản?",
+        "Khi một yêu cầu đến, hệ thống cần phân biệt chương trình cập nhật dữ liệu với chương trình chỉ xem. Danh tính giúp nhận ra bên nào đang yêu cầu.",
+        "Principal",
+        "Danh tính của người hoặc dịch vụ gọi catalog. Principal role gom danh tính theo trách nhiệm công việc."
+      ],
+      [
+        "Vì sao cần nhóm vai trò?",
+        "Nếu nhiều chương trình cùng cần một bộ quyền, quản trị viên có thể gán chúng vào nhóm rồi nối nhóm với vai trò trong kho. Khi thay đổi trách nhiệm có thể sửa quan hệ này.",
+        "Catalog role",
+        "Vai trò thuộc một catalog, mang các quyền cụ thể. Việc nối vai trò principal với vai trò catalog tạo đường tới quyền."
+      ],
+      [
+        "Được đọc một bảng có nghĩa là được đọc cả kho không?",
+        "Không. Một quyền có thể chỉ áp dụng cho bảng cụ thể. Muốn xác định quyền thực tế phải xem cả thao tác được cho phép và phạm vi mà nó áp dụng.",
+        "Privilege và phạm vi",
+        "Quyền mô tả hành động. Phạm vi xác định áp dụng ở catalog, namespace hay bảng cụ thể."
+      ]
+    ],
+    "mechanism": "Muốn giải thích vì sao dịch vụ đọc được một bảng, lần theo danh tính, quan hệ giữa hai lớp vai trò và quyền trên tài nguyên. Sau khi catalog chấp thuận, máy khách còn phải đọc được tệp tại kho. Cơ chế vended credentials cho phép xin thông tin truy cập thông qua catalog.",
+    "flow": [
+      "Chương trình muốn đọc bảng gửi yêu cầu bằng danh tính của mình",
+      "Polaris tìm nhóm vai trò của danh tính đó (principal role)",
+      "Xem nhóm được gắn với những vai trò nào trong danh mục (catalog role)",
+      "Kiểm tra quyền đọc trên bảng được yêu cầu",
+      "Nếu được phép, trả thông tin giúp chương trình tìm dữ liệu của bảng",
+      "Chương trình dùng quyền truy cập kho đã cấp để đọc các tệp tương ứng"
+    ],
+    "simulation": {
+      "title": "Cấp quyền cho riêng một bảng",
+      "rows": [
+        [
+          "Danh tính",
+          "Giả sử dịch vụ báo cáo có vai trò nhóm đọc",
+          "Chưa biết nhóm được phép đọc bảng nào."
+        ],
+        [
+          "Liên kết",
+          "Nhóm đọc nhận vai trò trong catalog",
+          "Tra danh sách quyền của vai trò này."
+        ],
+        [
+          "Phạm vi",
+          "Giả sử chỉ có quyền đọc bảng A cùng các quyền điều kiện cần",
+          "Yêu cầu với A có thể thỏa, chưa suy ra quyền ở B."
+        ],
+        [
+          "Gỡ liên kết",
+          "Mất đường cấp quyền vừa xét",
+          "Cần kiểm tra các vai trò khác trước khi kết luận hết quyền."
+        ]
+      ],
+      "result": "Muốn xác nhận quyền thực tế phải xem trạng thái sau đồng bộ, các quyền khác và chính sách ở Trino."
+    },
+    "choices": [
+      [
+        "Tách vai trò danh tính và catalog",
+        "Dùng lại nhóm dịch vụ, áp quyền riêng theo kho.",
+        "Khi thiếu quyền cần lần theo nhiều liên kết."
+      ],
+      [
+        "Gom tất cả vào một vai trò rộng",
+        "Ít quan hệ phải quản lý.",
+        "Khó giới hạn phạm vi đọc và ghi của từng dịch vụ."
+      ]
+    ]
+  },
+  "superset": {
+    "name": "Apache Superset",
+    "group": "Báo cáo",
+    "purpose": "Biến số liệu thành báo cáo",
+    "role": "Superset là phần mềm giúp người quản lý xem số liệu qua biểu đồ, bảng và bộ lọc trên một trang báo cáo. Họ có thể chọn ngày hoặc cửa hàng mà không cần tự viết lệnh tính toán.",
+    "why": "Vì sao hai quản lý mở cùng một biểu đồ mà số đơn lại khác nhau?",
+    "story": [
+      "Hôm qua cửa hàng A có 12 đơn, cửa hàng B có 8 đơn. Cả hai quản lý đều được mở trang theo dõi bán hàng của chuỗi.",
+      "Khi lập biểu đồ, Superset giới hạn những dòng dữ liệu được sử dụng theo quyền của từng người. Sau đó nó gửi yêu cầu tính số đơn đến Trino.",
+      "Quản lý A có thể thấy 12 đơn và quản lý B thấy 8 đơn. Người có quyền xem cả hai cửa hàng có thể thấy 20 đơn nếu chọn cùng ngày."
+    ],
+    "uses": [
+      [
+        "Dataset và chỉ số",
+        "Hàm ratio tạo biểu thức SQL chia hai đại lượng. NULLIF đưa mẫu số 0 về NULL để biểu đồ phân biệt chưa đủ dữ liệu với tỷ lệ thực sự bằng 0%.",
+        "retail.ratio",
+        "NULLIF(",
+        "CAST sang double để giữ phần lẻ. NULLIF biến mẫu bằng 0 thành NULL. Chuỗi .1% hiển thị tỷ lệ với một chữ số thập phân.",
+        {
+          "def ratio(label, numerator, denominator):": "Hàm nhận nhãn, biểu thức tử và mẫu để tái sử dụng cùng quy ước."
+        }
+      ],
+      [
+        "Quyền mở dashboard · RBAC",
+        "Bước đồng bộ gắn các vai trò được chỉ định với từng dashboard. Khi đổi vai trò, cần đối chiếu cả tài khoản nguồn lẫn kết quả đồng bộ.",
+        "access_sync.sync_dashboard_roles",
+        "dashboard.roles = [role_map",
+        "Danh sách vai trò gắn với dashboard được dựng từ tên yêu cầu. Dòng này quyết định quan hệ vai trò với trang, chưa lọc dữ liệu theo cửa hàng.",
+        {
+          "if dashboard is not None:": "Chỉ gắn vai trò khi đã tìm được dashboard tương ứng."
+        }
+      ],
+      [
+        "Lọc dòng theo cửa hàng · RLS",
+        "Với các dataset được cấu hình, mã tạo điều kiện theo store_key. Ví dụ, quản lý cửa hàng 3 dùng vai trò tương ứng để giới hạn các dòng thuộc cửa hàng 3.",
+        "access_sync.sync_rls_rules",
+        "store_key = ",
+        "store_key được so với mã cửa hàng. Điều kiện đó đi vào truy vấn của dataset áp dụng.",
+        {
+          "roles=[role],": "Xác định vai trò chịu giới hạn.",
+          "                tables=tables,": "Danh sách dataset xác định nơi quy tắc có hiệu lực."
+        }
+      ],
+      [
+        "Chốt kỳ báo cáo tồn kho",
+        "Nếu có ngày cuối lịch sử, SQL của dataset có thể dựng lại số dư tại ngày chốt. Nếu không, dataset dùng view tồn kho hiện tại đã công bố.",
+        "retail._inventory_source",
+        "bi_mart_inventory_current",
+        "Khi không có ngày chốt, lấy view tồn kho hiện tại đã công bố.",
+        {
+          "day = f\"DATE '{HISTORY_END}'\"": "Nếu có ngày chốt, dựng biểu thức ngày để truy vấn số dư của đúng thời điểm đó."
+        }
+      ]
+    ],
+    "managed": "Superset ghép bộ lọc của biểu đồ và điều kiện RLS phù hợp vào truy vấn dataset, rồi chuyển truy vấn tới bộ máy SQL.",
+    "limit": "RLS cấu hình ở Superset chỉ có hiệu lực trong phạm vi áp dụng. Truy vấn trực tiếp qua Trino cần được kiểm soát bằng quyền của Trino.",
+    "extension": "So hai tài khoản ở cùng ngày, cùng biểu đồ và cùng bộ lọc để kiểm chứng phạm vi dữ liệu từng cửa hàng.",
+    "related": [
+      "trino",
+      "dbt",
+      "sql"
+    ],
+    "concepts": [
+      [
+        "Biểu đồ lấy số ở đâu?",
+        "Mỗi biểu đồ được nối với một bảng hoặc một tập dữ liệu đã chuẩn bị sẵn. Chọn nhầm nguồn có thể làm biểu đồ hiển thị sai dù hình vẽ trông hợp lý.",
+        "Dataset",
+        "Lớp mô tả dữ liệu mà biểu đồ truy vấn. Dataset có thể dựa vào một view hoặc một truy vấn SQL."
+      ],
+      [
+        "Cần xác định điều gì trước khi vẽ?",
+        "Cần thống nhất sẽ đo gì. “Số đơn” có thể là số đơn tạo mới hoặc số đơn đã giao. Cách tính phải nói rõ mình đang đo loại nào.",
+        "Metric",
+        "Biểu thức tổng hợp trên nhóm dòng sau lọc. Tỷ lệ của tổng có thể khác trung bình các tỷ lệ con."
+      ],
+      [
+        "Bộ lọc giúp gì cho quản lý?",
+        "Thay vì lập một báo cáo mới cho từng tháng, quản lý có thể chọn khoảng ngày để xem các biểu đồ đã được cấu hình theo khoảng đó.",
+        "Dashboard và filter",
+        "Dashboard ghép nhiều biểu đồ. Bộ lọc ngày hay cửa hàng chỉ tác động đến các biểu đồ trong phạm vi đã cấu hình."
+      ],
+      [
+        "Mở được báo cáo có đồng nghĩa thấy hết dữ liệu không?",
+        "Quyền mở trang quyết định ai vào được. Quy tắc lọc theo người xem còn quyết định những dòng nào được dùng để tính kết quả cho người ấy.",
+        "RBAC và RLS",
+        "RBAC gắn khả năng truy cập với vai trò. RLS bổ sung điều kiện lọc dòng cho dataset liên quan, chẳng hạn chỉ giữ cửa hàng của quản lý."
+      ]
+    ],
+    "mechanism": "Khi mở biểu đồ, Superset dùng dataset, chỉ số, nhóm và bộ lọc để lập truy vấn. Với dataset chịu RLS, phạm vi dòng được áp dụng trước phép tổng hợp. Trino trả kết quả rồi giao diện định dạng số. Cần xem cả quyền mở dashboard và số liệu sau lọc khi kiểm tra phân quyền.",
+    "flow": [
+      "Tài khoản người xem được gắn với vai trò phù hợp",
+      "Người dùng mở trang báo cáo được phép xem",
+      "Superset lấy nguồn dữ liệu của biểu đồ và các lựa chọn như ngày, cửa hàng",
+      "Tạo yêu cầu tính chỉ số, kèm điều kiện giới hạn dòng mà người này có quyền xem",
+      "Trino đọc các bảng đã công bố rồi trả kết quả tính toán",
+      "Superset hiển thị kết quả thành biểu đồ"
+    ],
+    "simulation": {
+      "title": "Hai quản lý mở cùng một biểu đồ",
+      "rows": [
+        [
+          "Dữ liệu giả định",
+          "Cửa hàng 3 có 2 trên 10 đơn, cửa hàng 5 có 1 trên 2 đơn",
+          "Đang tính cùng một loại tỷ lệ."
+        ],
+        [
+          "Quản lý 3",
+          "RLS chỉ cho cửa hàng 3",
+          "Nhìn thấy 2/10 = 20%."
+        ],
+        [
+          "Quản lý 5",
+          "RLS chỉ cho cửa hàng 5",
+          "Nhìn thấy 1/2 = 50%."
+        ],
+        [
+          "Vai trò xem cả hai",
+          "Cộng tử và mẫu trước khi chia",
+          "3/12 = 25%, khác trung bình 35%."
+        ]
+      ],
+      "result": "Nếu mẫu số bằng 0, metric dùng NULLIF cho kết quả NULL. Cần phân biệt chưa tính được với tỷ lệ bằng 0%."
+    },
+    "choices": [
+      [
+        "Dashboard chung và RLS",
+        "Tái sử dụng biểu đồ, điều kiện lọc đặt theo vai trò.",
+        "Cần kiểm tra mọi dataset và tổ hợp vai trò thực sự sử dụng."
+      ],
+      [
+        "Sao chép dashboard cho từng cửa hàng",
+        "Có thể tùy chỉnh từng bố cục.",
+        "Phải đồng bộ nhiều bản và vẫn cần giới hạn quyền đọc dữ liệu."
+      ]
+    ]
+  },
+  "fastapi": {
+    "name": "FastAPI",
+    "group": "Ứng dụng bán hàng",
+    "purpose": "Tiếp nhận yêu cầu từ ứng dụng",
+    "role": "FastAPI giúp lập trình viên xây dựng phần mềm nhận và trả lời yêu cầu của ứng dụng. Ví dụ, khi khách nhấn “Đặt hàng”, phần này nhận thông tin giao hàng rồi chuyển cho chương trình xử lý đơn.",
+    "why": "Nếu khách để trống địa chỉ giao hàng, hệ thống phát hiện ở đâu?",
+    "story": [
+      "Khách chọn thanh toán khi nhận hàng và bấm xác nhận. Ứng dụng gửi tên, số điện thoại và cách thanh toán, nhưng phần địa chỉ là một chuỗi trống.",
+      "Trước khi chuyển việc đặt đơn cho phần xử lý bên trong, FastAPI dùng các quy tắc do lập trình viên khai báo để kiểm tra dữ liệu gửi tới.",
+      "Ứng dụng nhận thông báo dữ liệu không hợp lệ để khách có thể sửa. Khi thông tin hợp lệ, hệ thống mới tiếp tục xét giỏ hàng và tồn kho."
+    ],
+    "uses": [
+      [
+        "Hợp đồng dữ liệu · Pydantic",
+        "CheckoutRequest quy định tên, số điện thoại, địa chỉ, cách thanh toán và các giới hạn độ dài. Phương thức thanh toán chỉ nhận vietqr hoặc cod.",
+        "platform_app.api.modules.checkout.schemas.CheckoutRequest",
+        "payment_method: Literal",
+        "Literal chỉ cho hai lựa chọn, bỏ trường thì mặc định vietqr. Gửi một chuỗi khác sẽ không qua bước kiểm tra dữ liệu.",
+        {
+          "shipping_address_text: str = Field(min_length=1, max_length=1000)": "Địa chỉ phải có từ 1 tới 1.000 ký tự.",
+          "coupon_code: str | None = Field(default=None, max_length=64)": "Mã giảm giá được phép vắng và có giới hạn độ dài riêng."
+        }
+      ],
+      [
+        "Dependency injection · Người mua và CSRF",
+        "Endpoint yêu cầu xác định khách đang đăng nhập và kiểm tra CSRF qua Depends trước khi gọi dịch vụ đặt đơn.",
+        "platform_app.api.modules.checkout.router.create_checkout",
+        "Depends(verify_csrf)",
+        "Dấu gạch dưới nhận kết quả không cần dùng. Mục đích là bắt buộc bước kiểm tra chạy trước thao tác thay đổi trạng thái.",
+        {
+          "idempotency_key: str | None = Header(default=None, alias=\"Idempotency-Key\"),": "Header được đọc theo tên Idempotency-Key.",
+          "customer: Customer = Depends(get_current_customer),": "Lấy khách từ phiên đã xác thực thay vì tin mã khách gửi trong nội dung.",
+          "if not idempotency_key or not idempotency_key.strip() or len(idempotency_key.strip()) > 59:": "Loại khóa thiếu, chỉ có khoảng trắng hoặc quá dài."
+        }
+      ],
+      [
+        "Idempotency-Key · Nhận diện gửi lại",
+        "Endpoint yêu cầu khóa trong header. Dịch vụ tra đơn theo khóa, đối chiếu chủ sở hữu và có thể trả lại đơn cũ khi nhận yêu cầu lặp.",
+        "platform_app.api.modules.checkout.service.checkout._work",
+        "Order.checkout_idempotency_key",
+        "Khi đã qua endpoint, truy vấn này thuộc tầng dịch vụ. Nó tìm đơn theo khóa của lần đặt, khác với tra theo mã đơn khách nhìn thấy.",
+        {
+          "if existing.customer_id != customer_id:": "Đối chiếu chủ đơn trước khi cho phép dùng lại kết quả."
+        }
+      ]
+    ],
+    "managed": "FastAPI giải quyết các dependency và phối hợp với Pydantic để kiểm tra dữ liệu yêu cầu, phản hồi theo khai báo.",
+    "limit": "Khai báo header chỉ đưa giá trị vào hàm. Chống trùng còn phụ thuộc việc client dùng lại đúng khóa, logic checkout và ràng buộc duy nhất ở PostgreSQL.",
+    "extension": "Thử gửi lại cùng yêu cầu sau khi mất phản hồi, so mã đơn và số lần trừ tồn kho.",
+    "related": [
+      "sqlalchemy",
+      "postgresql",
+      "streamlit"
+    ],
+    "concepts": [
+      [
+        "Máy chủ biết khách muốn làm gì bằng cách nào?",
+        "Mỗi thao tác có địa chỉ và cách gửi yêu cầu riêng. Lấy giỏ hàng và xác nhận đặt hàng đi tới những hàm xử lý tương ứng.",
+        "Endpoint",
+        "Điểm nhận yêu cầu gồm phương thức HTTP và đường dẫn. Hàm xử lý khai báo cách đọc nội dung, header và những điều kiện cần thiết."
+      ],
+      [
+        "Có thể nhập bất kỳ cách thanh toán nào không?",
+        "Đồ án quy định các lựa chọn được phép. Nếu ứng dụng gửi một giá trị ngoài danh sách, hệ thống có thể phát hiện trước khi tạo đơn.",
+        "Pydantic",
+        "Lược đồ chuyển dữ liệu đầu vào thành các trường có kiểu, giới hạn và giá trị mặc định trước khi dùng chúng cho nghiệp vụ."
+      ],
+      [
+        "Làm sao biết ai đang đặt hàng?",
+        "Phần tiếp nhận yêu cầu hệ thống xác định người đang đăng nhập. Nhờ vậy phần tạo đơn có thông tin khách cần dùng mà không phải tin vào một mã khách tự điền.",
+        "Dependency injection",
+        "Depends yêu cầu framework giải quyết một điều kiện hoặc cung cấp đối tượng cho hàm, chẳng hạn khách đang đăng nhập."
+      ],
+      [
+        "Mất mạng rồi bấm lại thì sao?",
+        "Ứng dụng gửi kèm mã nhận diện lần đặt. Phần xử lý đơn dùng mã đó để tìm kết quả đã lưu và kiểm tra đúng chủ đơn. Chỉ nhận mã ở đầu vào vẫn chưa đủ để chống trùng.",
+        "Idempotency",
+        "Cùng một thao tác gửi lại với cùng khóa cần cho phép tìm kết quả đã lưu, tránh tạo thêm giao dịch khi phản hồi trước bị mất."
+      ]
+    ],
+    "mechanism": "Yêu cầu checkout đi qua kiểm tra dữ liệu, xác thực người dùng và kiểm tra CSRF trước khi chạy thân hàm. Dịch vụ nghiệp vụ tiếp tục xác minh giỏ và quyền sở hữu đơn. Một request đúng kiểu vẫn có thể bị từ chối vì hàng đã hết hoặc tài khoản không phù hợp.",
+    "flow": [
+      "Khách nhấn nút đặt hàng, trình duyệt gửi yêu cầu",
+      "FastAPI lấy thông tin giao hàng và mã nhận diện lần đặt",
+      "Kiểm tra khách đang đăng nhập và dấu xác nhận giúp ngăn yêu cầu giả mạo (CSRF)",
+      "Phần xử lý đơn tra xem yêu cầu này đã tạo đơn chưa",
+      "Nếu là đơn mới và các điều kiện đều đạt, PostgreSQL lưu đơn cùng các thay đổi liên quan",
+      "Ứng dụng nhận kết quả để thông báo cho khách"
+    ],
+    "simulation": {
+      "title": "Đã mua thành công nhưng mất phản hồi",
+      "rows": [
+        [
+          "Lần 1",
+          "Khách 7 gửi khóa K, dữ liệu hợp lệ",
+          "Đơn 101 được commit."
+        ],
+        [
+          "Mất kết nối",
+          "Trình duyệt chưa nhận kết quả",
+          "Khách chưa biết đơn đã được lưu."
+        ],
+        [
+          "Gửi lại",
+          "Cùng khách, cùng K, các điều kiện khác vẫn hợp lệ",
+          "Dịch vụ tìm lại đơn 101."
+        ],
+        [
+          "Khách khác",
+          "Khách 9 gửi K đã gắn với đơn trên",
+          "Dịch vụ từ chối thay vì trả thông tin đơn của khách 7."
+        ]
+      ],
+      "result": "Nếu client đổi khóa, nhánh tra cứu này không nhận ra yêu cầu lặp. Vẫn còn các quy tắc khác như ràng buộc theo giỏ."
+    },
+    "choices": [
+      [
+        "Kiểm tra theo lớp",
+        "Lỗi định dạng và lỗi nghiệp vụ được phát hiện đúng chỗ, tái sử dụng xác thực.",
+        "Phải đọc cả schema, endpoint và service để hiểu đầy đủ."
+      ],
+      [
+        "Chỉ ẩn nút sau khi bấm",
+        "Giảm thao tác lặp vô tình trên giao diện.",
+        "Không xử lý được tình huống mất phản hồi hoặc gửi lại từ phiên khác."
+      ]
+    ]
+  },
+  "sqlalchemy": {
+    "name": "SQLAlchemy",
+    "group": "Ứng dụng bán hàng",
+    "purpose": "Đọc và ghi dữ liệu từ ứng dụng",
+    "role": "SQLAlchemy là bộ công cụ giúp chương trình Python làm việc với cơ sở dữ liệu. Lập trình viên có thể dùng những khái niệm quen thuộc như đơn hàng, sản phẩm, giỏ hàng để tìm và cập nhật các dòng tương ứng.",
+    "why": "Khách đổi số lượng áo từ hai lên ba. Chương trình tìm đúng dòng cần sửa ra sao?",
+    "story": [
+      "Một chiếc áo có thể nằm trong giỏ của nhiều người. Ngay trong một giỏ cũng có thể có cả áo cỡ M và áo cỡ L cùng mẫu.",
+      "Chương trình dùng SQLAlchemy để tìm theo cả mã giỏ của khách và mã của đúng mẫu, màu, cỡ áo. SQLAlchemy chuyển yêu cầu đó thành câu lệnh mà PostgreSQL hiểu.",
+      "Khi thay đổi được lưu thành công, chỉ dòng áo đã chọn trong giỏ của khách ấy tăng lên ba. Các giỏ khác giữ nguyên."
+    ],
+    "uses": [
+      [
+        "Ánh xạ đối tượng · ORM",
+        "Lớp Order khai báo các thuộc tính gắn với cột, ví dụ mã đơn là chuỗi bắt buộc. Mã nghiệp vụ có thể tham chiếu cột bằng tên thuộc tính Python.",
+        "platform_app.api.models.order.Order",
+        "order_number: Mapped",
+        "Mapped[str] mô tả kiểu thuộc tính Python. String(32) quy định kích thước cột, nullable=False không chấp nhận NULL.",
+        {
+          "ForeignKey(\"carts.cart_id\", ondelete=\"RESTRICT\"),": "Khóa ngoại nối đơn tới giỏ và giới hạn việc xóa giỏ đang được tham chiếu."
+        }
+      ],
+      [
+        "Phiên làm việc · Commit và rollback",
+        "run_in_transaction tạo Session, gọi hàm nghiệp vụ rồi commit. Nếu lỗi, mã rollback và luôn đóng Session trong finally.",
+        "platform_app.api.db.uow.run_in_transaction",
+        "session.commit()",
+        "commit hoàn tất giao dịch sau khi công việc trả về. Nếu bước commit phát sinh lỗi thì luồng trả kết quả chưa chạy.",
+        {
+          "result = work(session)": "Đưa cùng phiên vào hàm xử lý để các thao tác chia sẻ giao dịch."
+        }
+      ],
+      [
+        "Khóa bản ghi khi cập nhật",
+        "Khi người mua sửa giỏ, truy vấn chọn đúng dòng theo giỏ và biến thể, dùng with_for_update để yêu cầu PostgreSQL khóa dòng đã tìm thấy.",
+        "platform_app.api.modules.cart.service.set_item._work",
+        "with_for_update()",
+        "Yêu cầu khóa dòng được chọn cho tới khi giao dịch kết thúc. Truy vấn không tìm thấy dòng thì không có dòng sẵn nào để khóa.",
+        {
+          ".where(CartItem.cart_id == cart.cart_id, CartItem.variant_id == variant.variant_id)": "Dùng cả mã giỏ và mã biến thể để không đụng tới sản phẩm trong giỏ khác."
+        }
+      ],
+      [
+        "Thử lại có giới hạn",
+        "Với một số lỗi tạm thời của PostgreSQL, ứng dụng chờ lâu dần kèm độ trễ ngẫu nhiên rồi thử cả giao dịch bằng phiên mới.",
+        "platform_app.api.db.uow.run_in_transaction",
+        "sleep_s =",
+        "Với attempt bằng 0, phần cố định là 0,05 giây. Mỗi bước tăng gấp đôi và cộng tối đa 0,05 giây ngẫu nhiên để giảm khả năng tranh chấp lại cùng lúc.",
+        {
+          "time.sleep(sleep_s)": "Chờ trước lần thử mới. Việc có được thử lại đã được xét ở nhánh lỗi phía trên."
+        }
+      ]
+    ],
+    "managed": "ORM biên dịch biểu thức thành SQL và theo dõi thay đổi đối tượng trong phiên. PostgreSQL thực thi lệnh và quản lý khóa thực tế.",
+    "limit": "Rollback chỉ ảnh hưởng giao dịch dữ liệu. Hành động bên ngoài như gửi thông báo có thể bị lặp nếu đưa vào hàm được thử lại.",
+    "extension": "Quan sát các lệnh SQL sinh ra khi tải nhiều đơn để kiểm tra có truy vấn lặp theo từng dòng hay không.",
+    "related": [
+      "postgresql",
+      "fastapi"
+    ],
+    "concepts": [
+      [
+        "Trong chương trình, một đơn hàng trông như thế nào?",
+        "Lập trình viên có thể làm việc với một đối tượng có thuộc tính mã đơn, số tiền, trạng thái. SQLAlchemy biết từng thuộc tính ứng với cột nào trong bảng.",
+        "ORM",
+        "Lớp Python mô tả bảng và các thuộc tính ánh xạ tới cột. Một đối tượng Order đại diện cho một dòng đơn trong quá trình xử lý."
+      ],
+      [
+        "Vì sao cần một phiên làm việc?",
+        "Trong lúc xử lý một yêu cầu, chương trình có thể dùng lại cùng một đơn ở nhiều bước. Phiên làm việc giúp theo dõi đối tượng nào đã được đọc và thay đổi gì đang chờ lưu.",
+        "Session và identity map",
+        "Session theo dõi các đối tượng đã đọc hoặc thay đổi. Cùng một khóa chính thường trỏ về cùng đối tượng đang được quản lý trong phiên."
+      ],
+      [
+        "Đã gửi câu lệnh xuống nơi lưu thì đã xong chưa?",
+        "Chưa chắc. Chương trình có thể gửi thay đổi để cơ sở dữ liệu kiểm tra trước, rồi mới xác nhận lưu nếu mọi bước liên quan đều ổn.",
+        "Unit of Work",
+        "Phiên gom thay đổi rồi phát SQL khi flush. Đã flush nghĩa là SQL đã được gửi trong giao dịch, vẫn có thể rollback trước khi commit."
+      ],
+      [
+        "Nếu đang sửa mà có lỗi thì sao?",
+        "Nếu các thay đổi cùng thuộc một giao dịch chưa xác nhận, ứng dụng có thể yêu cầu PostgreSQL hủy chúng. Việc này giúp tránh lưu một nửa công việc.",
+        "Transaction",
+        "Phạm vi lưu hoặc hoàn tác thay đổi. Mở phiên mới cho lần thử mới tránh dùng lại trạng thái của giao dịch lỗi."
+      ]
+    ],
+    "mechanism": "Mã nghiệp vụ nhận session làm tham số. Công việc có thể đụng tới nhiều bảng nhưng chỉ khi hàm trả kết quả thành công, lớp quản lý giao dịch mới commit. Nếu lỗi, rollback hủy thay đổi chưa commit. Khóa thực sự do PostgreSQL quản lý sau khi nhận câu SQL.",
+    "flow": [
+      "Chương trình nhận yêu cầu thay đổi số lượng áo",
+      "Mở phiên làm việc với cơ sở dữ liệu (Session)",
+      "Tìm đúng dòng theo mã giỏ và mã biến thể áo, yêu cầu giữ quyền sửa dòng",
+      "Gửi thay đổi tới PostgreSQL để xử lý trong giao dịch (flush)",
+      "Xác nhận lưu nếu thành công (commit) hoặc hủy thay đổi nếu có lỗi (rollback)",
+      "Đóng phiên làm việc"
+    ],
+    "simulation": {
+      "title": "Sửa số lượng sản phẩm trong giỏ",
+      "rows": [
+        [
+          "Bắt đầu",
+          "Dòng giỏ có số lượng 2",
+          "Phiên đầu khóa và đọc dòng."
+        ],
+        [
+          "Thay đổi",
+          "Đặt số lượng thành 3 và giả sử đã flush",
+          "SQL đã gửi nhưng giao dịch còn mở."
+        ],
+        [
+          "Nhánh lỗi",
+          "Có lỗi trước commit",
+          "Rollback giữ giá trị đã lưu trước đó là 2."
+        ],
+        [
+          "Nhánh thành công",
+          "Nếu giao dịch hoàn tất bình thường",
+          "Sau commit, lượt đọc mới có thể thấy 3."
+        ]
+      ],
+      "result": "Đây là hai kết quả thay thế nhau. Không được cộng lần nữa chỉ vì ứng dụng đã thử lại."
+    },
+    "choices": [
+      [
+        "Một giao dịch bao quanh hàm nghiệp vụ",
+        "Các thay đổi liên quan cùng hoàn tất và có thể thử lại cả khối.",
+        "Cần tách các tác động bên ngoài giao dịch."
+      ],
+      [
+        "Commit sau mỗi thay đổi",
+        "Có thể lưu từng phần sớm.",
+        "Dễ còn đơn mà thiếu các bản ghi đi kèm khi bước sau lỗi."
+      ]
+    ]
+  },
+  "streamlit": {
+    "name": "Streamlit",
+    "group": "Ứng dụng bán hàng",
+    "purpose": "Tạo màn hình quản trị",
+    "role": "Streamlit giúp lập trình viên tạo màn hình có nút bấm, danh sách và biểu mẫu. Trong đồ án, quản trị viên dùng màn hình này để xem tài khoản và yêu cầu thay đổi quyền mà không phải tự gõ lệnh.",
+    "why": "Quản trị viên muốn cấp thêm quyền đọc dữ liệu thì thao tác ở đâu?",
+    "story": [
+      "Trên màn hình quản trị, người dùng chọn đúng tài khoản, vai trò muốn gán và phạm vi áp dụng.",
+      "Streamlit hiển thị các lựa chọn dưới dạng biểu mẫu. Khi quản trị viên xác nhận, chương trình gửi yêu cầu đến dịch vụ phụ trách thay đổi quyền.",
+      "Giao diện tải lại danh sách để người dùng kiểm tra kết quả đã lưu. Việc chỉ chọn một vai trò trong danh sách chưa làm thay đổi quyền."
+    ],
+    "uses": [
+      [
+        "Session state · Giữ phiên",
+        "Sau khi đăng nhập, mã giữ phiên API và thông tin danh tính trong st.session_state để dùng cho các thao tác tiếp theo.",
+        "platform_app.ui.views.access._login",
+        "st.session_state[SESSION] =",
+        "SESSION là khóa của phiên API được giữ giữa các lượt chạy giao diện. Đây là dữ liệu của phiên hiện tại.",
+        {
+          "st.session_state[\"access_identity\"] = identity": "Lưu riêng danh tính để giao diện biết người đang thao tác."
+        }
+      ],
+      [
+        "Biểu mẫu · Gom lựa chọn",
+        "Form tập hợp đối tượng, vai trò hoặc quyền và hành động gán hoặc gỡ. Chương trình chỉ gửi khi người dùng xác nhận biểu mẫu.",
+        "platform_app.ui.views.access._polaris",
+        "with st.form(",
+        "Khối form gom các widget theo một lần xác nhận.",
+        {
+          "subject = st.selectbox(\"Đối tượng\", [row[\"name\"] for row in state[source]])": "Danh sách bên nguồn quyết định đối tượng có thể chọn.",
+          "value = st.selectbox(\"Role / quyền\", options)": "Danh sách đích cung cấp vai trò hoặc quyền."
+        }
+      ],
+      [
+        "Làm mới sau thao tác",
+        "Sau khi gọi API, giao diện bỏ bản Polaris cũ trong phiên và chạy lại để lấy trạng thái mới cùng thông báo kết quả.",
+        "platform_app.ui.views.access._apply",
+        "st.rerun()",
+        "rerun yêu cầu dựng lại giao diện từ trạng thái hiện có.",
+        {
+          "st.session_state.pop(\"access_polaris\", None)": "Bỏ dữ liệu Polaris đã cũ để lượt sau lấy lại. Giá trị mặc định None cho phép khóa chưa tồn tại."
+        }
+      ]
+    ],
+    "managed": "Streamlit quản lý các widget và chạy lại mã giao diện khi tương tác, đồng thời duy trì session state của phiên người dùng.",
+    "limit": "Ẩn một nút trên giao diện không bảo vệ được endpoint. Mỗi thao tác quản trị vẫn cần kiểm tra quyền ở phía API.",
+    "extension": "Thử hai phiên quản trị riêng biệt để quan sát khi nào một phiên cần tải lại dữ liệu sau thay đổi ở phiên kia.",
+    "related": [
+      "fastapi",
+      "polaris"
+    ],
+    "concepts": [
+      [
+        "Tại sao màn hình được vẽ lại khi bấm nút?",
+        "Sau một thao tác, Streamlit có thể chạy lại đoạn chương trình tạo trang để hiển thị nội dung phù hợp với lựa chọn mới.",
+        "Rerun",
+        "Một thao tác có thể khiến chương trình giao diện chạy lại từ đầu. Biến Python cục bộ được tạo lại theo lượt chạy."
+      ],
+      [
+        "Vậy làm sao trang nhớ mình đã đăng nhập?",
+        "Chương trình có chỗ lưu thông tin riêng của lượt sử dụng hiện tại. Khi dựng lại màn hình, nó đọc thông tin đó để biết người đang thao tác.",
+        "Session state",
+        "Vùng lưu giữa các lượt chạy của cùng phiên giao diện, chẳng hạn phiên API và dữ liệu đang hiển thị."
+      ],
+      [
+        "Tại sao cần nút xác nhận?",
+        "Người quản trị có thể thay đổi nhiều lựa chọn trước khi quyết định. Biểu mẫu gom chúng lại để chỉ gửi yêu cầu khi người dùng đã chọn xong.",
+        "Form",
+        "Gom nhiều lựa chọn để gửi cùng lúc khi nhấn xác nhận. Tránh phát một thao tác quản trị cho mỗi lần đổi ô."
+      ],
+      [
+        "Thông tin đang thấy có luôn mới nhất không?",
+        "Một quản trị viên khác có thể vừa thay đổi quyền. Muốn biết kết quả hiện tại, giao diện cần đọc lại từ dịch vụ quản lý quyền.",
+        "Trạng thái nguồn",
+        "Thông tin hiển thị có thể là bản đã tải từ trước. Dịch vụ quản trị và Polaris mới xác định quan hệ quyền hiện có."
+      ]
+    ],
+    "mechanism": "Hãy xem trang như kết quả dựng từ trạng thái hiện tại. Form nhận lựa chọn, API xử lý thay đổi, giao diện bỏ bản dữ liệu đã cũ rồi chạy lại. Nếu chỉ sửa danh sách đang hiển thị, người dùng có thể tưởng đã được cấp quyền dù máy chủ từ chối.",
+    "flow": [
+      "Quản trị viên đăng nhập",
+      "Trang lưu thông tin để nhận ra người dùng trong lượt làm việc này",
+      "Quản trị viên chọn tài khoản và quyền muốn thay đổi",
+      "Nhấn xác nhận để gửi các lựa chọn trong biểu mẫu",
+      "Dịch vụ quản trị kiểm tra quyền của người yêu cầu và xử lý thay đổi",
+      "Trang lấy lại dữ liệu để quản trị viên kiểm tra kết quả"
+    ],
+    "simulation": {
+      "title": "Quản trị viên đổi một vai trò",
+      "rows": [
+        [
+          "Mở form",
+          "Bản đang hiển thị chưa có vai trò R",
+          "Chọn đối tượng A."
+        ],
+        [
+          "Chọn R",
+          "Chỉ đổi một ô trong form",
+          "Chưa gửi yêu cầu gán."
+        ],
+        [
+          "Nhấn xác nhận",
+          "Gọi API, giả sử thao tác thành công",
+          "Loại bản trạng thái cũ."
+        ],
+        [
+          "Chạy lại",
+          "Tra lại trạng thái từ dịch vụ",
+          "Kiểm tra A có R ở kết quả mới."
+        ]
+      ],
+      "result": "Nếu API từ chối phải dựa vào thông báo và trạng thái đọc lại. Chọn xong trong form chưa chứng minh quyền đã đổi."
+    },
+    "choices": [
+      [
+        "Lưu phiên và làm mới sau thay đổi",
+        "Giữ đăng nhập qua các lượt chạy và hạn chế dùng bản cũ.",
+        "Thay đổi từ phiên quản trị khác vẫn có thể cần tải lại."
+      ],
+      [
+        "Chỉ cập nhật danh sách trên màn hình",
+        "Phản hồi nhanh.",
+        "Có thể hiển thị khác trạng thái đã lưu nếu yêu cầu thất bại."
+      ]
+    ]
+  },
+  "docker": {
+    "name": "Docker",
+    "group": "Cài đặt và khởi chạy",
+    "purpose": "Đóng gói môi trường chạy phần mềm",
+    "role": "Docker giúp chuẩn bị sẵn chương trình cùng các công cụ và thư viện nó cần để chạy. Đồ án có nhiều chương trình dùng các bộ thư viện khác nhau, nên mỗi chương trình có thể chạy trong môi trường riêng.",
+    "why": "Vì sao cùng một đoạn chương trình chạy trên máy bạn này nhưng sang máy khác lại báo thiếu thư viện?",
+    "story": [
+      "Máy thứ nhất đã cài đủ công cụ để xử lý đơn hàng. Máy thứ hai chỉ có mã chương trình, thiếu một số gói hoặc đang dùng phiên bản khác.",
+      "Nhóm viết hướng dẫn để Docker tạo một bản đóng gói gồm môi trường chạy và các gói cần thiết. Máy có Docker có thể dùng bản ấy để khởi chạy chương trình.",
+      "Hai máy có thể dùng cùng bộ phần mềm đã chuẩn bị. Những thứ bên ngoài như địa chỉ cơ sở dữ liệu và dữ liệu bán hàng vẫn cần được cấu hình riêng."
+    ],
+    "uses": [
+      [
+        "Image nền và gói pipeline",
+        "Image Airflow bắt đầu từ bản có Python 3.11, chép mã Lakehouse, cài các provider cần thiết rồi dùng pip check để phát hiện xung đột phụ thuộc.",
+        "infrastructure/airflow/Dockerfile",
+        "FROM apache/airflow:",
+        "Tag chỉ rõ Airflow và phiên bản Python nền cho môi trường pipeline.",
+        {
+          "COPY --chown=airflow airflow/pyproject.toml /opt/pipeline/pyproject.toml": "Đặt khai báo gói vào image và gán chủ sở hữu phù hợp.",
+          "COPY --chown=airflow airflow/lakehouse /opt/pipeline/lakehouse": "Đưa mã lakehouse vào đường dẫn dùng khi cài đặt."
+        }
+      ],
+      [
+        "Multi-stage build",
+        "Dockerfile của ứng dụng lấy công cụ mc từ một stage khác. Container có thể gọi trình khách MinIO mà không phải dùng toàn bộ môi trường của stage đó.",
+        "services/platform-app/Dockerfile",
+        "COPY --from=minio-client",
+        "--from chọn stage chứa mc. Hai đường dẫn lần lượt chỉ vị trí nguồn và vị trí chạy lệnh trong image đích.",
+        {
+          "FROM python:3.11.13-slim": "Image cuối xuất phát từ Python slim, không kế thừa toàn bộ môi trường của stage công cụ."
+        }
+      ],
+      [
+        "Tận dụng bộ nhớ đệm khi build",
+        "Chép khai báo phụ thuộc và tệp khóa, cài trước phần thư viện, sau đó mới chép mã ứng dụng. Đổi mã nguồn đơn thuần có thể dùng lại lớp cài đặt trước.",
+        "services/platform-app/Dockerfile",
+        "uv sync --frozen",
+        "--frozen dùng tệp khóa hiện tại. --no-dev bỏ nhóm phát triển còn --no-install-workspace hoãn cài các package nội bộ.",
+        {
+          "COPY services/platform-app/pyproject.toml services/platform-app/pyproject.toml": "Khai báo phụ thuộc có mặt trước mã Python của ứng dụng.",
+          "COPY services/platform-app/src services/platform-app/src": "Đến đây mã src mới tham gia vào đầu vào của bước COPY."
+        }
+      ]
+    ],
+    "managed": "Docker ghép các lớp image và có thể tái sử dụng lớp build còn hợp lệ. Khi chạy container, dữ liệu ghi thêm nằm ở lớp ghi hoặc vị trí được gắn vào.",
+    "limit": "Một image dựng thành công chưa chứng minh kết nối được cơ sở dữ liệu, kho tệp hay các dịch vụ phụ thuộc.",
+    "extension": "So thời gian build khi chỉ sửa Python và khi thay đổi tệp khóa để nhìn rõ tác dụng của cache.",
+    "related": [
+      "compose",
+      "airflow",
+      "minio"
+    ],
+    "concepts": [
+      [
+        "Bản đóng gói và chương trình đang chạy khác gì nhau?",
+        "Bản đóng gói giống bản cài đặt có thể dùng nhiều lần. Từ đó, ta có thể tạo nhiều môi trường riêng và chạy chương trình trong từng môi trường.",
+        "Image và container",
+        "Image là mẫu môi trường đã dựng. Container là một lần chạy từ image đó, có tiến trình và phần ghi riêng."
+      ],
+      [
+        "Đổi một dòng mã có phải cài lại mọi thứ không?",
+        "Nếu đã cài các thư viện ở một bước riêng từ trước và các tệp liên quan giữ nguyên, Docker có thể dùng lại kết quả của bước đó.",
+        "Layer và cache",
+        "Các bước xây image tạo kết quả có thể dùng lại. Khi đầu vào của một bước thay đổi, các bước phụ thuộc có thể cần chạy lại."
+      ],
+      [
+        "Mã trên máy tính có tự xuất hiện trong bản đóng gói không?",
+        "Cần chỉ rõ những tệp nào được lấy vào và đặt ở đâu. Nhờ vậy người đọc có thể lần từ thư mục dự án tới vị trí chương trình dùng khi chạy.",
+        "Build context",
+        "COPY lấy dữ liệu từ vùng tệp đưa cho quá trình build hoặc từ stage khác. Đường dẫn trong image có thể khác đường dẫn trên máy phát triển."
+      ],
+      [
+        "Có cần giữ mọi công cụ đã dùng lúc chuẩn bị không?",
+        "Có thể dùng một môi trường để lấy công cụ rồi chỉ chép phần cần thiết sang bản chạy cuối. Đồ án làm vậy với công cụ quản lý kho tệp MinIO.",
+        "Multi-stage",
+        "Nhiều giai đoạn trong Dockerfile cho phép lấy riêng công cụ cần thiết từ một môi trường khác."
+      ]
+    ],
+    "mechanism": "Builder đánh giá từng bước cùng đầu vào của nó. Đặt tệp khai báo phụ thuộc trước mã nguồn giúp lần sửa một hàm Python không nhất thiết kéo theo cài lại mọi gói. Cache lớp build khác với thư mục cache của uv dùng lại các gói đã tải.",
+    "flow": [
+      "Tệp hướng dẫn Dockerfile chọn môi trường làm điểm xuất phát",
+      "Chép danh sách thư viện và phiên bản cần cài",
+      "Cài các thư viện cần cho ứng dụng bán hàng",
+      "Chép mã của ứng dụng vào môi trường đã chuẩn bị",
+      "Docker tạo bản đóng gói có thể dùng lại (image)",
+      "Docker Compose dùng bản đó tạo môi trường chạy ứng dụng (container)"
+    ],
+    "simulation": {
+      "title": "Sửa một hàm trong platform-app",
+      "rows": [
+        [
+          "Build đầu",
+          "Chưa có cache",
+          "Cài gói và sao chép mã."
+        ],
+        [
+          "Sửa một tệp src",
+          "Tệp khóa và khai báo gói giữ nguyên",
+          "Có thể dùng lớp cài phụ thuộc đã có."
+        ],
+        [
+          "Sao chép lại",
+          "Nội dung src thay đổi",
+          "Bước COPY tương ứng và bước phụ thuộc cần cập nhật."
+        ],
+        [
+          "Đổi tệp khóa",
+          "Đầu vào cài gói thay đổi",
+          "Không còn cơ sở dùng lại kết quả cài cũ."
+        ]
+      ],
+      "result": "Ví dụ giả định builder có cache và các đầu vào trước đó giữ nguyên. Cần xem log build để biết bước nào thực sự được dùng lại."
+    },
+    "choices": [
+      [
+        "Tách bước cài gói khỏi mã ứng dụng",
+        "Tiết kiệm thời gian khi thường chỉ sửa mã.",
+        "Cần sao chép đủ tệp mô tả workspace theo thứ tự."
+      ],
+      [
+        "Chép toàn bộ rồi mới cài gói",
+        "Ít dòng cấu hình.",
+        "Thay đổi nhỏ trong mã có thể làm mất cache cài đặt."
+      ]
+    ]
+  },
+  "compose": {
+    "name": "Docker Compose",
+    "group": "Cài đặt và khởi chạy",
+    "purpose": "Khởi động nhiều dịch vụ cùng nhau",
+    "role": "Docker Compose giúp mô tả cách nhiều chương trình chạy cùng nhau. Nhóm ghi vào một tệp chương trình nào cần chạy, cách chúng tìm nhau và việc nào phải hoàn tất trước.",
+    "why": "Nếu kho lưu tệp vừa bật nhưng chưa chuẩn bị xong nơi chứa dữ liệu, chương trình khác có dùng được ngay không?",
+    "story": [
+      "Kho MinIO đã khởi động. Tuy nhiên, nơi chứa các tệp bán hàng và quyền truy cập có thể chưa được tạo xong.",
+      "Compose đọc thứ tự đã khai báo. Trước hết nó đợi kho phản hồi, sau đó chạy việc chuẩn bị nơi chứa tệp. Dịch vụ quản lý bảng chỉ được khởi động khi những bước bắt buộc đã thành công.",
+      "Nếu việc chuẩn bị kho thất bại, người vận hành biết phải kiểm tra bước đó. Họ không cần đoán nên chờ thêm bao nhiêu giây rồi bật dịch vụ kế tiếp."
+    ],
+    "uses": [
+      [
+        "Thứ tự khởi động và kiểm tra sẵn sàng",
+        "minio-init chờ MinIO báo khỏe rồi chuẩn bị bucket và policy. Polaris chờ các tác vụ khởi tạo được cấu hình hoàn tất thành công.",
+        "docker-compose.yml",
+        "      minio-init:",
+        "minio-init là một phụ thuộc của Polaris. Điều kiện ngay dưới yêu cầu tác vụ phải hoàn tất thành công.",
+        {
+          "      polaris-bootstrap:": "polaris-bootstrap là tác vụ chuẩn bị riêng, phải xét cùng với phần khởi tạo kho."
+        }
+      ],
+      [
+        "Volume · Giữ dữ liệu",
+        "Dữ liệu của MinIO được gắn vào volume riêng. Tạo lại container và giữ volume sẽ giữ lại các tệp của kho.",
+        "docker-compose.yml",
+        "minio-data:/data",
+        "Bên trái dấu hai chấm là tên volume, bên phải là thư mục dữ liệu trong container. Giữ volume khi thay container giúp duy trì nội dung kho.",
+        {
+          "test: [\"CMD\", \"wget\", \"-q\", \"--spider\", \"http://127.0.0.1:9000/minio/health/live\"]": "Phép thử truy cập địa chỉ nội bộ của MinIO. Thử này chưa kiểm tra bucket và quyền của người đọc."
+        }
+      ],
+      [
+        "Mạng nội bộ và tên dịch vụ",
+        "Các dịch vụ cùng mạng dùng tên như minio để tìm nhau. Cấu hình S3 của Trino trỏ tới tên dịch vụ và cổng trong mạng này.",
+        "infrastructure/trino/catalog/lakehouse.properties",
+        "s3.endpoint=",
+        "Trong mạng dịch vụ, minio là tên đích và 9000 là cổng dịch vụ. localhost bên trong Trino sẽ chỉ chính nơi Trino chạy.",
+        {
+          "s3.path-style-access=true": "Truy cập kiểu đường dẫn giúp client gửi tên bucket sau địa chỉ dịch vụ."
+        }
+      ]
+    ],
+    "managed": "Compose tạo mạng, gắn volume và xử lý điều kiện phụ thuộc khi khởi động. Docker cung cấp cơ chế phân giải tên dịch vụ trong mạng.",
+    "limit": "Một dịch vụ đã báo khỏe lúc khởi động vẫn có thể gián đoạn sau đó. Điều kiện khởi động không bảo đảm một truy vấn luôn thành công.",
+    "extension": "Thử mô phỏng dịch vụ phụ thuộc khởi động chậm trong môi trường thử nghiệm và đo thời gian chờ của dịch vụ gọi.",
+    "related": [
+      "docker",
+      "minio",
+      "polaris"
+    ],
+    "concepts": [
+      [
+        "Một dịch vụ là gì?",
+        "Đó là một phần của hệ thống có nhiệm vụ riêng, chẳng hạn lưu tệp hay nhận câu hỏi tính doanh thu. Có phần chạy suốt ngày, có phần chỉ chạy một lần để chuẩn bị.",
+        "Service",
+        "Một mô tả cách chạy thành phần như MinIO hoặc Polaris. Một số service chỉ làm nhiệm vụ khởi tạo rồi thoát."
+      ],
+      [
+        "Bật lên khác sẵn sàng như thế nào?",
+        "Một chương trình có thể đã chạy nhưng còn đang khởi tạo. Ta có thể thử gửi yêu cầu nhỏ để xem nó đã phản hồi được chưa.",
+        "Healthcheck",
+        "Phép thử định kỳ do dịch vụ khai báo. Trạng thái running chỉ nói tiến trình đang chạy, healthy cần thỏa phép thử tương ứng."
+      ],
+      [
+        "Chương trình chạy xong rồi tự tắt có phải lỗi không?",
+        "Việc tạo nơi chứa tệp chỉ cần thực hiện xong một lần. Nếu nó kết thúc thành công thì dịch vụ đang đợi kết quả có thể tiếp tục.",
+        "depends_on",
+        "Quan hệ phụ thuộc có thể yêu cầu dịch vụ kia đã chạy, đã khỏe hoặc đã hoàn tất thành công."
+      ],
+      [
+        "Dữ liệu có mất khi tạo lại môi trường chạy không?",
+        "Đồ án dành chỗ lưu riêng cho tệp của MinIO. Nếu giữ chỗ lưu này khi tạo lại chương trình quản lý kho thì tệp vẫn còn.",
+        "Network và volume",
+        "Mạng cho phép dịch vụ tìm nhau theo tên. Volume giữ dữ liệu ngoài lớp ghi riêng của container."
+      ]
+    ],
+    "mechanism": "Compose dùng các quan hệ đã khai báo để sắp thứ tự khởi động. Với dịch vụ chạy lâu, có thể chờ kiểm tra sức khỏe. Với tác vụ tạo bucket, điều mong đợi là kết thúc thành công. Một dịch vụ chạy xong và thoát với mã 0 có thể là kết quả bình thường.",
+    "flow": [
+      "Khởi động kho lưu tệp MinIO",
+      "Kiểm tra kho đã phản hồi được chưa",
+      "Chạy tác vụ tạo vùng chứa tệp và thiết lập quyền (minio-init)",
+      "Đợi cả bước chuẩn bị kho và bước khởi tạo danh mục (polaris-bootstrap) hoàn tất",
+      "Khi đủ điều kiện, khởi động dịch vụ quản lý bảng Polaris",
+      "Trino có thể liên hệ Polaris để tra thông tin bảng"
+    ],
+    "simulation": {
+      "title": "Nếu MinIO đã chạy mà bucket chưa sẵn sàng",
+      "rows": [
+        [
+          "Khởi động",
+          "Tiến trình MinIO đã có nhưng chưa khỏe",
+          "minio-init còn đợi."
+        ],
+        [
+          "Healthcheck đạt",
+          "Có thể liên hệ MinIO",
+          "Tác vụ khởi tạo bắt đầu chuẩn bị kho."
+        ],
+        [
+          "Khởi tạo thất bại",
+          "Giả sử tác vụ trả mã lỗi",
+          "Chưa thỏa điều kiện khởi động Polaris."
+        ],
+        [
+          "Sau khi khắc phục",
+          "Các tác vụ bắt buộc đều hoàn thành và phụ thuộc khác đạt",
+          "Polaris có thể khởi động."
+        ]
+      ],
+      "result": "Cần xem log của service khởi tạo khi chẩn đoán. Trạng thái của container chạy lâu chưa kể hết câu chuyện."
+    },
+    "choices": [
+      [
+        "Khai báo điều kiện phụ thuộc",
+        "Thể hiện được mốc sẵn sàng khác nhau của từng loại dịch vụ.",
+        "Phải tự thiết kế phép thử đúng và xử lý gián đoạn sau khởi động."
+      ],
+      [
+        "Chờ một số giây cố định",
+        "Dễ viết khi thử nhanh.",
+        "Thời gian chuẩn bị thay đổi theo máy và trạng thái dữ liệu."
+      ]
+    ]
+  },
+  "scipy": {
+    "name": "SciPy",
+    "group": "Tìm hiểu dữ liệu",
+    "purpose": "Kiểm tra giả thuyết bằng số liệu",
+    "role": "SciPy cung cấp các công cụ tính toán và thống kê cho Python. Đồ án dùng nó để xem cách mô phỏng hành vi mua hàng nào gần với dữ liệu đã quan sát hơn.",
+    "why": "Trung bình mỗi người mua ba đơn. Có nên cho mọi khách giả lập đều mua ba lần?",
+    "story": [
+      "Cửa hàng A có hai khách mua lần lượt 1 và 5 đơn. Cửa hàng B có hai khách cùng mua 3 đơn. Cả hai nơi đều có trung bình 3 đơn mỗi người.",
+      "Nhóm dùng SciPy để tìm các con số điều chỉnh cho từng cách mô phỏng và tính xem mỗi cách dự đoán bao nhiêu người mua đúng một lần, hai lần hoặc nhiều hơn.",
+      "Ở A, một nửa số khách chỉ mua một lần. Ở B, không ai thuộc nhóm đó. So từng nhóm giúp phát hiện điều mà con số trung bình bỏ qua."
+    ],
+    "uses": [
+      [
+        "Tìm nghiệm · brentq",
+        "Thử các giá trị θ giữa 0 và 1 để trung bình lý thuyết của log-series khớp trung bình quan sát được. θ sau đó dùng để tính tỷ lệ khách có 1, 2 hoặc nhiều đơn.",
+        "generator/oltp/notebooks/purchase_behavior_eda.ipynb",
+        "brentq(lambda t:",
+        "lambda tạo hàm sai lệch theo t. log1p(−t) tính ln(1−t). Hai cận tránh 0 và 1 để biểu thức có nghĩa.",
+        {
+          "def log_series_theta(mean):": "Đầu vào mean là mục tiêu quan sát, kết quả trả về là tham số của phân phối."
+        }
+      ],
+      [
+        "Phân phối Poisson có điều kiện",
+        "Mẫu H&M chỉ gồm người đã mua. Sau khi tính xác suất có đúng k đơn, mã chia cho xác suất có ít nhất một đơn để so đúng nhóm người.",
+        "generator/oltp/notebooks/purchase_behavior_eda.ipynb",
+        "stats.poisson.pmf",
+        "pmf cho xác suất từng k, mẫu số loại phần xác suất ở 0 để so với người đã mua.",
+        {
+          "poisson = np.append(poisson, 1 - poisson.sum())": "Lấy 1 trừ tổng các nhóm đầu làm xác suất phần đuôi, tránh bỏ sót khách mua nhiều.",
+          "labels = [str(i) for i in k] + [\"10+\"]": "Gộp từ 10 đơn trở lên thành một nhãn để so cùng ranh giới."
+        }
+      ],
+      [
+        "Tương quan hạng · Spearman",
+        "So thứ hạng giá với thứ hạng số chiếc bán được. Kết quả gần 0 trong mẫu cho thấy nhìn giá riêng lẻ khó đoán mẫu nào bán chạy.",
+        "generator/oltp/notebooks/purchase_behavior_eda.ipynb",
+        "stats.spearmanr(product_sales",
+        "spearmanr nhận hai cột ghép theo sản phẩm, statistic lấy hệ số rồi round làm tròn khi in. Ví dụ giá xếp hạng [1,2,3] và số bán [3,2,1] cho tương quan −1. Không thể từ đó suy ra nguyên nhân.",
+        {}
+      ]
+    ],
+    "managed": "SciPy thực hiện các bước lặp tìm nghiệm và phép xếp hạng thống kê. Người viết vẫn chọn phương trình, nhóm quan sát và tiêu chí so sánh.",
+    "limit": "Khớp trung bình chưa bảo đảm mô hình khớp mọi nhóm. Tương quan thấp cũng chưa chứng minh giá không ảnh hưởng quyết định mua.",
+    "extension": "Thử ước lượng tham số trên một năm và đánh giá trên một năm khác để kiểm tra khả năng áp dụng ngoài mẫu.",
+    "related": [
+      "numpy",
+      "matplotlib"
+    ],
+    "concepts": [
+      [
+        "Tỷ lệ dự đoán có ý nghĩa gì?",
+        "Nếu một cách mô phỏng dự đoán 40% khách mua đúng một lần thì ta kỳ vọng khoảng 40 trong 100 khách như vậy. Mỗi lần tạo thử có thể cho số khác đôi chút.",
+        "Phân phối xác suất",
+        "Mô tả khả năng quan sát từng kết quả. PMF cho xác suất tại một giá trị rời rạc như đúng 2 đơn. PDF mô tả mật độ của đại lượng liên tục."
+      ],
+      [
+        "Làm sao chọn con số điều chỉnh cho mô hình?",
+        "Hình dung một núm chỉnh làm số đơn trung bình thay đổi. SciPy giúp tìm vị trí mà mức trung bình dự đoán khớp mức quan sát được.",
+        "Tìm nghiệm",
+        "Muốn chọn tham số để trung bình dự đoán bằng trung bình quan sát, đưa hiệu hai giá trị về 0. brentq thu hẹp khoảng có nghiệm khi hàm liên tục và hai đầu trái dấu."
+      ],
+      [
+        "Tại sao phải biết đang xét những khách nào?",
+        "Nếu sổ bán hàng chỉ ghi người từng mua, ta phải so với nhóm đã mua trong mô phỏng. Tính cả người chỉ ghé xem sẽ làm mẫu số khác đi.",
+        "Xác suất có điều kiện",
+        "Nếu chỉ quan sát người đã mua, xác suất k đơn với k ≥ 1 phải chia cho xác suất có ít nhất một đơn."
+      ],
+      [
+        "Giá cao có luôn đi cùng số bán thấp không?",
+        "Có thể xếp hạng sản phẩm theo giá rồi theo lượng bán và xem hai thứ tự liên hệ thế nào. Dù chúng có liên hệ, vẫn cần thêm bằng chứng để kết luận nguyên nhân.",
+        "Spearman",
+        "Hệ số tương quan của hai dãy thứ hạng, nhận giá trị từ −1 đến 1. Gần 1 nghĩa là thường cùng tăng theo hạng. Gần −1 nghĩa là thường ngược chiều."
+      ]
+    ],
+    "mechanism": "Với log-series, trung bình lý thuyết là −θ / ((1−θ) × ln(1−θ)). Notebook trừ trung bình mẫu, tìm θ giữa 0 và 1 rồi so tỷ lệ ở từng nhóm số đơn. Làm khớp trung bình chỉ giải một phương trình. Tỷ lệ khách mua một lần và số khách mua rất nhiều vẫn có thể lệch.",
+    "flow": [
+      "Đếm số đơn của từng người đã mua trong tập dữ liệu tham khảo",
+      "Tính số đơn trung bình mỗi người",
+      "Tìm giá trị điều chỉnh để mức trung bình dự đoán khớp với mức quan sát",
+      "Tính tỷ lệ dự đoán cho nhóm mua một lần, hai lần và nhiều hơn",
+      "Đối chiếu với cách giả định mọi người có cùng nhịp mua, chỉ xét người đã mua",
+      "Vẽ các tỷ lệ cạnh số liệu thật để nhận ra nhóm nào dự đoán còn lệch"
+    ],
+    "simulation": {
+      "title": "Vì sao phải bỏ nhóm 0 đơn khi so Poisson?",
+      "rows": [
+        [
+          "Giả sử λ = 1",
+          "P(K=0) = exp(−1) ≈ 0,368",
+          "Khoảng 36,8% tổng thể chưa mua."
+        ],
+        [
+          "Nhóm quan sát",
+          "P(K≥1) ≈ 0,632",
+          "Chỉ nhóm này có trong tập người đã mua."
+        ],
+        [
+          "Một đơn",
+          "P(K=1) ≈ 0,368",
+          "Trong nhóm đã mua, tỷ lệ là 0,368 / 0,632 ≈ 58,2%."
+        ]
+      ],
+      "result": "λ = 1 chỉ để minh họa mẫu số. Đây không phải tỷ lệ đo trên H&M."
+    },
+    "choices": [
+      [
+        "Khớp tham số rồi so phân bố",
+        "Thấy được mô hình nào lệch ở nhóm mua một lần hay mua nhiều.",
+        "Kết quả phụ thuộc khoảng thời gian và cách chọn mẫu."
+      ],
+      [
+        "Chỉ so trung bình",
+        "Tính nhanh, dễ truyền đạt.",
+        "Hai mẫu [1, 5] và [3, 3] đều có trung bình 3 nhưng hành vi khác nhau."
+      ]
+    ]
+  },
+  "matplotlib": {
+    "name": "Matplotlib",
+    "group": "Tìm hiểu dữ liệu",
+    "purpose": "Vẽ biểu đồ khi phân tích dữ liệu",
+    "role": "Matplotlib giúp Python vẽ biểu đồ từ các con số. Trong đồ án, nhóm dùng các hình này khi tìm hiểu thói quen mua hàng và kiểm tra xem dữ liệu giả lập có giống dữ liệu quan sát được hay không.",
+    "why": "Ngày giảm giá có nhiều đơn hơn. Vậy có phải khách cũng chuyển sang mua nhiều hơn lúc nửa đêm?",
+    "story": [
+      "Ngày thường có 10 trong 100 đơn được đặt lúc 0 giờ. Ngày giảm giá có 30 trong 600 đơn vào giờ đó. Nếu chỉ nhìn số đơn, ta thấy con số tăng gấp ba.",
+      "Nhóm đổi số đơn từng giờ thành phần trăm tổng đơn của từng ngày. Matplotlib vẽ hai đường trên cùng một hình để so từng giờ.",
+      "Tại 0 giờ, đường ngày thường ở 10%, đường ngày giảm giá ở 5%. Số đơn tăng nhưng tỷ trọng lại giảm một nửa."
+    ],
+    "uses": [
+      [
+        "Cột và đường trên cùng trục",
+        "Mỗi cột xám là tỷ lệ khách có một số đơn nhất định. Đường xanh và đỏ là dự báo. Nhìn nhóm một đơn để thấy giả định mọi khách mua cùng tốc độ lệch ra sao.",
+        "generator/oltp/notebooks/purchase_behavior_eda.ipynb",
+        "ax.bar(labels, observed",
+        "observed là tỷ lệ từ 0 tới 1. Nhân 100 để nhãn phần trăm đúng đơn vị. Mỗi nhãn x ứng với cùng nhóm số đơn trên mọi lớp.",
+        {
+          "ax.plot(labels, log_series * 100, \"o-\", color=\"#1f6feb\", label=f\"Log-series θ = {theta12:.3f}\")": "Đường log-series dùng cùng nhãn và cùng hệ số 100 để so với cột xám.",
+          "ax.plot(labels, poisson * 100, \"s--\", color=\"#d1495b\", label=\"Mọi khách cùng tốc độ (Poisson)\")": "Đường Poisson dùng nét đứt và dấu vuông để phân biệt hai giả thuyết."
+        }
+      ],
+      [
+        "Histogram · So phân bố",
+        "Hai hình đặt cạnh nhau so log số chiếc bán của tất cả mẫu với các mẫu có giao dịch đủ năm. Hình thứ hai dùng mật độ để so với đường chuông chuẩn.",
+        "generator/oltp/notebooks/purchase_behavior_eda.ipynb",
+        "hist(log_units",
+        "Chia miền log số bán thành 40 khoảng. density=True đưa histogram về mật độ để so với PDF, thay vì đếm số mẫu ở trục dọc.",
+        {
+          "grid = np.linspace(log_units.min(), log_units.max(), 200)": "Lấy 200 vị trí trên trục ngang để đường lý thuyết đủ mịn.",
+          "ax[1].plot(grid, stats.norm.pdf(grid, log_units.mean(), sigma_popularity), color=\"#1f6feb\", label=\"Chuông chuẩn\")": "Tính mật độ chuẩn tại các vị trí đó rồi vẽ trên cùng hệ trục."
+        }
+      ],
+      [
+        "Đường theo giờ · So nhịp đặt đơn",
+        "Hai đường biểu diễn tỷ lệ đơn mỗi giờ của Olist ở ngày thường và Black Friday. Tại 0h có thể so tỷ trọng dù tổng đơn hai nhóm khác nhau.",
+        "generator/oltp/notebooks/purchase_behavior_eda.ipynb",
+        "ax.plot(olist_sale",
+        "Mỗi điểm ứng với một giờ, đường nối giúp nhìn nhịp lên xuống. Nhân 100 đổi sang phần trăm của riêng ngày sale.",
+        {
+          "ax.plot(olist_normal * 100, \"-o\", color=\"#1f6feb\", label=\"Olist ngày thường\")": "Đường ngày thường là mốc so sánh trên cùng trục.",
+          "ax.set(xlabel=\"Giờ địa phương\", ylabel=\"% đơn trong ngày\", xticks=range(0, 24, 2), title=\"Giờ đặt hàng\")": "Khoảng cách hai giờ giữa nhãn trục giúp dễ đọc, dữ liệu vẫn có từng giờ."
+        }
+      ]
+    ],
+    "managed": "Matplotlib chia khoảng cho histogram, tính tọa độ theo thang trục và vẽ chú giải. Atlas hiển thị ảnh đã lưu cùng ô notebook.",
+    "limit": "Chiều cao cột mật độ khác số lượng quan sát. Độ rộng khoảng và cách chọn trục có thể thay đổi cảm nhận về phân bố.",
+    "extension": "Thử nhiều cách chia khoảng và đối chiếu với các phân vị để xem nhận xét từ biểu đồ có ổn định không.",
+    "related": [
+      "scipy",
+      "numpy"
+    ],
+    "concepts": [
+      [
+        "Đọc một biểu đồ nên bắt đầu ở đâu?",
+        "Đọc tên biểu đồ rồi xem trục ngang và trục dọc đo gì. Trong ví dụ trên, đi ngang là đổi giờ, đi lên là tăng tỷ lệ đơn trong ngày.",
+        "Figure và Axes",
+        "Figure là cả hình. Axes là một vùng vẽ với trục, nhãn và các lớp dữ liệu. Một hình có thể đặt hai vùng vẽ cạnh nhau."
+      ],
+      [
+        "Khi nào dùng cột, khi nào dùng đường?",
+        "Cột giúp so nhóm khách mua một lần với nhóm mua hai lần. Đường giúp theo dõi nhịp mua tăng giảm qua các giờ liên tiếp.",
+        "Cột và đường",
+        "Cột phù hợp để so các nhóm rời rạc. Đường nối các điểm theo thứ tự, chẳng hạn 24 giờ trong ngày. Cần đọc đúng đơn vị của trục dọc."
+      ],
+      [
+        "Nếu có quá nhiều giá trị khác nhau thì sao?",
+        "Ta chia số lượng bán thành từng khoảng rồi đếm có bao nhiêu mẫu áo nằm trong mỗi khoảng. Nhìn các cột sẽ thấy phần lớn mẫu bán nhiều hay ít.",
+        "Histogram",
+        "Chia trục số thành các khoảng rồi đếm quan sát trong từng khoảng. Khi chuẩn hóa mật độ, diện tích mỗi cột thể hiện tỷ lệ quan sát."
+      ],
+      [
+        "Vì sao đổi số đơn sang phần trăm?",
+        "Hai ngày có tổng đơn rất khác nhau. Đưa mỗi ngày về 100% giúp so thời điểm khách thích mua. Muốn biết nhân viên phải xử lý bao nhiêu đơn thì vẫn phải xem số lượng thật.",
+        "Chuẩn hóa",
+        "Đổi số lượng sang phần trăm trong từng nhóm để so hình dạng khi kích thước hai nhóm khác nhau."
+      ]
+    ],
+    "mechanism": "Matplotlib đặt mỗi lớp vẽ lên hệ tọa độ của Axes. Vì vậy cột quan sát và đường dự đoán phải dùng cùng thứ tự nhãn và cùng đơn vị. Với histogram mật độ, chiều cao bằng số quan sát trong khoảng chia cho tổng số quan sát và độ rộng khoảng. Tổng diện tích các cột bằng 1 khi toàn bộ mẫu nằm trong miền vẽ.",
+    "flow": [
+      "Đếm số đơn từng giờ trong trang phân tích dữ liệu (notebook)",
+      "Đổi số đơn mỗi giờ thành phần trăm tổng đơn trong ngày",
+      "Vẽ đường biểu diễn ngày thường",
+      "Vẽ thêm đường của ngày giảm giá trên cùng hệ trục",
+      "Ghi tên trục và chú thích màu của hai đường",
+      "So từng giờ để tìm khoảng thời gian có tỷ trọng đơn thay đổi nhiều"
+    ],
+    "simulation": {
+      "title": "Black Friday nhiều đơn hơn thì tỷ trọng lúc 0 giờ có lớn hơn?",
+      "rows": [
+        [
+          "Ngày thường",
+          "10 trong 100 đơn ở 0 giờ",
+          "Điểm trên đường ngày thường là 10%."
+        ],
+        [
+          "Ngày sale",
+          "30 trong 600 đơn ở 0 giờ",
+          "Điểm trên đường sale là 5%."
+        ],
+        [
+          "Đọc biểu đồ",
+          "30 lớn hơn 10 nhưng 5% nhỏ hơn 10%",
+          "Số đơn tăng, tỷ trọng trong ngày lại giảm."
+        ]
+      ],
+      "result": "Các số là giả định. Đường phần trăm trả lời thời điểm đặt hàng tập trung ở đâu, không cho biết tổng đơn từng ngày."
+    },
+    "choices": [
+      [
+        "So tỷ trọng trên cùng trục",
+        "Phân biệt thay đổi nhịp mua với thay đổi quy mô.",
+        "Cần xem thêm số quan sát để đánh giá độ ổn định."
+      ],
+      [
+        "Vẽ số đếm tuyệt đối",
+        "Nhận ra giờ có tải đơn lớn.",
+        "Ngày có nhiều đơn có thể che khuất khác biệt về phân bố."
+      ]
+    ]
+  }
+}

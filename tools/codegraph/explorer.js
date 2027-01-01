@@ -1,6 +1,6 @@
 const {catalog,bi,tests,terms,stale,outdated}=graph.atlas;
 const pages={
-  architecture:'Kiến trúc hệ thống',business:'Luồng nghiệp vụ',
+  architecture:'Kiến trúc hệ thống',technology:'Công nghệ ứng dụng',business:'Luồng nghiệp vụ',
   catalog:'Danh mục bảng',kpi:'Từ điển KPI',
   quality:'Chất lượng dữ liệu',impact:'Phạm vi ảnh hưởng',recovery:'Sự cố và phục hồi',
   health:'Sức khỏe Atlas',code:'Bản đồ mã nguồn',notebook:'Notebook EDA'
@@ -47,6 +47,134 @@ function pick(page,values,key,describe=x=>names[x]||x){
 }
 function tabs(page,items,key){
   return items.map(x=>nav(page,x,x,x===key?'btn picked':'btn')).join('');
+}
+const technologies=graph.atlas.technologies;
+let techQuery='';
+function technologyPage(page,key){
+  if(!Object.hasOwn(technologies,key))key='pyarrow';
+  const tech=technologies[key];
+  const groups=[...new Set(Object.values(technologies).map(t=>t.group))];
+  const menu=groups.map(group=>'<section><div class="label">'+esc(group)+'</div>'+
+    Object.entries(technologies).filter(([,t])=>t.group===group).map(([id,t])=>
+      '<a class="kpi-item'+(id===key?' on':'')+'" href="#technology/'+id+'" data-tech="'+id+'"'+
+      (id===key?' aria-current="page"':'')+'><strong>'+esc(t.name)+'</strong><small>'+esc(t.purpose)+'</small></a>').join('')+'</section>').join('');
+  const examples=tech.uses.map(([topic,lesson,id,line,notes],i)=>{
+    const path=nodes[id].path;
+    const annotated=notes.map(([number,note])=>{
+      const label=path.split('/').pop()+' · L'+number+' ↗';
+      const jump=number===line?source(id,label,number):btn(id,esc(label),'tech-line',number);
+      return '<div class="tech-note'+(number===line?' focus':'')+'">'+jump+
+        codeSnippet(src[path][number-1].trim(),codeLang(path).id)+paragraph(note)+'</div>';
+    }).join('');
+    return '<details class="tech-example"'+(i===0?' open':'')+'><summary>'+esc(topic)+'</summary>'+
+      paragraph(lesson)+annotated+'</details>';
+  }).join('');
+  const simulation=tech.simulation;
+  const grid=(headers,rows)=>table(headers,rows.map(row=>row.map(esc)));
+  const calculator=key==='pyarrow'?'<div class="tech-calc"><label>Thử với số dòng khác'+
+    '<input id="techRows" type="number" min="0" max="1000000000" step="1" value="450000"></label>'+
+    '<small>Giả định một lượt trích xuất, đọc 10.000 dòng mỗi lô và gom 200.000 dòng mỗi lần ghi.</small>'+
+    '<output id="techTotals" for="techRows"></output></div>':'';
+  const [problem,action,outcome]=tech.story;
+  const illustration=tech.illustration?'<div class="tech-illustration">'+grid(tech.illustration[0],tech.illustration.slice(1))+
+    '<small>“Chưa có” biểu thị ô trống trong dữ liệu.</small></div>':'';
+  const chapters=[
+    ['Tình huống','<h3>'+esc(tech.why)+'</h3>'+paragraph(problem)+paragraph(action)+
+      '<div class="kpi-formula">'+esc(outcome)+'</div>'+illustration+
+      '<div class="kpi-boards"><span>Liên quan</span>'+tech.related.map(id=>nav(page,id,technologies[id].name,'kpi-board-chip')).join('')+'</div>'],
+    ['Hỏi đáp',tech.concepts.map(([question,answer,term,text])=>
+      '<h3>'+esc(question)+'</h3>'+paragraph(answer)+'<details class="tech-term"><summary>Thuật ngữ · '+
+      esc(term)+'</summary>'+paragraph(text)+'</details>').join('')],
+    ['Nguyên lý','<h3>Cơ chế có sẵn của '+esc(tech.name)+'</h3>'+paragraph(tech.managed)+paragraph(tech.mechanism)],
+    ['Luồng xử lý','<ol class="tech-flow">'+tech.flow.map(step=>'<li>'+esc(step)+'</li>').join('')+'</ol>'],
+    ['Đọc code','<div class="tech-examples"><span class="label">Đồ án trực tiếp triển khai · '+tech.uses.length+
+      ' ví dụ</span>'+paragraph('Chọn kỹ thuật để xem các dòng quan trọng. Bấm tên tệp để mở mã trong ngữ cảnh.')+examples+'</div>'],
+    ['Mô phỏng','<h3>'+esc(simulation.title)+'</h3><small>Ví dụ minh họa · Không phải số liệu thực thi</small>'+
+      grid(['Bước','Dữ liệu và điều kiện','Kết quả'],simulation.rows)+paragraph(simulation.result)+calculator],
+    ['Thiết kế',grid(['Phương án','Lợi ích','Đánh đổi'],tech.choices)],
+    ['Mở rộng','<h3>Giới hạn cần lưu ý</h3>'+paragraph(tech.limit)+'<h3>Hướng học thêm</h3>'+paragraph(tech.extension)]
+  ];
+  const toc=chapters.map(([label],i)=>'<button type="button" data-chapter="'+i+'" aria-controls="techPart'+i+'">'+
+    '<b>0'+(i+1)+'</b> '+label+'</button>').join('');
+  const parts=chapters.map(([label,body],i)=>'<details class="box tech-part" id="techPart'+i+'"'+(i<2?' open':'')+'>'+
+    '<summary>0'+(i+1)+' · '+label+'</summary>'+body+'<button class="tech-top">↑ Mục lục</button></details>').join('');
+  return '<div class="kpi-layout tech-layout"><nav class="kpi-side" aria-label="Danh sách công nghệ">'+
+    '<input type="search" class="kpi-search" id="techSearch" aria-label="Tìm công nghệ hoặc công việc" placeholder="Tìm theo tên hoặc việc cần làm…" value="'+esc(techQuery)+'">'+
+    '<div id="techList" class="kpi-items">'+menu+'</div><small id="techCount" class="kpi-count" aria-live="polite"></small></nav>'+
+    '<div class="kpi-main"><div class="box tech-intro"><span class="label">'+esc(tech.group)+'</span>'+
+    '<h2>'+esc(tech.name)+'</h2>'+paragraph(tech.role)+'<nav id="techToc" aria-label="Mục lục bài học">'+toc+'</nav></div>'+parts+'</div></div>';
+}
+function mountTechnology(){
+  const search=$('techSearch'),list=$('techList');
+  const main=document.querySelector('.tech-layout .kpi-main');
+  const annotations=[...main.querySelectorAll('.tech-note')];
+  main.onclick=e=>{
+    const link=e.target.closest('button[data-key]');
+    if(link)history.replaceState({techNote:annotations.indexOf(link.closest('.tech-note'))},'');
+    const jump=e.target.closest('[data-chapter]');
+    if(jump){
+      const part=$(jump.getAttribute('aria-controls'));
+      part.open=true;
+      part.querySelector('summary').focus({preventScroll:true});
+      part.scrollIntoView();
+    }
+    if(e.target.matches('.tech-top')){
+      $('techToc').querySelector('button').focus({preventScroll:true});
+      main.scrollIntoView();
+    }
+  };
+  const rows=$('techRows');
+  if(rows){
+    rows.oninput=()=>{
+      const n=rows.valueAsNumber;
+      $('techTotals').textContent=rows.validity.valid&&Number.isInteger(n)?
+        Math.ceil(n/10000)+' lô có dữ liệu · '+(Math.floor(n/10000)+1)+' lần fetchmany · '+
+        Math.ceil(n/200000)+' lần append · '+(n%200000).toLocaleString('vi-VN')+' dòng ghi ở nhánh xử lý phần dư':
+        'Nhập số nguyên từ 0 đến 1.000.000.000.';
+    };
+    rows.oninput();
+  }
+  const normalize=text=>text.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replaceAll('đ','d');
+  const filter=()=>{
+    techQuery=search.value;
+    const q=normalize(techQuery.trim());
+    let count=0;
+    for(const link of list.querySelectorAll('a')){
+      const t=technologies[link.dataset.tech];
+      const examples=t.uses.map(([topic,lesson,id,,notes])=>[topic,lesson,
+        ...notes.map(([line,note])=>note+' '+src[nodes[id].path][line-1])].join(' '));
+      const content=[t.name,t.group,t.purpose,t.role,t.why,t.story,t.managed,t.mechanism,t.limit,t.extension,t.concepts,t.flow,
+        t.simulation.title,t.simulation.rows,t.simulation.result,t.choices,...examples];
+      link.hidden=!normalize(content.flat(2).join(' ')).includes(q);
+      if(!link.hidden)count++;
+    }
+    for(const group of list.children)group.hidden=!group.querySelector('a:not([hidden])');
+    $('techCount').textContent=count?count+' công nghệ':'Không tìm thấy. Thử tên công cụ hoặc kỹ thuật khác.';
+  };
+  search.oninput=filter;
+  search.onkeydown=e=>{
+    if(e.key==='Enter')list.querySelector('a:not([hidden])')?.click();
+  };
+  filter();
+  const active=list.querySelector('.on');
+  if(active.hidden){search.value='';filter()}
+  active.scrollIntoView({block:'nearest'});
+  const reveal=target=>{
+    if(!target)return;
+    target.closest('.tech-part').open=true;
+    const example=target.closest('.tech-example,.tech-term');
+    if(example)example.open=true;
+    target.scrollIntoView({block:'center'});
+  };
+  const findTopic=()=>{
+    const q=normalize(search.value.trim());
+    if(!q||normalize(active.textContent).includes(q)||normalize(main.querySelector('.tech-intro p').textContent).includes(q))return;
+    const match=selector=>[...main.querySelectorAll(selector)].find(el=>normalize(el.textContent).includes(q));
+    reveal(match('.tech-example summary')||match('.tech-part :is(h3,p,code,li,td,.kpi-formula,.tech-term summary)'));
+  };
+  active.onclick=findTopic;
+  if(annotations[history.state?.techNote])reveal(annotations[history.state.techNote]);
+  else findTopic();
 }
 function studyPage(page,key){
   const group=page==='architecture'?architecture:businesses;
@@ -721,6 +849,8 @@ function mountImpact(rootKey){
   rebuild(Object.keys(impState.positions).length===0,true);
 }
 const columnNotes={
+  public_id:'UUID công khai để API nhận diện bản ghi, duy nhất trong bảng nguồn',
+  product_public_id_snapshot:'UUID công khai của sản phẩm được lưu lúc đặt hàng',
   order_id:'Khóa đơn hàng',order_number:'Mã đơn hiển thị',customer_id:'Khách hàng',created_at:'Thời điểm tạo',
   updated_at:'Lần cập nhật gần nhất',paid_at:'Thời điểm thanh toán',completed_at:'Thời điểm hoàn tất',
   order_date:'Ngày đặt theo giờ Việt Nam',revenue_date:'Ngày nghiệp vụ doanh thu',status:'Trạng thái nghiệp vụ',
@@ -735,6 +865,28 @@ function columnNote(c){
   const [base,suffix]=[c.slice(0,c.lastIndexOf('_')),c.split('_').at(-1)];
   const prefix={id:'Mã',key:'Khóa',at:'Thời điểm',vnd:'Giá trị VND',snapshot:'Giá trị lưu tại giao dịch',date:'Ngày'};
   return prefix[suffix]?prefix[suffix]+' · '+base:'Chưa có chú giải riêng';
+}
+function publicIdGuide(n){
+  if(n.kind!=='PostgreSQL')return '';
+  const {columns,pk}=catalog['postgres.'+n.name];
+  if(!columns.public_id&&!['orders','cart_items'].includes(n.name))return '';
+  const intro=columns.public_id?
+    'Trong bảng <code>'+esc(n.name)+'</code>, <code>'+esc(pk)+'</code> là khóa chính để PostgreSQL nhận diện và nối các dòng. API có thể dùng <code>public_id</code> để chỉ đúng dòng đó mà không lộ số thứ tự nội bộ.':
+    n.name==='orders'?'Khách tra đơn bằng <code>order_number</code>. Hệ thống dùng <code>order_id</code> để nối đơn với các dòng hàng nên bảng này không cần thêm một UUID công khai.':
+    'Khi sửa giỏ hàng, khách chọn biến thể sản phẩm. Hệ thống tìm dòng theo giỏ của khách và biến thể đó, nên từng dòng giỏ không cần mã công khai riêng.';
+  return fold(columns.public_id?'Vì sao có cả '+pk+' và public_id?':'Vì sao '+n.name+' không có public_id?',
+    '<p>'+intro+'</p>'+
+    '<p><strong>Ví dụ khi thêm áo vào giỏ</strong></p><ol>'+
+    '<li>Khách chọn áo đen cỡ M. Ứng dụng gửi <code>variant_public_id</code>, tức UUID của đúng màu và cỡ này.</li>'+
+    '<li>API '+source(api('cart.service._resolve_sellable_variant'),'tra UUID và kiểm tra áo còn được bán')+'. Giả sử dòng tìm được có <code>variant_id = 123</code>.</li>'+
+    '<li>Hệ thống '+source(api('cart.service.set_item._work'),'tìm hoặc thêm dòng trong giỏ')+' bằng <code>cart_id</code> và <code>variant_id = 123</code>.</li></ol>'+
+    '<p><strong>Vì sao dùng hai mã?</strong> UUID khó đoán hơn dãy 122, 123, 124. Khóa số BIGINT chiếm 8 byte so với 16 byte của UUID, giúp các bảng tham chiếu lưu khóa gọn hơn. Đổi lại, bảng gốc phải lưu thêm UUID và duy trì chỉ mục UNIQUE để ngăn trùng mã trong bảng.</p>'+
+    '<p><strong>Biết mã có được xem dữ liệu không?</strong> Mã chỉ xác định bản ghi. Ví dụ, khi khách tra đơn bằng <code>order_number</code>, API vẫn '+source(api('orders.service.get_order_detail'),'kiểm tra đơn có thuộc khách đó không')+'.</p>');
+}
+function goldGuide(n){
+  if(!n.rationale)return '';
+  return '<h3>Lý do thiết kế</h3>'+paragraph(n.rationale)+
+    '<h3>Câu hỏi nghiệp vụ</h3><ul>'+n.questions.map(q=>'<li>'+esc(q)+'</li>').join('')+'</ul>';
 }
 const dqBizGuide={
   sales_marts_agree:{
@@ -2457,6 +2609,7 @@ function canvasInspectorHtml(id,model,edgesList){
         files[n.path]?.includes("materialized='incremental'")?'Merge tăng dần theo khóa.':'Dựng lại toàn bảng theo cấu hình Gold.');
     const grain=info?.pk||spec?.pk||({mart_inventory_current:'location_type, store_key, variant_key',mart_inventory_health_daily:'inventory_date, location_type, store_key, category_key'})[n.name];
     body+='<p><strong>'+(root?'Một dòng theo khóa nguồn ':'Một dòng theo khóa hoặc nhóm ')+'</strong><code>'+esc(grain||'chưa xác định')+'</code></p>';
+    body+=publicIdGuide(n)+goldGuide(n);
     body+='<p>'+esc(mode)+'</p>';
     if(spec)body+='<p>'+source('bronze.'+n.name,'TableSpec')+' · '+source('postgres.'+n.name,'DDL gốc')+'</p>';
     const tasks=(incoming[id]||[]).filter(e=>e[2]==='Chọn').map(e=>source(e[0],e[0])).join(' · ');
@@ -3188,7 +3341,7 @@ function showPage(){
   }
   $('menu').innerHTML=Object.entries(pages).map(([id,label])=>
     (groups[id]?'<small>'+groups[id]+'</small>':'')+nav(id,'',label,id===page?'active':'')).join('');
-  const views={architecture:studyPage,business:studyPage,recovery:drill,impact:inspect,
+  const views={architecture:studyPage,technology:technologyPage,business:studyPage,recovery:drill,impact:inspect,
     catalog:canvasPage,quality:()=>quality(key),kpi,health};
   $('study').classList.toggle('canvas-mode',page==='catalog'||page==='impact');
   $('study').innerHTML=(page==='catalog'||page==='impact'?'':'<span class="label">'+esc(groups[page]||'D&K · Code Atlas')+'</span><h1>'+pages[page]+'</h1>')+
@@ -3198,6 +3351,7 @@ function showPage(){
   if(page==='quality')mountQuality();
   if(page==='impact')mountImpact(key);
   window.scrollTo(0,0);
+  if(page==='technology')mountTechnology();
 }
 $('study').onchange=e=>{
   const input=e.target;

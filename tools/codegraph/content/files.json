@@ -675,6 +675,11 @@
     }
   },
   "dbt/models/oltp/dim_city.sql": {
+    "rationale": "Cùng mất ba ngày giao hàng nhưng mỗi địa bàn có thể có thời hạn cam kết khác nhau. Đặt thời hạn cạnh mã thành phố giúp các báo cáo đánh giá đúng hẹn theo cùng một quy tắc.",
+    "questions": [
+      "Mỗi thành phố thuộc vùng giao hàng nào và có thời hạn giao bao nhiêu ngày?",
+      "Thành phố nào chưa có thời hạn cam kết để đánh giá việc giao trễ?"
+    ],
     "purpose": "Bổ sung cam kết giao hàng cho từng thành phố.",
     "output": "Một dòng theo city_key. Thiếu mã khớp trong seed thì vùng và SLA để NULL.",
     "steps": {
@@ -683,6 +688,11 @@
     }
   },
   "dbt/models/oltp/dim_customer.sql": {
+    "rationale": "Một tài khoản có thể dùng để mua hàng hoặc làm việc tại cửa hàng. Bảng này chỉ giữ tài khoản khách mua và lưu trạng thái hiện tại của từng người, tránh đếm một khách nhiều lần vì họ đặt nhiều đơn.",
+    "questions": [
+      "Mỗi thành phố có bao nhiêu tài khoản khách hàng được tạo trong tháng?",
+      "Bao nhiêu khách hiện bị chặn thanh toán khi nhận hàng?"
+    ],
     "purpose": "Tách khách mua hàng khỏi tài khoản nhân sự trong cùng bảng nguồn.",
     "output": "Mỗi customer_key có địa bàn, tình trạng COD và ngày tạo tài khoản theo giờ Việt Nam.",
     "steps": {
@@ -692,6 +702,11 @@
     }
   },
   "dbt/models/oltp/dim_date.sql": {
+    "rationale": "Ngày không có đơn sẽ vắng mặt nếu chỉ lấy lịch từ đơn hàng. Một lịch chung có đủ các ngày giúp báo cáo hiển thị cả ngày vắng khách và dùng cùng mốc lễ, cuối tuần, khuyến mãi.",
+    "questions": [
+      "Tháng này có bao nhiêu ngày cuối tuần?",
+      "Những đợt khuyến mãi nào trùng ngày lễ?"
+    ],
     "purpose": "Sinh lịch liên tục để báo cáo có cả những ngày không bán hàng.",
     "output": "Một dòng mỗi date_day trong các năm liên quan, kèm cờ cuối tuần, lễ và đợt bán.",
     "inputs": [
@@ -709,6 +724,11 @@
     }
   },
   "dbt/models/oltp/dim_product.sql": {
+    "rationale": "Một mẫu áo có thể có nhiều màu và cỡ. Giữ tên mẫu và danh mục ở cấp sản phẩm giúp đếm mẫu một lần và gom các lựa chọn màu, cỡ về đúng mẫu.",
+    "questions": [
+      "Mỗi danh mục hiện có bao nhiêu mẫu đang kinh doanh?",
+      "Những mẫu nào được tạo trong tháng và hiện vẫn còn hoạt động?"
+    ],
     "purpose": "Ghép tên sản phẩm với danh mục cho báo cáo hàng bán và tồn kho.",
     "output": "Một dòng mỗi product_key, gồm tên, đường dẫn, danh mục và cờ trạng thái.",
     "steps": {
@@ -717,6 +737,11 @@
     }
   },
   "dbt/models/oltp/dim_staff.sql": {
+    "rationale": "Người bán hàng và người giao hàng đến từ hai nguồn khác nhau. Nếu cả hai cùng có mã 12, tiền tố sales- và delivery- giúp báo cáo gắn kết quả với đúng người.",
+    "questions": [
+      "Mã sales-12 và delivery-12 thuộc về những ai?",
+      "Những nhân viên từng đứng tên bán hàng nào hiện còn hoạt động tại từng cửa hàng?"
+    ],
     "purpose": "Tạo danh sách nhân viên dùng chung cho giao hàng và POS.",
     "output": "Một dòng mỗi staff_key. Tiền tố delivery- và sales- tránh trùng ID giữa hai nguồn.",
     "steps": {
@@ -726,6 +751,11 @@
     }
   },
   "dbt/models/oltp/dim_store.sql": {
+    "rationale": "Đơn tại quầy và số liệu tồn kho đều cần biết cửa hàng nào, ở đâu. Dùng chung mã cửa hàng giúp ghép đúng số liệu ngay cả khi hai điểm bán có tên giống nhau.",
+    "questions": [
+      "Mỗi thành phố có bao nhiêu cửa hàng đang hoạt động?",
+      "Địa chỉ và số điện thoại của điểm bán có mã này là gì?"
+    ],
     "purpose": "Tạo chiều cửa hàng để phân tích theo chi nhánh và thành phố.",
     "output": "Một dòng theo store_key mang mã, tên, liên hệ và trạng thái của cửa hàng.",
     "steps": {
@@ -734,6 +764,11 @@
     }
   },
   "dbt/models/oltp/dim_variant.sql": {
+    "rationale": "Một mẫu áo có thể còn cỡ L nhưng hết cỡ M. Mỗi tổ hợp màu và cỡ có mã hàng riêng (SKU) để bán hàng và kho cùng theo dõi đúng phiên bản khách chọn.",
+    "questions": [
+      "Mẫu áo này còn những màu và cỡ nào đang được kinh doanh?",
+      "Giá bán hiện tại của từng mã hàng cao hơn giá vốn bao nhiêu?"
+    ],
     "purpose": "Đưa từng tổ hợp màu và cỡ của sản phẩm vào chiều SKU.",
     "output": "Mỗi variant_key trỏ về product_key và có thông tin giá bán, giá vốn hiện tại.",
     "steps": {
@@ -742,6 +777,11 @@
     }
   },
   "dbt/models/oltp/fact_inventory_daily.sql": {
+    "rationale": "Ngày không nhập hay bán hàng vẫn có tồn kho. Lưu số dư cuối từng ngày cho từng mã hàng ở từng nơi giúp xem lại tồn kho quá khứ và tránh cộng lặp cùng một chiếc áo qua nhiều ngày.",
+    "questions": [
+      "Cuối ngày hôm qua, mỗi cửa hàng còn bao nhiêu chiếc của một mã hàng cụ thể?",
+      "Trong tháng, mã hàng này có bao nhiêu ngày hết hàng tại kho trung tâm?"
+    ],
     "purpose": "Dựng lại chuỗi tồn cuối ngày theo vị trí và SKU, kể cả ngày không phát sinh biến động hoặc giao dịch đến muộn.",
     "output": "Một dòng cho mỗi cặp position_key và inventory_date. Tồn cuối ngày là số dư tại một thời điểm, không cộng dồn qua nhiều ngày.",
     "inputs": [
@@ -771,6 +811,11 @@
     }
   },
   "dbt/models/oltp/fact_order.sql": {
+    "rationale": "Một đơn có ba dòng hàng vẫn chỉ là một lần đặt. Gom tiền hàng, tiền hoàn và các mốc xử lý về một dòng giúp đếm đúng số đơn và phân biệt ngày khách đặt với ngày đủ điều kiện ghi nhận doanh thu.",
+    "questions": [
+      "Trong số đơn đặt hôm qua, bao nhiêu đơn đã hủy và bao nhiêu đơn còn đang xử lý?",
+      "Đơn nào đã thanh toán nhưng chưa hoàn tất nên chưa có ngày ghi nhận doanh thu?"
+    ],
     "purpose": "Gộp vòng đời đơn hàng, tiền hàng và tiền hoàn về cùng một dòng để đếm đơn không bị nhân bởi số sản phẩm.",
     "output": "Một dòng cho mỗi order_id, gồm cả đơn chưa có doanh thu và cờ xóa để tầng sau xử lý.",
     "inputs": [
@@ -793,6 +838,11 @@
     }
   },
   "dbt/models/oltp/fact_order_item.sql": {
+    "rationale": "Một đơn gồm áo và quần có thể dùng chung một mã giảm giá. Phân bổ tiền giảm theo giá trị từng dòng giúp tính phần thu của từng món mà vẫn khớp tổng tiền giảm của đơn đến từng đồng.",
+    "questions": [
+      "Trong đơn này, mỗi dòng hàng được phân bổ bao nhiêu tiền giảm?",
+      "Với các đơn đã ghi nhận doanh thu, mỗi mẫu bán được bao nhiêu chiếc và thu về bao nhiêu sau giảm giá, trước hoàn tiền?"
+    ],
     "purpose": "Chia giảm giá của đơn cho từng sản phẩm theo tỷ trọng thành tiền, tránh sai tổng do làm tròn VND.",
     "output": "Một dòng cho mỗi order_item_id với tiền giảm được phân bổ, doanh thu sau giảm và giá vốn trước hoàn.",
     "inputs": [
@@ -811,6 +861,11 @@
     }
   },
   "dbt/models/oltp/fact_return.sql": {
+    "rationale": "Khách có thể trả hai món nhưng chỉ một món đạt điều kiện. Theo dõi từng dòng giúp tách số lượng được chấp nhận, tiền khách đề nghị hoàn và khoản thực sự được phân bổ cho món đó.",
+    "questions": [
+      "Trong yêu cầu này, món nào đã qua kiểm tra và được chấp nhận trả?",
+      "Từng dòng hàng được hoàn thực tế bao nhiêu so với số tiền khách đề nghị?"
+    ],
     "purpose": "Phân biệt số tiền khách yêu cầu với số tiền đã thực hoàn trên từng dòng trả hàng.",
     "output": "Một dòng cho mỗi return_item_id. refund_paid_vnd là phần hoàn thực nhận phân bổ, còn refund_requested_vnd là số đề nghị.",
     "steps": {
@@ -825,6 +880,11 @@
     }
   },
   "dbt/models/oltp/fact_review.sql": {
+    "rationale": "Một đơn có thể chứa nhiều sản phẩm được chấm điểm khác nhau. Giữ từng đánh giá cùng tình trạng giao hàng và trạng thái duyệt giúp so sánh trải nghiệm mà vẫn truy ra nhận xét cụ thể.",
+    "questions": [
+      "Với cùng một sản phẩm, điểm khách chấm có khác giữa nhóm giao đúng hẹn và giao trễ không?",
+      "Có bao nhiêu đánh giá một sao bị từ chối duyệt?"
+    ],
     "purpose": "Gắn đánh giá sản phẩm với tình hình giao hàng để phân tích mức hài lòng.",
     "output": "Một dòng cho mỗi review_id kèm trạng thái duyệt và nhóm giao hàng.",
     "steps": {
@@ -837,6 +897,11 @@
     }
   },
   "dbt/models/oltp/fact_shipment.sql": {
+    "rationale": "Một kiện hàng có thể phải giao ba lần mới thành công. Theo dõi mỗi vận đơn một lần và lưu riêng số lần thử giúp tránh đếm thành ba kiện. Ngày giao được so với thời hạn của thành phố nhận hàng.",
+    "questions": [
+      "Vận đơn nào phải giao lại và cuối cùng có giao đúng hẹn không?",
+      "Với từng vận đơn thu hộ, số tiền phải thu và số tiền đã thu chênh nhau bao nhiêu?"
+    ],
     "purpose": "Đo việc giao đúng hẹn theo cam kết của thành phố và theo dõi thu hộ COD.",
     "output": "Một dòng cho mỗi shipment_id, có ngày kết thúc và is_on_time có thể NULL khi chưa đủ dữ liệu.",
     "steps": {
@@ -864,6 +929,11 @@
     }
   },
   "dbt/models/oltp/mart_cancellations_daily.sql": {
+    "rationale": "Đơn đặt hôm nay có thể bị hủy vào ngày mai. Gom theo ngày đặt giúp đối chiếu với cùng nhóm đơn ban đầu, còn lý do hủy và cách thanh toán giúp tìm nơi cần cải thiện.",
+    "questions": [
+      "Trong các đơn đặt tuần trước, lý do nào có nhiều đơn bị hủy nhất?",
+      "Tổng giá trị đơn bị hủy theo từng kênh và cách thanh toán là bao nhiêu?"
+    ],
     "purpose": "Đo quy mô đơn bị hủy theo lý do và cách thanh toán.",
     "output": "Một dòng mỗi ngày đặt, kênh, lý do hủy và phương thức thanh toán.",
     "steps": {
@@ -872,6 +942,11 @@
     }
   },
   "dbt/models/oltp/mart_coupon_daily.sql": {
+    "rationale": "Một mã xuất hiện trên đơn chưa chắc đã tạo ra khoản giảm được ghi nhận vì đơn có thể bị hủy. Tách các khoản này theo mã và đợt bán giúp đánh giá chương trình khuyến mãi sát hơn.",
+    "questions": [
+      "Với mỗi mã, bao nhiêu đơn dùng mã đã được ghi nhận doanh thu?",
+      "Bao nhiêu tiền giảm gắn với đơn đã hủy và bao nhiêu gắn với đơn đã ghi nhận?"
+    ],
     "purpose": "So sánh mức sử dụng khuyến mãi với phần giảm thực sự được ghi nhận.",
     "output": "Một dòng theo ngày đặt, mã coupon, tỷ lệ giảm và sự kiện bán.",
     "steps": {
@@ -881,6 +956,11 @@
     }
   },
   "dbt/models/oltp/mart_customer_cohort_monthly.sql": {
+    "rationale": "Khách mới mua tháng này chưa có nhiều thời gian quay lại như khách mua từ đầu năm. Gom theo tháng mua đầu tiên có ghi nhận doanh thu rồi đếm số tháng đã qua giúp so các nhóm ở cùng một mốc.",
+    "questions": [
+      "Trong nhóm mua lần đầu tháng 1, bao nhiêu khách mua tiếp vào tháng 2?",
+      "Sau ba tháng, nhóm khách mới của tháng nào có tỷ lệ quay lại cao hơn?"
+    ],
     "purpose": "Theo dõi nhóm khách có cùng tháng mua đầu tiên quay lại sau bao nhiêu tháng.",
     "output": "Một dòng theo tháng gia nhập và số tháng kể từ đó. Chỉ có dòng khi nhóm phát sinh mua hàng.",
     "steps": {
@@ -890,6 +970,11 @@
     }
   },
   "dbt/models/oltp/mart_customer_value.sql": {
+    "rationale": "Một người có thể mua trên mạng lẫn tại quầy. Gom các đơn đã ghi nhận theo mã khách giúp nhìn tổng số lần mua và giá trị sau giảm, hoàn tiền của từng người trên cả hai kênh.",
+    "questions": [
+      "Khách nào đã mua nhiều lần và đóng góp doanh thu thuần cao nhất?",
+      "Trong các đơn của khách này, bao nhiêu phần trăm được đặt trực tuyến?"
+    ],
     "purpose": "Tóm tắt giá trị mua hàng và mức độ quay lại của khách.",
     "output": "Một dòng mỗi khách có đơn ghi nhận và khớp chiều khách, kèm thành phố.",
     "steps": {
@@ -899,6 +984,11 @@
     }
   },
   "dbt/models/oltp/mart_delivery_daily.sql": {
+    "rationale": "Vận đơn còn trên đường chưa có kết quả cuối cùng. Bảng chỉ gom vận đơn đã kết thúc theo ngày giao thành công hoặc thất bại để so hiệu quả từng địa bàn và nhân viên.",
+    "questions": [
+      "Trong số vận đơn kết thúc hôm qua, mỗi nhân viên giao thành công bao nhiêu kiện và bao nhiêu kiện phải thử hơn một lần?",
+      "Từng thành phố còn chênh bao nhiêu giữa tiền phải thu hộ và tiền đã thu?"
+    ],
     "purpose": "Theo dõi hiệu quả giao hàng, số lần thử và tiền thu hộ.",
     "output": "Một dòng theo ngày kết thúc vận đơn, thành phố, nhân viên giao và cách thanh toán.",
     "steps": {
@@ -909,6 +999,11 @@
     }
   },
   "dbt/models/oltp/mart_fulfilment_backlog_daily.sql": {
+    "rationale": "Một đơn đã giao hôm nay vẫn có thể từng nằm chờ suốt tuần trước. Dựng lại tình trạng cuối từng ngày giúp biết lúc đó đơn đang chờ xuất hay đang giao. Một đơn có thể xuất hiện ở nhiều ngày.",
+    "questions": [
+      "Cuối ngày hôm qua, có bao nhiêu đơn trực tuyến đã xác nhận nhưng chưa xuất hàng?",
+      "Có bao nhiêu đơn đang giao đã qua ít nhất chín ngày từ khi đặt, và giá trị cần thu hộ là bao nhiêu?"
+    ],
     "purpose": "Tái dựng số đơn online đang chờ xử lý vào cuối từng ngày.",
     "output": "Một dòng theo ngày chờ, giai đoạn và nhóm tuổi đơn. Một đơn chờ nhiều ngày xuất hiện ở nhiều ngày.",
     "inputs": [
@@ -926,6 +1021,11 @@
     }
   },
   "dbt/models/oltp/mart_inventory_current.sql": {
+    "rationale": "Cùng còn 20 chiếc nhưng một nơi bán mỗi ngày 10 chiếc, nơi khác chỉ bán một chiếc. So số dư ngày chốt với mức bán bình quân 28 ngày giúp ưu tiên bổ sung hàng. Nếu không bán được chiếc nào thì chưa thể ước tính ngày hết hàng.",
+    "questions": [
+      "Mã hàng nào ở từng cửa hàng dự kiến chỉ còn đủ bán dưới bảy ngày?",
+      "Mã nào vẫn còn tồn nhưng không bán được trong 28 ngày gần nhất?"
+    ],
     "purpose": "Ước lượng mỗi SKU còn đủ hàng bán bao nhiêu ngày theo sức bán gần đây.",
     "output": "Một dòng theo vị trí và biến thể tại ngày chốt. days_of_cover là NULL nếu lượng bán không dương.",
     "inputs": [
@@ -942,6 +1042,11 @@
     }
   },
   "dbt/models/oltp/mart_inventory_health_daily.sql": {
+    "rationale": "Một danh mục có thể còn nhiều hàng nhưng đã hết nhiều màu hoặc cỡ. Đếm riêng số mã còn và hết hàng bên cạnh tổng số chiếc và giá trị tồn giúp nhận ra tình trạng này tại từng nơi.",
+    "questions": [
+      "Cuối ngày, danh mục nào tại mỗi cửa hàng có nhiều mã hết hàng nhất?",
+      "Kho trung tâm đã nhập bao nhiêu hàng và tổng giá trị nhập theo từng danh mục là bao nhiêu?"
+    ],
     "purpose": "So sánh số SKU còn hàng, hết hàng và giá trị nhập theo nhóm sản phẩm.",
     "output": "Một dòng theo ngày, loại vị trí, cửa hàng và danh mục. Giá trị nhập chỉ nối cho kho trung tâm.",
     "inputs": [
@@ -958,6 +1063,11 @@
     }
   },
   "dbt/models/oltp/mart_orders_daily.sql": {
+    "rationale": "Quản lý cần biết khách đặt bao nhiêu đơn ngay cả khi đơn chưa hoàn tất. Gom theo ngày đặt và tách trạng thái giúp theo dõi kết quả của cùng một nhóm đơn, kể cả đơn bị hủy hoặc giao thất bại.",
+    "questions": [
+      "Trong số đơn đặt hôm qua, bao nhiêu đơn thuộc từng nhóm hoàn tất, hủy, thất bại và đang xử lý?",
+      "Kênh nào có tỷ lệ hủy cao hơn trong các đơn đặt cùng tuần?"
+    ],
     "purpose": "Đếm và định giá đơn phát sinh theo ngày đặt, bao gồm cả đơn đang xử lý và đơn hủy.",
     "output": "Một dòng theo ngày đặt, kênh, cửa hàng, thành phố và phương thức thanh toán.",
     "steps": {
@@ -967,6 +1077,11 @@
     }
   },
   "dbt/models/oltp/mart_pos_hourly.sql": {
+    "rationale": "Tổng cả ngày có thể che mất giờ cao điểm. Tách đơn tại quầy đã ghi nhận doanh thu theo giờ Việt Nam, điểm bán và nhân viên giúp quản lý xếp ca dựa trên lượng giao dịch thực tế.",
+    "questions": [
+      "Tại mỗi cửa hàng, khung giờ nào có nhiều đơn tại quầy nhất?",
+      "Trong từng giờ, mỗi nhân viên bán được bao nhiêu món và thu bao nhiêu tiền hàng sau giảm giá?"
+    ],
     "purpose": "Xác định khung giờ bán tại quầy và hiệu suất nhân viên bán hàng.",
     "output": "Một dòng mỗi ngày đặt, giờ Việt Nam, cửa hàng và nhân viên bán.",
     "steps": {
@@ -976,6 +1091,11 @@
     }
   },
   "dbt/models/oltp/mart_product_sales_daily.sql": {
+    "rationale": "Một chiếc áo có thể bán cuối tháng, được chấp nhận trả đầu tháng sau và hoàn tiền muộn hơn. Tách các sự kiện theo ngày rồi gom theo mẫu giúp thấy lúc nào hàng bị trả và lúc nào tiền hoàn làm thay đổi lãi gộp.",
+    "questions": [
+      "Mẫu nào bán được nhiều chiếc nhất và mẫu nào tạo ra lãi gộp cao nhất trong tháng?",
+      "Mỗi ngày, từng mẫu có bao nhiêu chiếc được chấp nhận trả và bao nhiêu tiền được hoàn?"
+    ],
     "purpose": "Xem doanh thu và lãi gộp của sản phẩm khi bán, nhận trả và hoàn tiền xảy ra khác ngày.",
     "output": "Một dòng theo ngày sự kiện, kênh, cửa hàng và sản phẩm kèm danh mục.",
     "steps": {
@@ -987,6 +1107,11 @@
     }
   },
   "dbt/models/oltp/mart_returns_daily.sql": {
+    "rationale": "Một yêu cầu có thể chứa nhiều dòng của cùng mã hàng. Gom chúng lại trước khi đếm giúp mỗi mã chỉ ghi nhận yêu cầu đó một lần. Nếu yêu cầu có cả áo và quần, nó vẫn xuất hiện ở cả hai nhóm.",
+    "questions": [
+      "Với các yêu cầu gửi trong tuần, mã hàng nào có nhiều yêu cầu đổi nhất?",
+      "Mỗi mã hàng có bao nhiêu chiếc khách đề nghị trả và bao nhiêu chiếc được chấp nhận?"
+    ],
     "purpose": "Theo dõi yêu cầu đổi trả theo SKU, số lượng chấp nhận và thời gian xử lý.",
     "output": "Một dòng theo ngày yêu cầu, biến thể, sản phẩm và loại xử lý. Một yêu cầu nhiều SKU có thể nằm trong nhiều nhóm.",
     "steps": {
@@ -996,6 +1121,11 @@
     }
   },
   "dbt/models/oltp/mart_reviews_daily.sql": {
+    "rationale": "Điểm trung bình ba sao có thể đến từ hai lượt ba sao hoặc một lượt một sao và một lượt năm sao. Giữ số lượt từng mức sao theo ngày, sản phẩm và tình trạng giao giúp thấy sự khác biệt này.",
+    "questions": [
+      "Với cùng một sản phẩm, tỷ lệ đánh giá một sao ở nhóm giao trễ và đúng hẹn khác nhau thế nào?",
+      "Theo ngày khách đánh giá, mỗi sản phẩm có bao nhiêu lượt bị từ chối duyệt?"
+    ],
     "purpose": "Đối chiếu điểm đánh giá sản phẩm với việc giao đúng hạn.",
     "output": "Một dòng theo ngày đánh giá, sản phẩm và nhóm tình trạng giao.",
     "steps": {
@@ -1005,6 +1135,11 @@
     }
   },
   "dbt/models/oltp/mart_sales_daily.sql": {
+    "rationale": "Đơn bán cuối tháng 3 có thể được hoàn tiền vào tháng 4. Ghi khoản hoàn vào ngày hoàn thành công giúp báo cáo tháng 4 phản ánh đúng khoản phát sinh. Ngày chỉ có tiền hoàn có thể có doanh thu thuần âm.",
+    "questions": [
+      "Sau giảm giá và hoàn tiền, từng cửa hàng còn bao nhiêu doanh thu thuần và lãi gộp trong tháng?",
+      "Ngày nào tiền hoàn vượt tiền bán sau giảm giá, và khoản chênh lệch đến từ kênh nào?"
+    ],
     "purpose": "Ghi nhận bán hàng và hoàn tiền theo ngày phát sinh để tính doanh thu thuần và lãi gộp.",
     "output": "Một dòng mỗi ngày sự kiện, kênh, cửa hàng và thành phố. Ngày chỉ có hoàn tiền có thể cho doanh thu thuần âm.",
     "steps": {
@@ -2759,6 +2894,8 @@
     ],
     "steps": {
       "const {catalog": "Khai báo menu, đường dẫn và các hàm tạo thành phần hiển thị.",
+      "const technologies=": "Giới thiệu công việc của từng công nghệ bằng một tình huống cửa hàng. Hiện câu trả lời ngắn trước, cho phép mở thuật ngữ và xem từng dòng mã khi cần.",
+      "function mountTechnology": "Mở phần được chọn, mô phỏng gom lô PyArrow theo số dòng và tìm không dấu trong nội dung bài học lẫn mã nguồn.",
       "function studyPage": "Ghép lộ trình học và tình huống phục hồi với các nút có mã nguồn.",
       "function dependencyMap": "Phân biệt cạnh phụ thuộc và hướng duyệt để lần từ một thay đổi đến nơi có thể bị ảnh hưởng.",
       "function walk(": "Duyệt theo từng lớp quan hệ, giữ nút cha đã gặp để lần lại đường đi và tránh duyệt vòng.",
@@ -2774,6 +2911,8 @@
       "const endResize=()=>{if(!resizing)": "Xử lý kéo cạnh bảng chi tiết, di chuyển nút, kéo khung và thu phóng trong vùng sơ đồ.",
       "const renderSearch=": "Tìm đối tượng theo nhãn, điều hướng tới kết quả và thu dọn các trình xử lý sự kiện khi chuyển trang.",
       "const columnNotes=": "Ghép nghĩa cột với ngữ cảnh của bảng và biểu thức SQL để dùng trong danh mục.",
+      "function publicIdGuide": "Dựa vào cột và khóa chính trong schema PostgreSQL để giải thích mã công khai, kèm ví dụ giỏ hàng và kiểm tra quyền xem đơn.",
+      "function goldGuide": "Hiện lý do thiết kế và câu hỏi nghiệp vụ của từng bảng Gold trong danh mục và trình đọc SQL.",
       "function quality": "Tổng hợp các phép kiểm tra theo bảng và loại vi phạm, rồi gắn bộ lọc để tra cứu.",
       "function mountQuality": "Kết nối bộ chọn tầng, bảng, quy tắc và chuỗi tìm kiếm với danh sách kiểm tra.",
       "const kpiCategories": "Đặt ngữ cảnh nghiệp vụ, ngày tính, công thức và trường hợp cần lưu ý cho từng KPI.",

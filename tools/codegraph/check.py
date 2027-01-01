@@ -57,6 +57,9 @@ def check():
         node = nodes[key]
         assert node["purpose"] == lesson["purpose"] and node["output"] == lesson["output"], key
         steps = list(lesson["steps"].values())
+        if node["kind"] == "Gold" and key.endswith(".sql"):
+            assert node["rationale"] and node["rationale"] == lesson["rationale"], key
+            assert node["questions"] and node["questions"] == lesson["questions"], key
         if node["kind"] == "Notebook":
             cells = node["notebook"]["cells"]
             lines = [c["start"] for c in cells if c["type"] == "code"]

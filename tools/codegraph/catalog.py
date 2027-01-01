@@ -205,9 +205,25 @@ def metadata(files, nodes, models, functions):
         digest = hashlib.sha256(block.encode()).hexdigest()
         if baseline.get(key) != digest:
             stale.append(key)
+    technologies = json.loads((content / "technologies.json").read_text(encoding="utf-8"))
+    for slug, tech in technologies.items():
+        if not tech["uses"] or not set(tech["related"]) <= technologies.keys():
+            raise ValueError(f"Invalid technology links: {slug}")
+        for example in tech["uses"]:
+            _, _, key, focus, explanation, notes = example
+            node = nodes[key]
+            source = lines[node["path"]]
+            annotated = {}
+            for marker, note in [(focus, explanation), *notes.items()]:
+                matches = [i for i in range(node["start"], node["end"] + 1) if marker in source[i - 1]]
+                if len(matches) != 1 or matches[0] in annotated or not note.strip():
+                    raise ValueError(f"Invalid annotation for {slug} in {key}: {marker}")
+                annotated[matches[0]] = note
+            example[3:] = [next(iter(annotated)), [[line, annotated[line]] for line in sorted(annotated)]]
     terms = json.loads((content / "parameters.json").read_text())
     terms.update(json.loads((content / "columns.json").read_text()))
     return dict(
+        technologies=technologies,
         catalog=catalog,
         bi=bi,
         stale=sorted(stale),

@@ -473,7 +473,7 @@
     "output": "Giỏ hàng đã được đọc lại trong cùng giao dịch.",
     "steps": {
       "_lock_active_customer": "Khóa tài khoản và lấy hoặc tạo giỏ đang hoạt động.",
-      "variant =": "Kiểm tra biến thể còn bán và khóa dòng tương ứng trong giỏ.",
+      "variant =": "Dùng UUID công khai để tìm biến thể còn bán. Khóa dòng trong giỏ hiện tại theo cart_id và variant_id nội bộ.",
       "if item is None": "Thêm dòng nếu chưa có. Nếu đã có, cập nhật số lượng và gỡ dấu xóa.",
       "cart.updated_at": "Cập nhật thời gian, đẩy thay đổi vào cơ sở dữ liệu và đọc lại giỏ."
     }
@@ -2558,7 +2558,7 @@
     }
   },
   "platform_app.api.modules.cart.service._resolve_sellable_variant": {
-    "summary": "Nối SKU với sản phẩm và danh mục, chỉ chọn bản ghi còn được bán. Không đạt điều kiện thì báo không khả dụng."
+    "summary": "Tra public_id bằng UUID ứng dụng gửi lên. Chỉ trả biến thể khi cả biến thể, sản phẩm và danh mục còn hoạt động. Giỏ hàng dùng variant_id của dòng tìm được."
   },
   "platform_app.api.modules.cart.service.remove_item": {
     "steps": {
@@ -3745,6 +3745,7 @@
       "tests =": "Đọc các phép kiểm Gold theo cột, bổ sung thông tin khóa từ kiểm tra unique khi chưa tìm được khóa.",
       "silver =": "Gắn phép đối chiếu matches_bronze với đúng model Silver, khóa và dòng YAML khai báo.",
       "baseline =": "So mã của mỗi tệp, hàm và API với dấu nhận diện đã lưu để chỉ ra phần cần duyệt lại.",
+      "technologies =": "Đối chiếu từng chú giải với một dòng duy nhất, giữ vị trí dòng chính và sắp theo thứ tự mã. Dừng dựng trang khi có dòng mơ hồ, trùng, thiếu lời giải thích hoặc liên kết công nghệ sai.",
       "terms =": "Ghép từ điển tham số và cột rồi trả dữ liệu cho trình đọc, các trang khám phá và báo cáo sức khỏe."
     }
   },
@@ -3825,6 +3826,7 @@
     "steps": {
       "lines = {name: text.splitlines() or [\"\"] for name, text in files.items()}": "Chuẩn bị dòng mã theo tệp và quan hệ đi ra từ từng thành phần.",
       "for key, item in nodes.items": "Ưu tiên hướng dẫn đã biên soạn cho tệp hoặc macro. Ghép thêm đầu vào phát hiện được qua ref và live.",
+      "if kind == \"Gold\"": "Đưa lý do thiết kế và câu hỏi nghiệp vụ vào từng model SQL Gold, bỏ qua tệp dữ liệu tham chiếu.",
       "if kind == \"Notebook\"": "Gắn công thức với dòng đầu của từng ô mã, giữ lời giải thích dùng chung với trình đọc mã và các ghi chú theo tiêu đề Markdown.",
       "elif kind in": "Với bảng, nhóm dbt và lớp Python, kết hợp cấu trúc hiện tại với mô tả nghiệp vụ dùng chung.",
       "if item[\"kind\"] == \"Module\" and key not in LESSONS:": "Cuối cùng tạo tổng quan module từ các lớp và hàm đã được giải thích."

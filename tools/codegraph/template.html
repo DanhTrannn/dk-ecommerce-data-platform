@@ -335,6 +335,54 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}code,pre{font:13p
 .kpi-tech-meta{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 10px;font-size:12.5px;color:#475569}
 .kpi-tech-meta span{background:#f1f5f9;padding:3px 8px;border-radius:6px}
 @media(max-width:960px){.kpi-layout{grid-template-columns:1fr}.kpi-side{position:static;max-height:320px}}
+#techSearch::placeholder{color:#586f86}
+#techList .label{font-size:10.5px;margin:10px 8px 4px}
+#techList .kpi-item{padding:5px 8px;font-size:13px;font-weight:550}
+#techList small{font-size:12px;line-height:1.4;color:#476279}
+#study .tech-intro{margin-top:0}
+#study .tech-intro h2{font-size:26px;margin:4px 0}
+#study .tech-intro p{font-size:15px;color:#28455d}
+#study .tech-term{margin:0 0 16px;padding:0 10px;background:#f5f8fb;border:0;border-radius:7px}
+#study .tech-term summary{font-size:13px;color:#355775}
+#study .tech-term p{padding-bottom:10px}
+#study .tech-illustration table{display:table;margin:8px 0}
+#study .tech-illustration :is(th,td){display:table-cell;padding:5px 7px;min-width:0;font-size:13px}
+#study .tech-illustration tr:last-child td{background:#e6f7f4;color:#065f56}
+#techToc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:12px}
+#techToc button{background:#f4f8fb;border:1px solid #dbe5ec;border-radius:7px;padding:8px;font-weight:550;font-size:13px}
+#techToc b{color:#0f766e;font-size:11px;margin-right:3px}
+#techToc button:hover,#techToc button:focus-visible{border-color:#0d9488;background:#ecfdf9}
+#study .tech-part{padding:6px 18px;scroll-margin-top:16px}
+#study .tech-part>summary{font-size:16px;color:#105f59}
+.tech-part .kpi-boards{margin:13px 0 5px;align-items:center;font-size:13px;color:#52677b}
+.tech-part h3{margin:12px 0 4px}
+.tech-top,.tech-line,.tech-note .atlasLink{font-size:12px;color:#007568;font-weight:600}
+.tech-top{margin:8px 0}
+.tech-flow{list-style:none;padding:0;margin:6px 0;counter-reset:stage}
+.tech-flow li{display:flex;gap:10px;align-items:center;position:relative;padding:7px 0;counter-increment:stage}
+.tech-flow li::before{content:counter(stage);flex:0 0 24px;line-height:24px;border-radius:50%;text-align:center;background:#d9f5ef;color:#065f56;font-weight:700}
+.tech-flow li+li::after{content:"";position:absolute;left:11px;bottom:calc(50% + 12px);height:14px;border-left:2px solid #b9e3dc}
+#study .tech-example{margin-top:4px}
+.tech-note{border-left:3px solid #dbe5ec;padding:4px 12px;margin:10px 0}
+.tech-note.focus{border-color:#0d9488;background:#f0fdfa;border-radius:0 8px 8px 0}
+.tech-calc{padding:12px;background:#f0fdfa;border-radius:8px}
+.tech-calc label{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-weight:600}
+#techRows{width:148px;margin:0}
+.tech-calc small,.tech-calc output{display:block;margin-top:8px}
+.tech-calc output{color:#09594f;font-weight:600}
+@media(max-width:1250px){#techToc{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:960px){
+  body.side-collapsed .tech-layout{grid-template-columns:1fr}
+  .tech-layout .kpi-side{max-height:210px}
+  #techList section{flex:none}
+}
+@media(max-width:780px){
+  #study .tech-part>table,#study .tech-part>table :is(thead,tbody,td){display:block}
+  #study .tech-part>table th{font-size:12px}
+  #study .tech-part>table tr{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+  #study .tech-part>table :is(th,td):first-child{grid-column:1/-1;background:#edf6f5;font-weight:600}
+  #study .tech-part>table :is(td,th){padding:6px;min-width:0}
+}
 .dq-gates{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:10px 0 18px}
 .dq-gate{margin:0!important;padding:13px 15px!important;border-left:4px solid #0d9488!important}
 .dq-gate strong{display:block;font-size:19px;margin:3px 0;color:#0f2438}
@@ -1089,7 +1137,7 @@ function sourceGuide(n){
   });
   let html='<section class="explain"><div class="explain-head"><h2>'+esc(n.name)+(callable?'()':'')+'</h2><span class="explain-badge">'+
     (n.authored?'Hướng dẫn biên soạn':callable?'Suy ra từ mã nguồn':'Theo cấu trúc mã và ghi chú')+'</span></div>';
-  html+='<h3>Mục đích</h3><div class="explain-purpose">'+esc(n.purpose)+'</div>';
+  html+='<h3>Mục đích</h3><div class="explain-purpose">'+esc(n.purpose)+'</div>'+publicIdGuide(n)+goldGuide(n);
   const inputList='<ul class="explain-args">'+args+'</ul>';
   html+='<h3>Đầu vào</h3>'+(n.inputs.length>8?'<details><summary>Xem '+n.inputs.length+' mục</summary>'+inputList+'</details>':
     args?inputList:callable?'<p>Không cần truyền đối số trực tiếp.</p>':'<p>Không có đầu vào khai báo trực tiếp.</p>');
