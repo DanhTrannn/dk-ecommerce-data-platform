@@ -249,6 +249,7 @@
   "rows": "các dòng dữ liệu",
   "run_id": "mã lần chạy",
   "sales": "các ngày khuyến mãi",
+  "saved_output": "kết quả lưu trong một ô của notebook",
   "schema": "cấu trúc cột",
   "schema_path": "đường dẫn tệp cấu trúc bảng",
   "scope": "phạm vi khai báo",

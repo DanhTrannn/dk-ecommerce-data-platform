@@ -3,7 +3,7 @@ const pages={
   architecture:'Kiến trúc hệ thống',business:'Luồng nghiệp vụ',
   catalog:'Danh mục bảng',kpi:'Từ điển KPI',
   quality:'Chất lượng dữ liệu',impact:'Phạm vi ảnh hưởng',recovery:'Sự cố và phục hồi',
-  health:'Sức khỏe Atlas',code:'Bản đồ mã nguồn'
+  health:'Sức khỏe Atlas',code:'Bản đồ mã nguồn',notebook:'Notebook EDA'
 };
 const groups={architecture:'Học hệ thống',catalog:'Dữ liệu',quality:'Kiểm tra và vận hành',health:'Công cụ'};
 const nav=(page,key,text,style='')=>'<a class="'+style+'" href="#'+page+'/'+encodeURIComponent(key)+'">'+esc(text)+'</a>';
@@ -3179,8 +3179,11 @@ function showPage(){
   try{key=decodeURIComponent(value)}catch{key=''}
   if(page==='canvas'||page==='lineage')page='catalog';
   if(!Object.hasOwn(pages,page))page='architecture';
-  if(page==='code'){
-    location.replace('#'+encodeURIComponent(JSON.stringify([flow,current||'tasks.oltp.staging_full',0])));
+  if(page==='code'||page==='notebook'){
+    const target=page==='notebook'?ids.find(k=>nodes[k].notebook):current;
+    const state=[flow,target||'tasks.oltp.staging_full',0];
+    if(page==='code'&&nodes[target]?.notebook)state.push('source');
+    location.replace('#'+encodeURIComponent(JSON.stringify(state)));
     return;
   }
   $('menu').innerHTML=Object.entries(pages).map(([id,label])=>

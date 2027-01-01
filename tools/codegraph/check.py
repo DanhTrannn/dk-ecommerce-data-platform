@@ -24,12 +24,15 @@ def check():
     empty = {path for path, source in files.items() if not source.strip()}
     assert all(path.endswith("/__init__.py") for path in empty), empty
     for name, source in files.items():
-        assert source == read_source(name), name
+        expected, notebook = read_source(name)
+        assert source == expected, name
+        if notebook:
+            assert nodes[name]["notebook"] == notebook, name
     atlas = graph["atlas"]
     models = {n["name"]: k for k, n in nodes.items() if n["kind"] in ("Silver", "Gold")}
     functions = {k for k, n in nodes.items() if n["kind"] in ("Hàm", "API")}
     assert metadata(files, nodes, models, functions) == atlas, "Rebuild metadata"
-    for name in ("study.js", "explorer.js"):
+    for name in ("study.js", "explorer.js", "notebook.js"):
         assert (HERE / name).read_text() in html, name
     assert not atlas["outdated"], atlas["outdated"]
     assert not atlas["stale"], atlas["stale"]

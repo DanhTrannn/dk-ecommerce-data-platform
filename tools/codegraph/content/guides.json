@@ -1,6 +1,20 @@
 {
+  "tools.codegraph.catalog.notebook_output": {
+    "output": "Văn bản, lỗi, ảnh PNG hoặc các hàng của bảng dữ liệu.",
+    "steps": {
+      "if saved_output": "Giữ nội dung đã in và thông báo lỗi theo thứ tự thực thi.",
+      "data =": "Ưu tiên ảnh PNG để người đọc xem được biểu đồ.",
+      "markup =": "Trích giá trị trong bảng Polars và kích thước bảng. Khi thiếu bảng, dùng bản văn bản của kết quả."
+    }
+  },
   "tools.codegraph.catalog.read_source": {
-    "summary": "Đọc UTF-8. Với notebook, chỉ lấy phần source của ô code để bỏ qua output thực nghiệm."
+    "output": "Mã để tìm kiếm theo dòng và dữ liệu trình bày riêng nếu tệp là notebook.",
+    "steps": {
+      "text =": "Đọc tệp UTF-8. Các tệp thông thường giữ nguyên văn bản.",
+      "book =": "Đọc cấu trúc notebook cùng thông tin môi trường Python đã lưu.",
+      "for cell in": "Giữ thứ tự các ô, nội dung Markdown và kết quả từng ô mã.",
+      "parts.append": "Ghép phần mã với một dòng trống giữa các ô để tìm kiếm và giải thích theo số dòng trong Atlas."
+    }
   },
   "tools.codegraph.catalog.projection": {
     "summary": "Chọn SELECT ngoài cùng và theo dõi độ sâu dấu ngoặc để tách cột mà vẫn giữ các đối số hàm trong cùng biểu thức."
@@ -3712,7 +3726,7 @@
       "for key in nodes:": "Với mỗi kịch bản, đưa các hàm được gọi và tuyến HTTP đã nhận diện vào lộ trình riêng.",
       "edges.sort": "Kiểm tra đích, số dòng và khóa lộ trình để dừng sớm khi có liên kết hỏng.",
       "explain(functions": "Ghép diễn giải hàm trước, đọc catalog rồi tạo hướng dẫn cho lớp, bảng và toàn tệp.",
-      "payload =": "Đóng gói dữ liệu, tránh để mã nhúng kết thúc thẻ script rồi chèn cả hai script giao diện vào một HTML ngoại tuyến."
+      "payload =": "Đóng gói dữ liệu, tránh để mã nhúng kết thúc thẻ script rồi chèn các script giao diện vào một HTML ngoại tuyến."
     }
   },
   "tools.codegraph.catalog.discover": {

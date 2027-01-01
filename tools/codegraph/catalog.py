@@ -1,5 +1,6 @@
 import ast
 import hashlib
+import html
 import json
 import os
 import re
@@ -68,11 +69,60 @@ def discover():
                 yield path.as_posix()
 
 
+def notebook_output(saved_output):
+    if saved_output["output_type"] == "stream":
+        return {"text": "".join(saved_output["text"])}
+    if saved_output["output_type"] == "error":
+        return {"error": "\n".join(saved_output["traceback"])}
+    data = saved_output.get("data", {})
+    if "image/png" in data:
+        return {"png": "".join(data["image/png"])}
+    # Keep Polars table values, never the notebook's HTML or styles.
+    markup = "".join(data.get("text/html", ""))
+    rows = [
+        [
+            html.unescape(re.sub(r"<[^>]*>", "", value))
+            for value in re.findall(r"<t[dh]\b[^>]*>(.*?)</t[dh]>", row, re.S)
+        ]
+        for row in re.findall(r"<tr\b[^>]*>(.*?)</tr>", markup, re.S)
+    ]
+    if rows:
+        shape = re.search(r"<small>(shape: [^<]+)</small>", markup)
+        return {"rows": rows, "shape": shape[1] if shape else ""}
+    return {"text": "".join(data.get("text/plain", "Không có bản văn bản để hiển thị."))}
+
+
 def read_source(name):
     text = (ROOT / name).read_text(encoding="utf-8")
-    if name.endswith(".ipynb"):
-        return "\n\n".join("".join(c["source"]) for c in json.loads(text)["cells"] if c["cell_type"] == "code")
-    return text
+    if not name.endswith(".ipynb"):
+        return text, None
+    book = json.loads(text)
+    language = book["metadata"].get("language_info", {})
+    cells = []
+    parts = []
+    line = 1
+    for cell in book["cells"]:
+        source = "".join(cell["source"])
+        if cell["cell_type"] != "code":
+            cells.append({"type": cell["cell_type"], "source": source})
+            continue
+        end = line + source.count("\n")
+        cells.append(
+            {
+                "type": "code",
+                "start": line,
+                "end": end,
+                "execution": cell.get("execution_count"),
+                "outputs": [notebook_output(output) for output in cell.get("outputs", [])],
+            }
+        )
+        parts.append(source)
+        line = end + 2
+    return "\n\n".join(parts), {
+        "language": language.get("name", "python").capitalize(),
+        "version": language.get("version", ""),
+        "cells": cells,
+    }
 
 
 def projection(sql):

@@ -295,9 +295,11 @@ def build():
     """Generate the offline HTML snapshot, failing on broken graph references."""
     for name in sorted(discover()):
         path = Path(name)
-        source = files[name] = read_source(name)
-        if path.suffix == ".ipynb":
+        source, notebook = read_source(name)
+        files[name] = source
+        if notebook:
             add(name, name, "Notebook", path.name)
+            nodes[name]["notebook"] = notebook
         elif path.suffix == ".py":
             tree = ast.parse(source, filename=name)
             key = module(name)
@@ -349,7 +351,7 @@ def build():
     explain_sources(nodes, files, edges, definitions, atlas)
     payload = json.dumps(dict(atlas=atlas, files=files, nodes=nodes, edges=edges, flows=flows), ensure_ascii=False).replace("<", r"\u003c")
     template = (HERE / "template.html").read_text(encoding="utf-8")
-    scripts = "\n".join((HERE / name).read_text(encoding="utf-8") for name in ("study.js", "explorer.js"))
+    scripts = "\n".join((HERE / name).read_text(encoding="utf-8") for name in ("study.js", "explorer.js", "notebook.js"))
     template = template.replace("/*EXPLORER*/", scripts)
     OUTPUT.parent.mkdir(exist_ok=True)
     OUTPUT.write_text(template.replace("/*GRAPH*/", payload), encoding="utf-8")

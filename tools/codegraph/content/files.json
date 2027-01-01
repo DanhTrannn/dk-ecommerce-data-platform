@@ -1305,7 +1305,7 @@
   },
   "generator/oltp/notebooks/purchase_behavior_eda.ipynb": {
     "purpose": "Từ dữ liệu quan sát, ước lượng tham số hành vi dùng trong preset của bộ sinh.",
-    "output": "Biểu đồ, bảng phân tích và JSON tham số được in ở ô cuối. Atlas chỉ hiển thị mã các ô, số dòng tính trên phần mã đã ghép.",
+    "output": "Mỗi ô hiển thị kết quả đã lưu. Ô cuối in bộ tham số JSON để đối chiếu với preset. Chế độ mã nguồn đánh số dòng trên phần mã đã ghép.",
     "inputs": [
       [
         "H&M",
@@ -1318,14 +1318,22 @@
     ],
     "steps": {
       "%matplotlib inline": "Chuẩn bị thư viện, đường dẫn và cách hiển thị biểu đồ trong notebook.",
-      "hm = (": "Chuẩn hóa giao dịch và thông tin sản phẩm làm dữ liệu nền cho các phép đo.",
-      "def customer_days": "Gom ngày mua của từng người. So sánh tần suất theo độ dài cửa sổ để tránh dùng trực tiếp tỷ lệ của một năm cho kỳ ngắn hơn.",
-      "gaps = (": "Đo khoảng cách giữa các lần mua rồi so với cách sinh thời gian dự kiến theo số đơn từng khách.",
-      "product_sales = (": "Đo phân bố số bán và tỷ trọng của nhóm bán chạy. Xem thêm tương quan hạng với giá và cơ cấu danh mục.",
-      "lines = hm.group_by": "Tách số sản phẩm, biến thể và số lượng mỗi biến thể để mô phỏng cấu trúc giỏ.",
-      "def daily_counts": "Đếm theo ngày, giờ và các sự kiện bán. So ngày thường với ngày sale để hiệu chỉnh cường độ mua.",
+      "hm = (": "Lọc các giao dịch trực tuyến của H&M năm 2019, chuẩn hóa ngày mua và mã sản phẩm rồi xem thống kê ngày và giá.",
+      "articles = (": "Đọc danh mục H&M, chuẩn hóa ngày của đơn Olist và đếm số dòng trước khi phân tích.",
+      "def customer_days": "Đếm số ngày mua của từng khách, so sánh phân phối quan sát với mô hình chuỗi logarit và Poisson.",
+      "windows =": "Ước lượng tham số từ 6 tháng rồi kiểm tra dự báo trên các cửa sổ 3, 6 và 12 tháng.",
+      "gaps = (": "Đo khoảng cách giữa hai ngày mua liên tiếp của cùng khách. Ước lượng mức rút ngắn khoảng cách theo số lần mua.",
+      "rows = []": "So sánh tỷ lệ mua lại trong 30 ngày theo dữ liệu, mô hình đã điều chỉnh và cách rải đơn đều cả năm.",
+      "product_sales = (": "Đo độ phân tán của log số bán ở các sản phẩm có giao dịch đủ 12 tháng để ước lượng độ phổ biến.",
+      "def top_share": "Mô phỏng danh mục 60 và 200 sản phẩm, so tỷ trọng của nhóm bán chạy với mẫu lấy từ dữ liệu thật.",
+      "print(\"Tương quan hạng": "Kiểm tra tương quan giữa giá và số bán, rồi so tỷ trọng sản phẩm với tỷ trọng nhu cầu của từng nhóm hàng.",
+      "lines = hm.group_by": "Tách giỏ theo khách và ngày mua, đếm sản phẩm và biến thể rồi ước lượng xác suất dừng thêm sản phẩm.",
+      "def frequency_1_2_3": "Tính tỷ lệ 1, 2 và từ 3 trở lên cho số biến thể mỗi sản phẩm và số lượng mỗi biến thể.",
+      "def daily_counts": "So lượng đơn vào Black Friday và ba ngày sau đó với mức thông thường của từng nguồn.",
+      "weekday_rows =": "Chia số đơn trung bình từng thứ cho trung bình cả tuần để so sánh nhịp mua giữa hai nguồn.",
+      "fashion =": "Tính hệ số tăng đơn ngày sale và sau sale, rồi so tỷ trọng đơn theo giờ giữa ngày thường và ngày sale của Olist.",
       "reviews = (": "Gắn độ trễ giao với xác suất khách cho từng mức sao.",
-      "parameters =": "Tổng hợp các ước lượng thành JSON để đối chiếu với preset, tách khỏi các chính sách do người thiết kế giả định."
+      "import json": "Tổng hợp các ước lượng thành JSON để đối chiếu với preset, tách khỏi các chính sách do người thiết kế giả định."
     }
   },
   "generator/pyproject.toml": {
@@ -2083,6 +2091,25 @@
       "function showPage": "Đọc hash, dọn sự kiện của trang cũ và gắn trang mới. Đường dẫn cũ lineage chuyển đến catalog."
     }
   },
+  "tools/codegraph/notebook.js": {
+    "purpose": "Hiển thị notebook theo từng ô và liên kết với lời giải thích trong Atlas.",
+    "output": "Notebook chỉ đọc kèm mục lục, mã Python, bảng và biểu đồ đã lưu.",
+    "inputs": [
+      ["node.notebook", "Thứ tự ô, nội dung Markdown, phạm vi mã và kết quả từ tệp ipynb."],
+      ["src", "Các dòng mã dùng chung với trình đọc mã nguồn."]
+    ],
+    "steps": {
+      "function nbInline": "Mã hóa văn bản trước khi định dạng chữ đậm, mã và liên kết trong Markdown.",
+      "function nbMarkdown": "Tách tiêu đề, bảng, danh sách và đoạn văn của từng ô.",
+      "function nbPython": "Tô màu các thành phần Python theo từng dòng, giữ nguyên văn bản gốc khi sao chép.",
+      "function nbOutput": "Hiển thị kết quả đã lưu, gồm biểu đồ PNG, bảng, văn bản và lỗi.",
+      "function nbCodeCell": "Tìm lời giải thích theo dòng bắt đầu của ô và ghép phần mã với kết quả tương ứng.",
+      "function renderNotebook": "Dựng khung đọc và giữ thứ tự các ô như trong tệp gốc.",
+      "const headings=": "Tạo mục lục từ tiêu đề Markdown và đánh dấu mục đang đọc khi cuộn.",
+      "function foldAll": "Gập hoặc mở đồng loạt phần mã và phần kết quả, giữ vị trí đang đọc.",
+      "const zoom=": "Xử lý phóng to biểu đồ, xem giải thích, sao chép mã và đi tới dòng được chọn."
+    }
+  },
   "tools/codegraph/study.js": {
     "purpose": "Gắn câu chuyện nghiệp vụ vào đúng định danh mã nguồn của Code Atlas.",
     "output": "Nội dung kiến trúc, kịch bản, tình huống lỗi và quy tắc mà explorer.js trình bày.",
@@ -2110,7 +2137,7 @@
       ],
       [
         "EXPLORER",
-        "Hai script giao diện được nhúng khi dựng."
+        "Các script giao diện được nhúng khi dựng."
       ]
     ],
     "steps": {
@@ -2121,6 +2148,7 @@
       ".cv-node-top{": "Trình bày các thành phần trong hộp bảng, phần điều khiển khung và bảng chi tiết quan hệ.",
       ".kpi-layout{": "Bố trí danh sách KPI, trang chi tiết, các bộ lọc chất lượng và đường ảnh hưởng.",
       "@media(min-width:781px){": "Trên màn hình rộng cho phép thu gọn thanh bên. Trên màn hình nhỏ chuyển menu thành vùng cuộn.",
+      "body.notebook-open": "Bố trí khung notebook, mục lục, ô mã và kết quả cho các kích thước màn hình.",
       "<aside>": "Tạo điều hướng, khu vực tìm kiếm, lộ trình và hai phần giải thích với mã nguồn.",
       "const graph=": "Nhận dữ liệu được chèn khi build. Lập chỉ mục theo tệp và hai hướng tham chiếu trước khi điều hướng.",
       "const fileGroups=": "Xếp mỗi đường dẫn vào nhóm có tiền tố khớp đầu tiên, rồi liên kết các bộ chọn khu vực, tệp và phần tử trong tệp.",
@@ -2129,7 +2157,7 @@
       "function selectSource": "Tìm bước chứa dòng được chọn, đồng bộ đoạn tô sáng với lời giải thích và vị trí cuộn.",
       "function sourceGuide": "Hiển thị mục đích, đầu vào, các bước và đầu ra. Mỗi bước mở được mã và có thể dẫn tới lớp hoặc hàm con tại cùng vị trí.",
       "function readingPath": "Giữ lộ trình đang đọc nếu phù hợp, tìm lộ trình chứa mục đang xem hoặc ẩn các bước không liên quan.",
-      "function render()": "Chọn trang học hay trình đọc theo URL. Tạo lại hướng dẫn, liên kết và sự kiện theo đối tượng đang mở.",
+      "function render()": "Chọn trang học, notebook hay trình đọc mã theo URL. Tạo lại hướng dẫn, liên kết và sự kiện theo đối tượng đang mở.",
       "const sideEl=": "Ghi nhớ lựa chọn ghim menu, nạp các trang khám phá và dựng trạng thái ban đầu."
     }
   }
