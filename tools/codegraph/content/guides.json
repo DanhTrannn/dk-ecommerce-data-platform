@@ -115,10 +115,10 @@
     "output": "Bảng Arrow chứa các dòng đủ điều kiện cập nhật Bronze.",
     "steps": {
       "if not delta": "Nếu chưa có dòng để so sánh thì giữ nguyên dữ liệu đến.",
-      "for name": "Chọn cột nghiệp vụ và cờ xóa, loại khóa, cột thời gian và thông tin kỹ thuật khác.",
-      "for name in business": "So sánh từng cột với giá trị cũ, kể cả khi có giá trị thiếu.",
+      "business = []": "Chọn cột nghiệp vụ và cờ xóa, loại khóa, cột thời gian và thông tin kỹ thuật khác.",
+      "differences = []": "So sánh từng cột với giá trị cũ, kể cả khi có giá trị thiếu.",
       "keep_row =": "Giữ khóa mới, bản mới hơn hoặc bản cùng mốc có thay đổi. Loại bản cũ hơn.",
-      "frame = pl.from_arrow": "Ghép hai phía theo khóa chính, lọc rồi đưa về đúng kiểu cột ban đầu."
+      "existing_rows = pl.from_arrow": "Ghép hai phía theo khóa chính, lọc rồi đưa về đúng kiểu cột ban đầu."
     }
   },
   "lakehouse.oltp.sync.detect_deletes": {
@@ -233,14 +233,14 @@
       "business_columns =": "Chọn các cột nghiệp vụ và giữ cờ xóa để phát hiện bản ghi xuất hiện lại.",
       "for lot": "Đọc từng lô, chuẩn hóa theo cấu trúc Bronze và lấy danh sách khóa của lô.",
       "current =": "Chỉ tra các khóa đó trong Bronze, bỏ dòng cũ hơn hoặc không đổi.",
-      "target.upsert": "Ghi theo khóa chính và cộng số dòng đã cập nhật."
+      "if delta.num_rows:": "Ghi theo khóa chính và cộng số dòng đã cập nhật."
     }
   },
   "lakehouse.oltp.reconcile.reconcile_table": {
     "output": "None nếu khớp. Nếu sai, ReconciliationFailed liệt kê toàn bộ chênh lệch phát hiện được.",
     "steps": {
       "columns =": "Chỉ đọc khóa chính và cột tiền cần đối chiếu từ Staging.",
-      "if frame.height": "So số dòng với nguồn. Với đơn hàng, thanh toán và hoàn tiền, so thêm tổng tiền.",
+      "failures = []": "So số dòng với nguồn. Với đơn hàng, thanh toán và hoàn tiền, so thêm tổng tiền.",
       "if source[\"ledger\"]": "Nếu có sổ kho, đối chiếu số dư theo từng cửa hàng và biến thể.",
       "if failures": "Gộp sai lệch vào một ngoại lệ hoặc ghi log xác nhận đối soát thành công."
     }
@@ -434,7 +434,7 @@
     "steps": {
       "version =": "Tạo dấu nhận diện từ cấu hình. Dùng lại dashboard nếu cấu hình không đổi.",
       "table_id =": "Gắn định danh theo phiên bản cho từng tập dữ liệu.",
-      "chart_id =": "Dựng biểu đồ, tham số hiển thị và truy vấn theo tập dữ liệu tương ứng.",
+      "charts = []": "Dựng biểu đồ, tham số hiển thị và truy vấn theo tập dữ liệu tương ứng.",
       "dashboard.position_json": "Lưu bố cục, bộ lọc và dấu nhận diện của phiên bản mới."
     }
   },
@@ -1590,7 +1590,7 @@
     "steps": {
       "dialect = postgresql.dialect()": "Chọn cú pháp PostgreSQL, sắp xếp bảng theo tên và bắt đầu một giao dịch SQL với múi giờ UTC.",
       "for table in tables:": "Dựng câu tạo bảng với thứ tự ràng buộc ổn định. Tạm tách khóa ngoại vì bảng được trỏ tới có thể chưa tạo.",
-      "for constraint in sorted": "Sau khi đủ bảng, bổ sung khóa ngoại và chỉ mục theo tên.",
+      "^    for table in tables:$": "Sau khi đủ bảng, bổ sung khóa ngoại và chỉ mục theo tên.",
       "statements.append(UPDATED_AT_FUNCTION)": "Thêm hàm trigger. Chỉ gắn trigger cho bảng có updated_at và loại các cột được tính tự động khỏi phép so sánh.",
       "statements.append(\"COMMIT;\")": "Đóng giao dịch trong văn bản SQL và chuẩn hóa khoảng trắng."
     }
@@ -3233,7 +3233,7 @@
       "if change.kind == \"principal\":": "Với principal, chuẩn bị thư mục riêng và thử ghi đồng bộ để phát hiện lỗi lưu trữ trước khi gọi hệ thống bên ngoài.",
       "response = self.client.call": "Yêu cầu Polaris tạo principal, kiểm tra đủ hai trường xác thực rồi lưu vào tệp riêng trước khi trả kết quả.",
       "if change.kind in": "Với vai trò, chọn endpoint và tên trường tương ứng với principal role hoặc catalog role.",
-      "self.client.call(": "Với catalog, thiết lập kiểu INTERNAL, vị trí warehouse, phạm vi bucket và endpoint S3, STS trỏ tới MinIO."
+      "else:": "Với catalog, thiết lập kiểu INTERNAL, vị trí warehouse, phạm vi bucket và endpoint S3, STS trỏ tới MinIO."
     }
   },
   "platform_app.access_admin.polaris.PolarisAccess._mutation_item": {
@@ -3519,7 +3519,7 @@
     "steps": {
       "slugs, cursor = [], None": "Duyệt tối đa 20 trang sản phẩm còn hàng theo con trỏ, dừng sớm nếu hết trang.",
       "ctx.rng.shuffle": "Xáo danh sách sản phẩm và tải chi tiết từng sản phẩm để kiểm tra ở cấp biến thể.",
-      "for variant in": "Chỉ chọn ngẫu nhiên trong các SKU đang còn hàng và đủ lượng mua. Nếu không có ứng viên hợp lệ thì báo lỗi kịch bản."
+      "variants = []": "Chỉ chọn ngẫu nhiên trong các SKU đang còn hàng và đủ lượng mua. Nếu không có ứng viên hợp lệ thì báo lỗi kịch bản."
     }
   },
   "platform_app.ui.scenarios.steps.dispatch": {
@@ -3549,7 +3549,7 @@
   "platform_app.ui.scenarios.store.ScenarioStore.reconcile": {
     "steps": {
       "with self.lock():": "Giữ khóa và dò các lượt đang hoạt động nhưng không còn tìm thấy đúng tiến trình thực thi.",
-      "record.update(": "Đánh dấu unknown cho lần chạy và lượt đang dở vì chưa biết yêu cầu giao dịch đã thành công hay chưa, sau đó lưu lại."
+      "if record[\"status\"] in ACTIVE": "Đánh dấu unknown cho lần chạy và lượt đang dở vì chưa biết yêu cầu giao dịch đã thành công hay chưa, sau đó lưu lại."
     }
   },
   "platform_app.ui.scenarios.store.ScenarioStore.start": {
@@ -3558,7 +3558,7 @@
       "self.reconcile": "Đối chiếu tiến trình cũ rồi kiểm tra dưới khóa để chỉ cho một lần chạy hoạt động.",
       "record = dict": "Cấp run_id, chụp cấu hình và lưu bản ghi queued trước khi gọi tiến trình bên ngoài.",
       "record[\"pid\"] = int(self.launcher(self.root, record[\"run_id\"]))": "Khởi chạy worker và kiểm tra PID. Nếu khởi động lỗi thì lưu trạng thái failed cùng thời gian kết thúc.",
-      "self.write(record)": "Ghi lại PID để đúng tiến trình có thể nhận lần chạy và trả bản ghi cho giao diện."
+      "^            self.write(record)$": "Ghi lại PID để đúng tiến trình có thể nhận lần chạy và trả bản ghi cho giao diện."
     }
   },
   "platform_app.ui.scenarios.store.ScenarioStore.claim": {
@@ -3830,7 +3830,7 @@
       "if kind == \"Gold\"": "Đưa lý do thiết kế và câu hỏi nghiệp vụ vào từng model SQL Gold, bỏ qua tệp dữ liệu tham chiếu.",
       "if kind == \"Notebook\"": "Gắn công thức với dòng đầu của từng ô mã, giữ lời giải thích dùng chung với trình đọc mã và các ghi chú theo tiêu đề Markdown.",
       "elif kind in": "Với bảng, nhóm dbt và lớp Python, kết hợp cấu trúc hiện tại với mô tả nghiệp vụ dùng chung.",
-      "if item[\"kind\"] == \"Module\" and key not in LESSONS:": "Cuối cùng tạo tổng quan module từ các lớp và hàm đã được giải thích."
+      "^    for key, item in nodes.items():$": "Cuối cùng tạo tổng quan module từ các lớp và hàm đã được giải thích."
     }
   }
 }

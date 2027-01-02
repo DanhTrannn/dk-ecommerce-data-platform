@@ -159,19 +159,37 @@ def output(key, fn, body):
     return " hoặc ".join(values[:4]) + ("… (xem các nhánh trả về)" if len(values) > 4 else "")
 
 
-def step_ranges(last_line, lines, starts):
+def step_ranges(last_line, lines, starts, path=""):
     """Extend each step to the next boundary without selecting blank separator lines."""
+    openers = {
+        "else:", "try:", "finally:",
+        "SELECT", "CASE", "UNION ALL",
+        "db.add(", "session.add(", "TableSpec(", "dict(", "response.set_cookie(", "if (",
+    }
     boundaries = []
     for start, text in starts:
         if boundaries:
             previous = boundaries[-1][0]
-            while start > previous + 1 and lines[start - 2].strip() in {"else:", "try:", "finally:"}:
-                start -= 1
+            while start > previous + 1:
+                prev = lines[start - 2].strip()
+                if prev in openers or (path.endswith(".py") and prev.startswith(("except ", "except:", "@"))):
+                    start -= 1
+                else:
+                    break
         boundaries.append((start, text))
+    comment_prefix = (
+        ("//",) if path.endswith(".js")
+        else ("--",) if path.endswith(".sql")
+        else () if path.endswith((".html", ".json", ".csv"))
+        else ("#",)
+    )
     steps = []
     for index, (start, text) in enumerate(boundaries):
         end = boundaries[index + 1][0] - 1 if index + 1 < len(boundaries) else last_line
-        while end > start and (not lines[end - 1].strip() or lines[end - 1].lstrip().startswith("#")):
+        while end > start and (
+            not lines[end - 1].strip()
+            or (comment_prefix and lines[end - 1].lstrip().startswith(comment_prefix))
+        ):
             end -= 1
         steps.append([start, end, text.rstrip(".") + "."])
     return steps
@@ -256,7 +274,17 @@ def guide_steps(start, last_line, lines, guide, key):
     if "summary" in guide:
         return [(start, guide["summary"])]
     for marker, text in guide["steps"].items():
-        line = next((i for i in range(start, last_line + 1) if marker in lines[i-1]), None)
+        if marker.startswith("^") and marker.endswith("$"):
+            target = marker[1:-1]
+            line = next((i for i in range(start, last_line + 1) if lines[i - 1] == target), None)
+        elif marker.startswith("^"):
+            target = marker[1:]
+            line = next((i for i in range(start, last_line + 1) if lines[i - 1].startswith(target)), None)
+        elif marker.endswith("$"):
+            target = marker[:-1]
+            line = next((i for i in range(start, last_line + 1) if lines[i - 1].endswith(target)), None)
+        else:
+            line = next((i for i in range(start, last_line + 1) if marker in lines[i - 1]), None)
         if not line:
             raise ValueError(f"Missing source marker for {key}: {marker}")
         starts.append((line if starts else start, text))
@@ -307,4 +335,4 @@ def explain(functions, nodes, edges, files):
             for index, (line, _, text) in enumerate(child["steps"]):
                 starts.append((line if index else nested.lineno, text))
             starts.sort()
-        item["steps"] = step_ranges(fn.end_lineno, lines, starts)
+        item["steps"] = step_ranges(fn.end_lineno, lines, starts, item["path"])

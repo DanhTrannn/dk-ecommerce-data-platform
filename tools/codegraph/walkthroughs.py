@@ -9,7 +9,7 @@ SUBJECTS = json.loads((CONTENT / "subjects.json").read_text(encoding="utf-8"))
 
 
 def apply_guide(item, lines, purpose, inputs, output, starts):
-    item.update(purpose=purpose, inputs=inputs, output=output, steps=step_ranges(item["end"], lines, starts))
+    item.update(purpose=purpose, inputs=inputs, output=output, steps=step_ranges(item["end"], lines, starts, item["path"]))
 
 
 def table_guide(item, lines, nodes, atlas):

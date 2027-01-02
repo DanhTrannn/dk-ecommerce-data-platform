@@ -805,7 +805,7 @@
       "days AS": "Gộp lại theo ngày và vị trí để dòng 0 không tạo thêm một bản ghi nếu cùng ngày đã có giao dịch.",
       "positions AS": "Tìm ngày đầu còn giao dịch hợp lệ và thời điểm xóa gần nhất của từng vị trí. Dùng để đánh dấu những ngày không còn số dư hợp lệ.",
       "balances AS": "Cộng dồn biến động từ số dư mở đầu. LEAD xác định ngày chuyển sang số dư kế tiếp, hoặc ngày sau mốc chốt khi hết giao dịch.",
-      "b.location_type ": "||Tạo khóa gồm loại vị trí, cửa hàng và biến thể. Trên ngày không giao dịch, tồn đầu bằng tồn cuối và các lượng phát sinh bằng 0.",
+      "b.location_type ": "Tạo khóa gồm loại vị trí, cửa hàng và biến thể. Trên ngày không giao dịch, tồn đầu bằng tồn cuối và các lượng phát sinh bằng 0.",
       "b.closing_qty *": "Nhân số dư với giá vốn SKU. Đánh dấu xóa các ngày trước giao dịch hợp lệ đầu tiên hoặc khi toàn bộ giao dịch đã xóa.",
       "FROM balances b": "Trải từng khoảng số dư thành các ngày liên tiếp tới trước biến động kế tiếp. Nối thông tin SKU và vị trí với phép so sánh chấp nhận hai khóa cửa hàng cùng NULL."
     }
@@ -830,7 +830,7 @@
       "history AS": "Chọn lý do hủy gần nhất còn hiệu lực. Giữ cả thời điểm nạp lớn nhất để biết lịch sử đã thay đổi.",
       "items AS": "Cộng số lượng của các dòng hàng chưa xóa trước khi nối về đơn. Một đơn ba sản phẩm vẫn chỉ có một dòng kết quả.",
       "refunds AS": "Nối tiền hoàn với thanh toán để tìm đúng đơn. Chỉ cộng khoản thành công và chưa bị đánh dấu xóa.",
-      "o.order_number": "Gắn kênh bán, nơi bán, khách, nhân viên và thông tin mã giảm tại thời điểm mua. Ưu tiên thành phố giao hàng rồi mới dùng thành phố cửa hàng.",
+      "o.order_id,": "Gắn kênh bán, nơi bán, khách, nhân viên và thông tin mã giảm tại thời điểm mua. Ưu tiên thành phố giao hàng rồi mới dùng thành phố cửa hàng.",
       "WHEN o.status IN": "Gom trạng thái vận hành thành bốn nhóm báo cáo. Đơn đã trả hàng thuộc nhóm hoàn tất, phần tiền hoàn được theo dõi riêng.",
       "o.created_at,": "Tách ngày đặt, ngày hủy và ngày ghi nhận doanh thu theo giờ Việt Nam. Chỉ ghi doanh thu khi có cả completed_at lẫn paid_at và lấy mốc muộn hơn.",
       "h.cancel_reason": "Để riêng giảm giá, phí giao và tiền hoàn. Trả 0 khi thiếu tổng số lượng hoặc hoàn tiền, đồng thời lấy mốc nạp mới nhất từ các nguồn liên quan.",
@@ -908,7 +908,7 @@
       "config(": "Dùng mã vận đơn để ghép khi cập nhật, phân vùng theo tháng tạo vận đơn.",
       "changed AS": "Xét lại vận đơn khi bản thân nó, đơn hàng hoặc thông tin thành phố có mốc nạp mới.",
       "shipments AS": "Chỉ đọc mã cần dựng lại ở lần tăng dần. Lần đầu đọc toàn bộ.",
-      "s.shipment_code": "Ghép người giao bằng khóa có tiền tố delivery-, đưa vào số lần thử, thời gian và ngày kết thúc theo mốc giao được hoặc giao thất bại.",
+      "s.shipment_id,": "Ghép người giao bằng khóa có tiền tố delivery-, đưa vào số lần thử, thời gian và ngày kết thúc theo mốc giao được hoặc giao thất bại.",
       "s.cod_amount_vnd": "Tách tiền phải thu và đã thu. So ngày giao thực tế với ngày đặt cộng số ngày SLA theo giờ Việt Nam, chỉ đánh giá khi đã giao.",
       "s._is_deleted": "Giữ dấu xóa và mốc cập nhật tổng hợp. Nối bắt buộc với đơn, cho phép thiếu thành phố nên thiếu SLA có thể làm kết quả đúng hẹn là NULL."
     }
@@ -1017,7 +1017,7 @@
       "stages AS": "Giai đoạn chờ xuất bắt đầu khi xác nhận, dừng lúc xuất giao hoặc hủy, tùy mốc nào đến trước. Thiếu cả hai thì kéo tới hết ngày chốt.",
       "UNION ALL": "Thêm giai đoạn đang giao từ ngày xuất đến trước ngày giao xong hoặc thất bại.",
       "open_days AS": "Trải các khoảng thành từng ngày mở, bỏ khoảng rỗng và giới hạn ở ngày chốt. Tuổi tính từ ngày đặt đơn.",
-      "backlog_date,": "Chia tuổi đơn thành 0–4, 5–8 và từ 9 ngày. Cộng số đơn, tổng tuổi để tính bình quân và giá trị COD đang chờ."
+      "^  backlog_date,$": "Chia tuổi đơn thành 0–4, 5–8 và từ 9 ngày. Cộng số đơn, tổng tuổi để tính bình quân và giá trị COD đang chờ."
     }
   },
   "dbt/models/oltp/mart_inventory_current.sql": {
@@ -1339,7 +1339,7 @@
     "steps": {
       "x-airflow-common:": "Định nghĩa image, kết nối metadata và các thư mục DAG, mã xử lý, dbt, log và tài khoản riêng của Airflow.",
       "x-superset-common:": "Chia sẻ cấu hình BI, chứng chỉ và kết nối PostgreSQL giữa các tiến trình Superset. Khối tiếp theo dành riêng cho metadata Polaris.",
-      "  minio:": "Tách dịch vụ giữ object khỏi tiến trình tạo bucket, policy và người dùng Polaris.",
+      "^services:$": "Tách dịch vụ giữ object khỏi tiến trình tạo bucket, policy và người dùng Polaris.",
       "  postgres:": "Dùng một dịch vụ PostgreSQL với nhiều database. Script khởi tạo và script cấu hình tài khoản được gắn vào đúng vị trí.",
       "  polaris-bootstrap:": "Khởi tạo metadata trước khi phục vụ catalog. Phân biệt vai trò catalog của Polaris với nơi lưu tệp MinIO.",
       "  airflow-init:": "Chuẩn bị metadata và pool Airflow. Các dịch vụ API, scheduler và xử lý DAG kế thừa cấu hình ban đầu nhưng chạy lệnh khác nhau.",
@@ -1347,7 +1347,7 @@
       "  platform-admin-init:": "Chuẩn bị ứng dụng và dữ liệu ban đầu. Exporter ghi thông tin truy cập vào các volume mà dịch vụ tương ứng sẽ đọc.",
       "  platform-app:": "Khởi động API và Console với cấu hình nguồn giao dịch, kịch bản và quản trị. Xem depends_on để phân biệt chờ khởi tạo với chờ dịch vụ khỏe.",
       "  superset:": "Tách web BI, khởi tạo database, nâng cấp metadata và đồng bộ dashboard. Truy vấn biểu đồ phụ thuộc Trino.",
-      "networks:": "Định danh mạng và các volume tồn tại qua những lần tạo lại container. Dữ liệu PostgreSQL và đối tượng MinIO nằm ở volume khác nhau."
+      "^networks:$": "Định danh mạng và các volume tồn tại qua những lần tạo lại container. Dữ liệu PostgreSQL và đối tượng MinIO nằm ở volume khác nhau."
     }
   },
   "generator/oltp/configs/100k.yml": {
@@ -1362,8 +1362,8 @@
     "steps": {
       "schema_version": "Chốt phiên bản cấu trúc, định danh kịch bản, seed, mốc kết thúc, số tháng và múi giờ.",
       "scale:": "Đặt 26.000 khách mua, 200 sản phẩm và 3 cửa hàng. Tách tỷ lệ khách đăng ký chưa mua.",
-      "customers:": "Quy định tần suất mua và khoảng cách giữa các lần mua. Phân biệt tham số đo được với giả định qua trường source.",
-      "products:": "Cấu hình độ phổ biến, tỷ trọng danh mục, số biến thể và khoảng giá.",
+      "^customers:$": "Quy định tần suất mua và khoảng cách giữa các lần mua. Phân biệt tham số đo được với giả định qua trường source.",
+      "^products:$": "Cấu hình độ phổ biến, tỷ trọng danh mục, số biến thể và khoảng giá.",
       "baskets:": "Quy định số loại sản phẩm, SKU và lượng mỗi dòng trong giỏ.",
       "calendar:": "Phân bố đơn theo ngày, giờ và thay đổi cường độ quanh dịp sale, Tết.",
       "fulfilment:": "Đặt phân phối giao đúng hạn và trễ, sau đó liên hệ độ trễ với điểm đánh giá.",
@@ -1384,8 +1384,8 @@
     "steps": {
       "schema_version": "Chốt phiên bản cấu trúc, định danh kịch bản, seed, mốc kết thúc, số tháng và múi giờ.",
       "scale:": "Đặt 2.600.000 khách mua, 1.000 sản phẩm và 20 cửa hàng. Tách tỷ lệ khách đăng ký chưa mua.",
-      "customers:": "Quy định tần suất mua và khoảng cách giữa các lần mua. Phân biệt tham số đo được với giả định qua trường source.",
-      "products:": "Cấu hình độ phổ biến, tỷ trọng danh mục, số biến thể và khoảng giá.",
+      "^customers:$": "Quy định tần suất mua và khoảng cách giữa các lần mua. Phân biệt tham số đo được với giả định qua trường source.",
+      "^products:$": "Cấu hình độ phổ biến, tỷ trọng danh mục, số biến thể và khoảng giá.",
       "baskets:": "Quy định số loại sản phẩm, SKU và lượng mỗi dòng trong giỏ.",
       "calendar:": "Phân bố đơn theo ngày, giờ và thay đổi cường độ quanh dịp sale, Tết.",
       "fulfilment:": "Đặt phân phối giao đúng hạn và trễ, sau đó liên hệ độ trễ với điểm đánh giá.",
@@ -1406,8 +1406,8 @@
     "steps": {
       "schema_version": "Chốt phiên bản cấu trúc, định danh kịch bản, seed, mốc kết thúc, số tháng và múi giờ.",
       "scale:": "Đặt 260.000 khách mua, 500 sản phẩm và 5 cửa hàng. Tách tỷ lệ khách đăng ký chưa mua.",
-      "customers:": "Quy định tần suất mua và khoảng cách giữa các lần mua. Phân biệt tham số đo được với giả định qua trường source.",
-      "products:": "Cấu hình độ phổ biến, tỷ trọng danh mục, số biến thể và khoảng giá.",
+      "^customers:$": "Quy định tần suất mua và khoảng cách giữa các lần mua. Phân biệt tham số đo được với giả định qua trường source.",
+      "^products:$": "Cấu hình độ phổ biến, tỷ trọng danh mục, số biến thể và khoảng giá.",
       "baskets:": "Quy định số loại sản phẩm, SKU và lượng mỗi dòng trong giỏ.",
       "calendar:": "Phân bố đơn theo ngày, giờ và thay đổi cường độ quanh dịp sale, Tết.",
       "fulfilment:": "Đặt phân phối giao đúng hạn và trễ, sau đó liên hệ độ trễ với điểm đánh giá.",
@@ -1428,8 +1428,8 @@
     "steps": {
       "schema_version": "Chốt phiên bản cấu trúc, định danh kịch bản, seed, mốc kết thúc, số tháng và múi giờ.",
       "scale:": "Đặt 13.000.000 khách mua, 2.000 sản phẩm và 50 cửa hàng. Tách tỷ lệ khách đăng ký chưa mua.",
-      "customers:": "Quy định tần suất mua và khoảng cách giữa các lần mua. Phân biệt tham số đo được với giả định qua trường source.",
-      "products:": "Cấu hình độ phổ biến, tỷ trọng danh mục, số biến thể và khoảng giá.",
+      "^customers:$": "Quy định tần suất mua và khoảng cách giữa các lần mua. Phân biệt tham số đo được với giả định qua trường source.",
+      "^products:$": "Cấu hình độ phổ biến, tỷ trọng danh mục, số biến thể và khoảng giá.",
       "baskets:": "Quy định số loại sản phẩm, SKU và lượng mỗi dòng trong giỏ.",
       "calendar:": "Phân bố đơn theo ngày, giờ và thay đổi cường độ quanh dịp sale, Tết.",
       "fulfilment:": "Đặt phân phối giao đúng hạn và trễ, sau đó liên hệ độ trễ với điểm đánh giá.",
@@ -2256,9 +2256,9 @@
       ]
     ],
     "steps": {
-      "GetBucketLocation": "Cho phép tra vị trí bucket theo ARN đã chọn.",
-      "ListBucket": "Giới hạn phép liệt kê theo prefix warehouse để khớp vùng lưu bảng.",
-      "s3:GetObject": "Cho phép đọc, ghi, xóa và quản lý các phần upload trong warehouse. Phạm vi đối tượng khác với quyền trên chính bucket."
+      "s3:GetBucketLocation": "Cho phép tra vị trí bucket theo ARN đã chọn.",
+      "^    {": "Giới hạn phép liệt kê theo prefix warehouse để khớp vùng lưu bảng.",
+      "^    {$": "Cho phép đọc, ghi, xóa và quản lý các phần upload trong warehouse. Phạm vi đối tượng khác với quyền trên chính bucket."
     }
   },
   "infrastructure/postgres/configure-source-reader.sh": {
@@ -2927,7 +2927,7 @@
       "'returns.quantity':": "Gom hướng dẫn về lượng hàng yêu cầu trả và phân bố điểm đánh giá từ một tới năm sao.",
       "'lakehouse_layers.table_count':": "Đặt chỉ số nền tảng cạnh các chỉ số kinh doanh. Số bảng, dòng xóa mềm và snapshot cho biết trạng thái kỹ thuật khác nhau.",
       "function kpiCategoryOf": "Ánh xạ chỉ số vào nhóm và tạo danh sách điều hướng có thể tìm kiếm.",
-      "function kpi(page": "Kết nối danh sách chỉ số với model, biểu đồ và hướng dẫn kỹ thuật.",
+      "function kpi(page": "Kết nối danh sách chỉ số với model, biểu đồ và chi tiết kỹ thuật kèm khối SQL tô màu cú pháp.",
       "function health": "Đếm độ phủ và kiểm tra liên kết từ dữ liệu đã dựng.",
       "const canvasLayers": "Mô tả các tầng dữ liệu, cách biểu diễn bảng, lược đồ sao và các nhóm nghiệp vụ.",
       "function goldColType": "Suy kiểu của cột Gold và rút gọn kiểu SQL để hiển thị vừa trong hộp bảng.",
@@ -2940,7 +2940,7 @@
       "function computeUmlEdges": "Tính lộ trình cạnh giữa các bảng để đường nối thể hiện quan hệ mà tránh che nội dung hộp.",
       "function computeCanvasEdges": "Tính hình học cho các cạnh của sơ đồ dữ liệu theo vị trí nút và tầng.",
       "function resolveLabelBoxes": "Điều chỉnh vị trí nhãn và đồng bộ vùng vẽ SVG với tọa độ hiện tại của khung.",
-      "function canvasInspectorHtml": "Hiện thông tin chi tiết, quan hệ và các liên kết về mã nguồn của nút được chọn.",
+      "function canvasInspectorHtml": "Hiện thông tin chi tiết, quan hệ, khai báo cột/công thức SQL có tô màu cú pháp và liên kết mã nguồn của nút được chọn.",
       "function canvasPage": "Dựng khung danh mục, bộ chọn góc nhìn, tìm kiếm và bảng chi tiết trước khi gắn sự kiện.",
       "function mountCanvas": "Khởi tạo trạng thái tương tác, quản lý tỷ lệ thu phóng và căn sơ đồ vào vùng nhìn.",
       "const updateInspector=": "Khi đổi lựa chọn, cập nhật bảng bên cạnh và làm nổi quan hệ với đối tượng đang xét.",
@@ -2967,14 +2967,17 @@
     "steps": {
       "function nbInline": "Mã hóa văn bản trước khi định dạng chữ đậm, mã và liên kết trong Markdown.",
       "function nbMarkdown": "Tách tiêu đề, bảng, danh sách và đoạn văn của từng ô. Ghép lời giải thích với tiêu đề của các mục chỉ có văn bản.",
-      "function nbPython": "Tô màu các thành phần Python theo từng dòng, giữ nguyên văn bản gốc khi sao chép.",
-      "function nbOutput": "Hiển thị kết quả đã lưu, gồm biểu đồ PNG, bảng, văn bản và lỗi.",
+      "function nbPython": "Ủy quyền tô màu cú pháp Python từng dòng cho bộ highlight dùng chung của Atlas.",
+      "function nbOutput": "Hiển thị kết quả đã lưu của ô mã, gồm biểu đồ PNG phóng to được, bảng dữ liệu, văn bản và lỗi.",
+      "function nbReadBraced": "Phân tích công thức toán học ngoại tuyến (phân số, căn bậc hai, chỉ số trên dưới và ký hiệu xác suất) không cần thư viện ngoài.",
+      "function nbVisual": "Dựng 10 sơ đồ SVG minh họa phân phối xác suất, độ lệch và chuỗi quy luật R01–R07 theo bảng màu sáng của Atlas.",
+      "function nbMath": "Kết xuất thẻ phương pháp ngắn cho ô dùng thư viện hoặc khối Cơ sở toán học gồm công thức, mã tương ứng, SVG, bảng ký hiệu và so sánh mô hình.",
       "function nbGuide": "Đặt câu hỏi và ví dụ trước; với ô chứng minh xác suất thì mở khối Cơ sở toán học đầy đủ, còn ô dùng thư viện hoặc tiền xử lý thì thu gọn thành thẻ Cách xử lý & thư viện.",
-      "function nbCodeCell": "Ghép mã, lời giải thích, công thức và kết quả theo dòng bắt đầu của ô. Phần giải thích vẫn mở được khi gập mã.",
+      "function nbCodeCell": "Bố trí mỗi bước theo thứ tự Giải thích (Bước N) → Kết quả phân tích mở sẵn → Mã Python gập mặc định được tô màu đa dòng qua highlightLines.",
       "function renderNotebook": "Dựng khung đọc và giữ thứ tự các ô như trong tệp gốc.",
-      "const headings=": "Tạo mục lục từ tiêu đề Markdown và đánh dấu mục đang đọc khi cuộn.",
+      "const headings=": "Tạo mục lục cố định từ tiêu đề Markdown và đồng bộ mục đang đọc khi cuộn trang bằng requestAnimationFrame thụ động kèm hàm dọn dẹp _nbCleanup.",
       "function foldAll": "Gập hoặc mở đồng loạt phần mã và phần kết quả, giữ vị trí đang đọc.",
-      "const zoom=": "Xử lý phóng to biểu đồ, xem giải thích, sao chép mã và đi tới dòng được chọn."
+      "const zoom=": "Xử lý phóng to biểu đồ, sao chép mã nguồn của từng ô và tô sáng dòng khi nhảy từ bản đồ mã."
     }
   },
   "tools/codegraph/study.js": {
@@ -3009,19 +3012,21 @@
     ],
     "steps": {
       "<!doctype html>": "Khai báo tiếng Việt, chính sách nội dung và các quy tắc hiển thị chung.",
-      "#map{": "Định dạng nút trung tâm, nơi sử dụng và phần mã có số dòng đi kèm lời giải thích.",
+      "#map{": "Định dạng nút trung tâm, nơi sử dụng, khung mã tối kiểu notebook (.code-frame, .code-bar, .code-copy), trích đoạn .code-snip/.code-inline và bảng màu cú pháp dùng chung cho nền tối và sáng.",
       "#menu{": "Bố trí các thành phần menu, trang học, danh mục và vùng tương tác phù hợp kích thước màn hình.",
       "#study.canvas-mode{": "Dành vùng hiển thị riêng cho sơ đồ dữ liệu, bố trí thanh lọc và vùng tìm kiếm.",
       ".cv-node-top{": "Trình bày các thành phần trong hộp bảng, phần điều khiển khung và bảng chi tiết quan hệ.",
       ".kpi-layout{": "Bố trí danh sách KPI, trang chi tiết, các bộ lọc chất lượng và đường ảnh hưởng.",
       "@media(min-width:781px){": "Trên màn hình rộng cho phép thu gọn thanh bên. Trên màn hình nhỏ chuyển menu thành vùng cuộn.",
-      "body.notebook-open": "Bố trí khung notebook, mục lục, ô mã và kết quả cho các kích thước màn hình.",
+      "body.notebook-open": "Bố trí khung báo cáo notebook nền sáng, mục lục cố định, thẻ toán/SVG và ô mã tối cho các kích thước màn hình.",
       "<aside>": "Tạo điều hướng, khu vực tìm kiếm, lộ trình và hai phần giải thích với mã nguồn.",
       "const graph=": "Nhận dữ liệu được chèn khi build. Lập chỉ mục theo tệp và hai hướng tham chiếu trước khi điều hướng.",
       "const fileGroups=": "Xếp mỗi đường dẫn vào nhóm có tiền tố khớp đầu tiên, rồi liên kết các bộ chọn khu vực, tệp và phần tử trong tệp.",
       "function search()": "Ưu tiên tên, rồi đến nội dung giải thích và tùy chọn tìm trong mã nguồn. go ghi trạng thái lên URL để có thể quay lại.",
       "function trace()": "Tìm đường đi ngắn theo tham chiếu rồi vẽ những quan hệ trực tiếp với nút đang đọc.",
-      "function selectSource": "Tìm bước chứa dòng được chọn, đồng bộ đoạn tô sáng với lời giải thích và vị trí cuộn.",
+      "function selectSource": "Tìm bước chứa dòng được chọn, đồng bộ đoạn tô sáng với lời giải thích và thanh điều hướng bước.",
+      "function codeLang": "Nhận diện ngôn ngữ theo tệp và tô màu cú pháp có trạng thái đa dòng cho Python, SQL/Jinja, JS, YAML, Shell, HTML, JSON, Dockerfile, Makefile và PlantUML.",
+      "function highlightLines": "Điều phối bộ tô màu theo ngôn ngữ, lưu đệm theo tệp, dựng khối trích đoạn SQL có nút sao chép và kết xuất khung mã nguồn kèm nhãn ngôn ngữ.",
       "function sourceGuide": "Hiển thị mục đích, đầu vào, các bước và đầu ra. Mỗi bước mở được mã và có thể dẫn tới lớp hoặc hàm con tại cùng vị trí.",
       "function readingPath": "Giữ lộ trình đang đọc nếu phù hợp, tìm lộ trình chứa mục đang xem hoặc ẩn các bước không liên quan.",
       "function render()": "Chọn trang học, notebook hay trình đọc mã theo URL. Tạo lại hướng dẫn, liên kết và sự kiện theo đối tượng đang mở.",
